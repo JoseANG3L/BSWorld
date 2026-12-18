@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Users, Globe, Server, ChevronRight, Activity, MapPin, Clock } from 'lucide-react';
 import { clsx } from 'clsx';
+import PlaceholderImage from './PlaceholderImage';
 
 const ServerCard = ({ 
   id, 
@@ -64,7 +65,7 @@ const ServerCard = ({
         className="relative w-full aspect-video overflow-hidden bg-gray-100 dark:bg-[#1D1F23] block cursor-pointer rounded-t-lg"
       >
         {imagen ? (
-          <img 
+          <PlaceholderImage
             src={imagen} 
             alt={nombre}
             loading="lazy"

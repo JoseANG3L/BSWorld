@@ -1,17 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { getForumPostById, getForumReplies, deleteForumPost, likeForumPost, getForumPostLikes, updateForumPost } from '../services/api';
 import ForumPost from '../components/ForumPost';
-import { ArrowLeft, MessageSquare, Heart, Share2, Bookmark, MoreHorizontal, Edit, Trash2, X } from 'lucide-react';
+import { MessageSquare, Heart, Share2, Bookmark, MoreHorizontal, Edit, Trash2, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useOpenLogin } from '../context/LoginDialogContext';
 import AvatarRenderer from '../components/AvatarRenderer';
 import { clsx } from 'clsx';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { PageSkeleton } from '../components/LoadingSkeletons';
+import PlaceholderImage from '../components/PlaceholderImage';
 
 const ForoDetalle = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const openLogin = useOpenLogin();
   const [post, setPost] = useState(null);
   const [replies, setReplies] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,18 +28,23 @@ const ForoDetalle = () => {
   const [showOptions, setShowOptions] = useState(false);
   const optionsRef = useRef(null);
 
-  useEffect(() => {
-    loadPost();
+  const loadReplies = useCallback(async () => {
+    try {
+      const data = await getForumReplies(id);
+      setReplies(data);
+    } catch (error) {
+      console.error("Error cargando respuestas:", error);
+    }
   }, [id]);
 
-  const loadPost = async () => {
+  const loadPost = useCallback(async () => {
     try {
       setLoading(true);
       const postData = await getForumPostById(id);
       if (postData) {
         setPost(postData);
         await loadReplies();
-        await loadLikes();
+        setLikesCount(await getForumPostLikes(id));
       } else {
         navigate('/comunidad');
       }
@@ -46,28 +54,17 @@ const ForoDetalle = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, loadReplies, navigate]);
 
-  const loadReplies = async () => {
-    try {
-      const data = await getForumReplies(id);
-      setReplies(data);
-    } catch (error) {
-      console.error("Error cargando respuestas:", error);
-    }
-  };
-
-  const loadLikes = async () => {
-    try {
-      const count = await getForumPostLikes(id);
-      setLikesCount(count);
-    } catch (error) {
-      console.error("Error cargando likes:", error);
-    }
-  };
+  useEffect(() => {
+    loadPost();
+  }, [loadPost]);
 
   const handleLike = async () => {
-    if (!user) return;
+    if (!user) {
+      openLogin();
+      return;
+    }
     try {
       const result = await likeForumPost(id, user.id);
       setLiked(result.liked);
@@ -79,6 +76,10 @@ const ForoDetalle = () => {
 
   const handleReply = async (e) => {
     e.preventDefault();
+    if (!user) {
+      openLogin();
+      return;
+    }
     if (!replyText.trim()) return;
     try {
       const { createForumPost } = await import('../services/api');
@@ -146,15 +147,12 @@ const ForoDetalle = () => {
     return date.toLocaleDateString('es-ES', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
-  if (loading) return <LoadingSpinner variant="page" />;
+  if (loading) return <PageSkeleton variant="detail" label="Cargando publicación" />;
 
   if (!post) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-3">
+      <div className="flex flex-col items-center justify-center min-h-screen">
         <p className="text-sm text-gray-500 dark:text-gray-400">No se encontró la publicación</p>
-        <Link to="/comunidad" className="text-primary-600 hover:text-primary-700 text-sm font-semibold">
-          Volver al foro
-        </Link>
       </div>
     );
   }
@@ -163,17 +161,6 @@ const ForoDetalle = () => {
 
   return (
     <div className="max-w-4xl mx-auto p-4 md:p-6">
-      {/* Header con navegación */}
-      <div className="flex items-center gap-4 mb-6">
-        <Link 
-          to="/comunidad" 
-          className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
-        >
-          <ArrowLeft size={20} />
-          <span className="text-sm font-medium">Volver al foro</span>
-        </Link>
-      </div>
-
       {/* Post principal */}
       <div className="bg-white dark:bg-[#1e1e1e] rounded-lg shadow-sm border border-gray-200 dark:border-transparent p-4 md:p-6 mb-6">
         {/* Header del post */}
@@ -254,7 +241,7 @@ const ForoDetalle = () => {
         {/* Imagen */}
         {post.image_url && (
           <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-gray-100 dark:bg-[#1D1F23] mb-4">
-            <img 
+            <PlaceholderImage
               src={post.image_url} 
               alt="Imagen del post" 
               className="w-full h-full object-cover"
@@ -350,7 +337,7 @@ const ForoDetalle = () => {
           </button>
 
           <button 
-            onClick={() => setIsReplying(!isReplying)} 
+            onClick={() => user ? setIsReplying(!isReplying) : openLogin()}
             className="flex items-center gap-2 text-sm font-medium text-gray-400 hover:text-primary-500 transition-colors"
           >
             <MessageSquare size={18} /> 

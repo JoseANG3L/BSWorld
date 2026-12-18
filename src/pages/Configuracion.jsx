@@ -7,8 +7,8 @@ import {
   MessageCircle, Trash2, Eye, EyeOff, Check, RotateCcw, Lock
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { ICON_MAP } from '../components/AvatarRenderer';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { ICON_MAP } from '../utils/avatarIcons';
+import { InlinePlaceholder } from '../components/Placeholder';
 import PageHeader from '../components/PageHeader';
 import { useToast } from '../hooks/useToast';
 
@@ -668,7 +668,7 @@ const Configuracion = () => {
                   disabled={loading || !isDirty}
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-xs font-bold text-white shadow-sm shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none dark:disabled:bg-white/5 dark:disabled:text-gray-600 sm:flex-none"
                 >
-                  {loading ? <LoadingSpinner variant="inline" size={14} /> : <Save size={14} />}
+                  {loading ? <InlinePlaceholder size={14} /> : <Save size={14} />}
                   {loading ? 'Guardando...' : 'Guardar cambios'}
                 </button>
               </div>
@@ -770,7 +770,7 @@ const Configuracion = () => {
                   disabled={passwordLoading}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-gray-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
                 >
-                  {passwordLoading ? <LoadingSpinner variant="inline" size={14} /> : <Shield size={14} />}
+                  {passwordLoading ? <InlinePlaceholder size={14} /> : <Shield size={14} />}
                   {passwordLoading ? 'Actualizando...' : 'Actualizar contraseña'}
                 </button>
               </div>
@@ -835,7 +835,7 @@ const Configuracion = () => {
                     disabled={deleteLoading || deleteConfirmation !== 'ELIMINAR'}
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {deleteLoading ? <LoadingSpinner variant="inline" size={14} /> : <Trash2 size={14} />}
+                    {deleteLoading ? <InlinePlaceholder size={14} /> : <Trash2 size={14} />}
                     {deleteLoading ? 'Eliminando...' : 'Eliminar cuenta definitivamente'}
                   </button>
                 </div>

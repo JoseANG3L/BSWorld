@@ -1,6 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext'; 
+import { AuthProvider } from './context/AuthProvider';
 
 // Componentes
 import Layout from './components/Layout';
@@ -10,7 +10,7 @@ import { ToastProvider } from './components/Toast';
 import { FEATURES } from './config/features';
 
 // Componente de carga único de la app
-import LoadingSpinner from './components/LoadingSpinner';
+import { PageSkeleton } from './components/LoadingSkeletons';
 
 // Lazy loading de páginas
 const Inicio = lazy(() => import('./pages/Inicio'));
@@ -30,7 +30,6 @@ const Comunidad = lazy(() => import('./pages/Comunidad'));
 const ForoDetalle = lazy(() => import('./pages/ForoDetalle'));
 const PublicProfile = lazy(() => import('./pages/PublicProfile'));
 const Resultados = lazy(() => import('./pages/Resultados')); 
-const Destacados = lazy(() => import('./pages/Destacados'));
 const DetalleContenido = lazy(() => import('./pages/DetalleContenido'));
 const SubirModPage = lazy(() => import('./pages/SubirModPage'));
 const EditContent = lazy(() => import('./pages/EditContent'));
@@ -72,7 +71,7 @@ function App() {
     <ToastProvider>
     <AuthProvider>
       <BrowserRouter>
-        <Suspense fallback={<LoadingSpinner variant="fullscreen" />}>
+        <Suspense fallback={<PageSkeleton fullscreen label="Cargando página" />}>
           <HistoryScroll />
           <Routes>
             {/* RUTAS INDEPENDIENTES: Fuera del Layout principal */}
@@ -93,7 +92,6 @@ function App() {
               <Route path="modpacks" element={<Modpacks />} />
               <Route path="paquetes" element={<Paquetes />} />
               <Route path="personajes" element={<Personajes />} />
-              <Route path="destacados" element={<Destacados />} />
 
               {/* --- BUSCADOR --- */}
               <Route path="buscar" element={<Resultados />} /> 

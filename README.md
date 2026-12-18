@@ -39,6 +39,8 @@ The application expects its Supabase tables and authentication providers to be c
 3. `migrations/content_security_rls.sql`
 4. `migrations/social_security_rls.sql`
 5. `migrations/public_catalog_performance.sql` adds the read-only catalog search and statistics views.
+6. `migrations/follow_publications.sql` enables notifications for followers when a mod becomes public for the first time.
+7. `migrations/download_count_concurrency.sql` keeps download counters consistent during concurrent content edits and downloads.
 
 Configure the authentication providers and allowed redirect URLs in the Supabase dashboard. The frontend uses Supabase's anon key; row-level security policies must remain enabled for protected data.
 

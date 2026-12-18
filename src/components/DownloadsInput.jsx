@@ -1,13 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { clsx } from 'clsx';
 import { ChevronDown, Trash2 } from 'lucide-react';
+import { v4 as uuidv4 } from 'uuid';
+import { DOWNLOAD_LABELS, DEFAULT_DOWNLOAD_LABEL, CUSTOM_DOWNLOAD_LABEL } from '../config/downloadLabels';
 
 const DownloadsInput = ({ 
   downloads,
   onChange,
-  presets = ['API 9 (1.7.44+)', 'API 8 (1.7.20+)', 'API 7 (1.7.5+)', 'API 6 (1.6.4+)', 'API 4 (1.4.150+)'],
-  defaultPreset = 'API 9 (1.7.44+)',
-  customLabel = 'Personalizado',
+  presets = DOWNLOAD_LABELS,
+  defaultPreset = DEFAULT_DOWNLOAD_LABEL,
+  customLabel = CUSTOM_DOWNLOAD_LABEL,
   customPlaceholder = 'Mi URL personalizada',
   withBorder = true
 }) => {
@@ -39,8 +41,8 @@ const DownloadsInput = ({
   };
 
   const handleAddDownload = () => {
-    const preset = defaultPreset || presets[0] || 'API 9 (1.7.44+)';
-    const newEntry = { presetLabel: preset, label: preset, url: '' };
+    const preset = defaultPreset || presets[0] || DEFAULT_DOWNLOAD_LABEL;
+    const newEntry = { id: uuidv4(), presetLabel: preset, label: preset, url: '', count: 0 };
     updateDownloads([...activeDownloads, newEntry]);
   };
 
@@ -55,15 +57,12 @@ const DownloadsInput = ({
         if (value !== customLabel) {
           updatedItem.label = value;
         } else {
-          updatedItem.label = item.label && !presets.includes(item.label) ? item.label : '';
+          const label = item.label ?? item.nombre ?? '';
+          updatedItem.label = item.presetLabel !== customLabel && presets.includes(label) ? '' : label;
         }
       } else if (field === 'label') {
         updatedItem.label = value;
-        if (presets.includes(value)) {
-          updatedItem.presetLabel = value;
-        } else {
-          updatedItem.presetLabel = customLabel;
-        }
+        updatedItem.presetLabel = customLabel;
       } else if (field === 'url') {
         updatedItem.url = value;
       }
@@ -120,9 +119,11 @@ const DownloadsInput = ({
       
       <div className="space-y-3 md:space-y-2">
         {activeDownloads.map((download, index) => {
-          const currentLabel = download.label || download.nombre || '';
-          const currentPreset = download.presetLabel || (presets.includes(currentLabel) ? currentLabel : customLabel);
-          const isCustom = currentPreset === customLabel || (!presets.includes(currentPreset) && !presets.includes(currentLabel));
+          const currentLabel = download.label ?? download.nombre ?? '';
+          const currentPreset = download.presetLabel === customLabel || presets.includes(download.presetLabel)
+            ? download.presetLabel
+            : presets.includes(currentLabel) ? currentLabel : customLabel;
+          const isCustom = currentPreset === customLabel;
           
           return (
             <div key={`download-item-${index}`} className="flex flex-col md:flex-row items-center gap-1">
@@ -135,7 +136,7 @@ const DownloadsInput = ({
                   className={clsx("w-full pl-3 pr-8 py-2 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left", withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
                 >
                   <span className="truncate block">
-                    {isCustom ? customLabel : (download.presetLabel || defaultPreset)}
+                    {currentPreset}
                   </span>
                 </button>
                 <ChevronDown 

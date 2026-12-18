@@ -1,11 +1,12 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import { useVisitState } from '../hooks/useVisitState';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
-import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { SendHorizontal, Trash2, Edit3, LogIn, X, Reply, Check, Heart, ChevronDown, ChevronRight, ChevronUp, Link as LinkIcon, User as UserIcon } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
+import { useOpenLogin } from '../context/LoginDialogContext';
+import { lockPageScroll } from '../utils/lockPageScroll';
 import {
   getCommentsByContent,
   getRepliesByComment,
@@ -17,15 +18,16 @@ import AvatarRenderer from './AvatarRenderer';
 import CardActionsMenu from './CardActionsMenu';
 import RichText from './RichText';
 import { createPortal } from 'react-dom';
-import LoadingSpinner from './LoadingSpinner';
+import { ListSkeleton } from './LoadingSkeletons';
+import { InlinePlaceholder } from './Placeholder';
 
 const commentInputStyle = "block h-10 w-full min-w-0 rounded-xl border border-gray-300 bg-white pl-3 text-sm text-gray-700 placeholder:text-gray-400 shadow-sm outline-none dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200";
 const desktopCommentsQuery = '(min-width: 1024px)';
 
 const SendCommentButton = ({ label, disabled, loading = false }) => (
-  <button type="submit" aria-label={label} disabled={disabled}
+  <button type="submit" aria-label={label} aria-busy={loading} disabled={disabled}
     className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-lg bg-transparent text-primary-600 hover:text-primary-700 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:text-gray-400 dark:text-primary-400 dark:hover:text-primary-300 dark:disabled:text-gray-500">
-    {loading ? <LoadingSpinner variant="inline" size={18} /> : <SendHorizontal size={20} strokeWidth={2} aria-hidden="true" />}
+    {loading ? <InlinePlaceholder size={18} /> : <SendHorizontal size={20} strokeWidth={2} aria-hidden="true" />}
   </button>
 );
 
@@ -58,8 +60,9 @@ const CommentText = ({ text }) => (
 
 const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) => {
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const openLogin = useOpenLogin();
   const [replies, setReplies] = useState([]);
+  const [loadingReplies, setLoadingReplies] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -67,32 +70,32 @@ const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) 
   const [editText, setEditText] = useState(comment.text);
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
-  const [showLoginModal, setShowLoginModal] = useState(false);
-
-  useOverlayBack(showLoginModal, () => setShowLoginModal(false));
+  const repliesRequest = useRef(0);
 
   const isAuthor = Boolean(user?.id) && user.id === comment.user_id;
 
-  // Cargar respuestas cuando se habilite el visor de respuestas
-  useEffect(() => {
-    if (showReplies) {
-      loadReplies();
-    }
-  }, [showReplies]);
-
   const loadReplies = async () => {
+    const request = ++repliesRequest.current;
+    setLoadingReplies(true);
     try {
       const data = await getRepliesByComment(comment.id);
-      setReplies(data);
+      if (request === repliesRequest.current) setReplies(data);
     } catch (err) {
       console.error("Error al cargar respuestas:", err);
+    } finally {
+      if (request === repliesRequest.current) setLoadingReplies(false);
     }
+  };
+
+  const toggleReplies = () => {
+    setShowReplies(!showReplies);
+    if (!showReplies) loadReplies();
   };
 
   const handleCreateReply = async (e) => {
     e.preventDefault();
     if (!user) {
-      setShowLoginModal(true);
+      openLogin();
       return;
     }
     if (!replyText.trim()) return;
@@ -195,7 +198,7 @@ const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) 
                 aria-pressed={liked}
                 onClick={() => {
                   if (!user) {
-                    setShowLoginModal(true);
+                    openLogin();
                     return;
                   }
                   setLiked(!liked);
@@ -214,7 +217,7 @@ const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) 
                 aria-expanded={isReplying}
                 onClick={() => {
                   if (!user) {
-                    setShowLoginModal(true);
+                    openLogin();
                     return;
                   }
                   setIsReplying(!isReplying);
@@ -243,6 +246,9 @@ const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) 
         )}
       </div>
 
+      {showReplies && loadingReplies && replies.length === 0 && (
+        <ListSkeleton label="Cargando respuestas" count={1} className="col-span-full ml-4 sm:ml-10" />
+      )}
       {showReplies && replies.length > 0 && (
         <div className="col-span-full mt-1 flex min-w-0 flex-col gap-3">
           {replies.map((reply) => (
@@ -253,73 +259,20 @@ const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) 
 
       {hasReplies && !isEditing && (
         <button type="button" aria-expanded={showReplies}
-          onClick={() => setShowReplies(open => !open)}
+          onClick={toggleReplies}
           className="col-start-2 -mt-1 flex min-h-5 items-center justify-self-start gap-1.5 text-xs font-semibold text-gray-500 transition-colors hover:text-primary-500 dark:text-gray-400 dark:hover:text-primary-400">
           {showReplies ? "Ocultar respuestas" : `Ver ${comment.replies_count} ${comment.replies_count === 1 ? 'respuesta' : 'respuestas'}`}
           {showReplies ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </button>
       )}
 
-      {/* MODAL DE LOGIN */}
-      {showLoginModal && (
-        <dialog ref={openDialog} aria-label="Inicia sesión para interactuar" onCancel={() => setShowLoginModal(false)}
-          className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none bg-transparent backdrop:bg-black/60 backdrop:backdrop-blur-sm flex items-center justify-center"
-          onClick={() => setShowLoginModal(false)}
-        >
-          <div
-            className="bg-white dark:bg-[#1e1e1e] rounded-2xl p-6 md:p-8 max-w-sm w-full border border-gray-200 dark:border-transparent shadow-2xl relative animate-fade-in-up"
-            style={{ animationDuration: '150ms' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowLoginModal(false)}
-              className="absolute top-4 right-4 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            >
-              <X size={20} className="text-gray-500 dark:text-gray-400" />
-            </button>
-
-            <div className="flex flex-col items-center text-center mb-6">
-              <div className="w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center mb-4">
-                <LogIn size={32} className="text-primary-600 dark:text-primary-400" />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                Inicia sesión para interactuar
-              </h3>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                Necesitas estar registrado para comentar y responder publicaciones
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <button
-                onClick={() => {
-                  navigate('/login');
-                  setShowLoginModal(false);
-                }}
-                className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
-              >
-                <LogIn size={18} />
-                <span>Iniciar sesión</span>
-              </button>
-              <button
-                onClick={() => {
-                  navigate('/register');
-                  setShowLoginModal(false);
-                }}
-                className="w-full py-3 px-4 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl transition-colors"
-              >
-                Crear cuenta
-              </button>
-            </div>
-          </div>
-        </dialog>
-      )}
     </article>
   );
 };
 
 const CommentSection = ({ contentId }) => {
   const { user } = useAuth();
+  const openLogin = useOpenLogin();
   const [savedComments, setSavedComments] = useVisitState('contentComments', null);
   const comments = savedComments?.data ?? [];
   const [restored] = useState(() => isCatalogCurrent(savedComments?.stamp));
@@ -339,37 +292,42 @@ const CommentSection = ({ contentId }) => {
   }, []);
 
   const triggerRef = useRef(null);
+  const commentsRequest = useRef(0);
   const featuredComment = comments.reduce((best, comment) =>
     !best || comment.replies_count > best.replies_count ? comment : best, null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlockScroll = lockPageScroll();
     const trigger = triggerRef.current;
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       trigger?.focus({ preventScroll: true });
     };
   }, [isOpen]);
 
-  const loadComments = async () => {
+  const loadComments = useCallback(async () => {
+    const request = ++commentsRequest.current;
     try {
       const data = await getCommentsByContent(contentId);
-      setSavedComments({ data, stamp: catalogStamp() });
+      if (request === commentsRequest.current) setSavedComments({ data, stamp: catalogStamp() });
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (request === commentsRequest.current) setLoading(false);
     }
-  };
+  }, [contentId, setSavedComments]);
 
   useEffect(() => {
     if (contentId && !restored) loadComments();
-  }, [contentId, restored]);
+  }, [contentId, restored, loadComments]);
 
   const handleCreateComment = async (e) => {
     e.preventDefault();
+    if (!user) {
+      openLogin();
+      return;
+    }
     if (!commentText.trim()) return;
     setSubmitting(true);
     try {
@@ -406,31 +364,27 @@ const CommentSection = ({ contentId }) => {
           </div>
         </form>
       ) : (
-        /* Estado Desactivado cuando NO hay sesión */
         <div className="flex gap-3 items-center">
           <div className="w-9 h-9 rounded-full shrink-0 bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-400">
             <UserIcon size={18} />
           </div>
-          <div className="flex-1 relative flex items-center">
-            <input
-              type="text"
-              disabled
-              placeholder="Inicia sesión para comentar"
-              className={clsx(commentInputStyle, "cursor-not-allowed select-none pr-12 md:pr-32")}
-            />
-            <Link
-              to="/login"
-              className="absolute right-1 px-2 py-1.5 text-sm font-bold rounded-md bg-primary-600 hover:bg-primary-700 text-white transition-colors flex items-center gap-1.5 shadow-sm"
-            >
-              <LogIn size={16} />
+          <button
+            type="button"
+            onClick={() => openLogin()}
+            aria-label="Iniciar sesión para comentar"
+            className={clsx(commentInputStyle, "flex flex-1 items-center justify-between gap-2 pr-1 text-left focus-visible:ring-2 focus-visible:ring-primary-500")}
+          >
+            <span className="min-w-0 truncate text-gray-400">Inicia sesión para comentar</span>
+            <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-primary-600 px-2 py-1.5 text-sm font-bold text-white shadow-sm">
+              <LogIn size={16} aria-hidden="true" />
               <span className="hidden md:block">Iniciar sesión</span>
-            </Link>
-          </div>
+            </span>
+          </button>
         </div>
       )}
 
       {loading ? (
-        <LoadingSpinner variant="section" />
+        <ListSkeleton label="Cargando comentarios" />
       ) : comments.length > 0 ? (
         <div className="mt-1 flex flex-col gap-3">
           {comments.map((comment) => (
@@ -465,7 +419,9 @@ const CommentSection = ({ contentId }) => {
             className="group flex shrink-0 items-center gap-1.5 after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-primary-500">
             <ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-gray-500 group-hover:text-primary-600 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 dark:text-gray-400 dark:group-hover:text-primary-400" />
           </button>
-          {!loading && (
+          {loading ? (
+            <ListSkeleton label="Cargando comentarios" count={1} className="min-w-0 flex-1" />
+          ) : (
             <div className="min-w-0 flex-1 [&_a]:relative [&_a]:z-10">
               {featuredComment ? (
                 <div className="flex items-start gap-2.5">

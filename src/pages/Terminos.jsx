@@ -1,11 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { FileText } from 'lucide-react';
-import InfoPage, { InfoHero, InfoSection, InfoBack } from '../components/InfoPage';
+import InfoPage, { InfoHero, InfoSection } from '../components/InfoPage';
 
 const Terminos = () => (
   <InfoPage>
-    <InfoBack />
     <InfoHero
       icon={FileText}
       title="Términos de uso"

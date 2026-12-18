@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Heart } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
+import { useOpenLogin } from '../context/LoginDialogContext';
 import { toggleLike, isLikedByUser } from '../services/api';
+import { InlinePlaceholder } from './Placeholder';
 
 const LikeButton = ({ contentId, initialLikes = 0, size = 'md', variant = 'default', onChange }) => {
   const { user } = useAuth();
+  const openLogin = useOpenLogin();
   const userId = user?.id;
   const [checking, setChecking] = useState(Boolean(userId));
   const [isLiked, setIsLiked] = useState(false);
@@ -43,8 +46,11 @@ const LikeButton = ({ contentId, initialLikes = 0, size = 'md', variant = 'defau
   }, [isLiked, likesCount, onChange]);
 
   const handleToggleLike = async () => {
-    if (!user || !contentId) return;
-    if (loading || checking) return;
+    if (!contentId || loading || checking) return;
+    if (!user) {
+      openLogin();
+      return;
+    }
 
     const previousLiked = isLiked;
     const nextLiked = !previousLiked;
@@ -84,12 +90,14 @@ const LikeButton = ({ contentId, initialLikes = 0, size = 'md', variant = 'defau
 
   return (
     <button
+      type="button"
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
         handleToggleLike();
       }}
-      disabled={!user || !contentId || loading || checking}
+      disabled={!contentId || loading || checking}
+      aria-busy={loading || checking}
       className={clsx(
         isOverlay
           ? clsx(
@@ -105,13 +113,13 @@ const LikeButton = ({ contentId, initialLikes = 0, size = 'md', variant = 'defau
               ? 'bg-red-50 dark:bg-red-900/20 border-red-300 dark:border-red-700 text-red-600 dark:text-red-400'
               : 'bg-white dark:bg-[#1D1F23] border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
           ),
-        !user && 'opacity-70 cursor-not-allowed',
-          loading && 'cursor-wait'
+        !contentId && 'opacity-70 cursor-not-allowed',
+        loading && 'cursor-wait'
       )}
       title={!user ? 'Inicia sesión para dar like' : !contentId ? 'Contenido no disponible' : isLiked ? 'Ya te gusta' : 'Me gusta'}
       aria-label={!user ? 'Inicia sesión para dar like' : !contentId ? 'Contenido no disponible' : isLiked ? 'Quitar me gusta' : 'Dar me gusta'}
     >
-      <Heart 
+      {checking || loading ? <InlinePlaceholder size={isOverlay ? 16 : iconSizes[size]} /> : <Heart
         size={isOverlay ? 16 : iconSizes[size]}
         className={clsx(
           'transition-colors duration-200',
@@ -119,7 +127,7 @@ const LikeButton = ({ contentId, initialLikes = 0, size = 'md', variant = 'defau
             ? 'fill-current'
             : 'group-hover/like:fill-white/25'
         )} 
-      />
+      />}
       {!isOverlay && <span>{likesCount}</span>}
     </button>
   );

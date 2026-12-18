@@ -2,51 +2,64 @@ import React, { useState, useEffect } from 'react';
 import { UserPlus, UserMinus } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
+import { useOpenLogin } from '../context/LoginDialogContext';
 import { followUser, unfollowUser, isFollowing } from '../services/api';
+import { InlinePlaceholder } from './Placeholder';
 
-const FollowButton = ({ targetUserId, size = 'md', showText = true }) => {
+const FollowButton = ({ targetUserId, targetName, size = 'md', showText = true, onChange }) => {
   const { user } = useAuth();
-  const [isFollowing, setIsFollowing] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const userId = user?.id;
+  if (userId && userId === targetUserId) return null;
 
-  // No mostrar botón si es el propio usuario
-  if (user && user.id === targetUserId) {
-    return null;
-  }
+  return (
+    <FollowControl
+      key={JSON.stringify([userId, targetUserId])}
+      userId={userId}
+      targetUserId={targetUserId}
+      targetName={targetName}
+      size={size}
+      showText={showText}
+      onChange={onChange}
+    />
+  );
+};
 
-  // Verificar si el usuario ya sigue al target al montar
+const FollowControl = ({ userId, targetUserId, targetName, size, showText, onChange }) => {
+  const openLogin = useOpenLogin();
+  const canFollow = Boolean(userId && targetUserId);
+  const [following, setFollowing] = useState(canFollow ? null : false);
+  const [updating, setUpdating] = useState(false);
+  const loading = following === null || updating;
+
   useEffect(() => {
-    if (user && targetUserId) {
-      checkIfFollowing();
-    }
-  }, [user, targetUserId]);
-
-  const checkIfFollowing = async () => {
-    try {
-      const following = await isFollowing(user.id, targetUserId);
-      setIsFollowing(following);
-    } catch (error) {
-      console.error('Error verificando follow:', error);
-    }
-  };
+    if (!canFollow) return;
+    let active = true;
+    isFollowing(userId, targetUserId).then(value => {
+      if (active) setFollowing(value);
+    });
+    return () => { active = false; };
+  }, [canFollow, userId, targetUserId]);
 
   const handleToggleFollow = async () => {
-    if (!user || !targetUserId) return;
-    if (loading) return;
+    if (!targetUserId || loading) return;
+    if (!userId) {
+      openLogin();
+      return;
+    }
 
-    setLoading(true);
+    setUpdating(true);
     try {
-      if (isFollowing) {
-        await unfollowUser(user.id, targetUserId);
-        setIsFollowing(false);
+      if (following) {
+        await unfollowUser(userId, targetUserId);
       } else {
-        await followUser(user.id, targetUserId);
-        setIsFollowing(true);
+        await followUser(userId, targetUserId);
       }
+      setFollowing(!following);
+      await onChange?.(!following);
     } catch (error) {
       console.error('Error toggling follow:', error);
     } finally {
-      setLoading(false);
+      setUpdating(false);
     }
   };
 
@@ -64,27 +77,31 @@ const FollowButton = ({ targetUserId, size = 'md', showText = true }) => {
 
   return (
     <button
+      type="button"
       onClick={handleToggleFollow}
-      disabled={!user || loading}
+      disabled={!targetUserId || loading}
+      aria-busy={loading}
+      aria-pressed={Boolean(following)}
+      aria-label={targetName ? `${following ? 'Dejar de seguir' : 'Seguir'} a ${targetName}` : undefined}
       className={clsx(
-        'inline-flex items-center font-medium rounded-lg transition-all',
+        'inline-flex shrink-0 items-center whitespace-nowrap font-medium rounded-lg transition-all',
         'border',
         sizeClasses[size],
-        isFollowing
+        following
           ? 'bg-primary-50 dark:bg-primary-900/20 border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-400'
           : 'bg-white dark:bg-[#1D1F23] border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700',
-        !user && 'opacity-50 cursor-not-allowed',
+        !targetUserId && 'opacity-50 cursor-not-allowed',
         loading && 'opacity-70 cursor-wait'
       )}
-      title={user ? (isFollowing ? 'Dejar de seguir' : 'Seguir') : 'Inicia sesión para seguir'}
+      title={userId ? (following ? 'Dejar de seguir' : 'Seguir') : 'Inicia sesión para seguir'}
     >
-      {isFollowing ? (
+      {loading ? <InlinePlaceholder size={iconSizes[size]} /> : following ? (
         <UserMinus size={iconSizes[size]} />
       ) : (
         <UserPlus size={iconSizes[size]} />
       )}
       {showText && (
-        <span>{isFollowing ? 'Siguiendo' : 'Seguir'}</span>
+        <span>{following ? 'Siguiendo' : 'Seguir'}</span>
       )}
     </button>
   );

@@ -1,3 +1,5 @@
+import { catalogLayouts } from './src/config/breakpoints.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -7,6 +9,7 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      screens: Object.fromEntries(catalogLayouts.slice(1).map(({ screen, minWidth }) => [screen, minWidth])),
       colors: {
         // Tu paleta personalizada basada en #390261
         primary: {

@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import InfoPage, { InfoBack, InfoHero } from '../components/InfoPage';
+import InfoPage, { InfoHero } from '../components/InfoPage';
 import { Heart, Code, Globe, Shield, Zap, Coffee, Github, Twitter, Users, Download, FileCode, Server, Facebook, Instagram, Youtube, Twitch } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from '../components/AvatarRenderer'; 
 // IMPORTAMOS LA FUNCIÓN DEL API
 import { getGlobalStats } from '../services/api';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { InlinePlaceholder } from '../components/Placeholder';
 
 // --- SUB-COMPONENTES ---
 
@@ -15,7 +15,7 @@ const StatCard = ({ icon: Icon, value, label, color, loading }) => (
       {React.createElement(Icon, { size: 20, "aria-hidden": true })}
     </div>
     {loading ? (
-        <LoadingSpinner variant="inline" size={24} />
+        <InlinePlaceholder size={20} width={48} label="Cargando estadística" />
     ) : (
         <span className="text-xl md:text-2xl font-bold tabular-nums text-gray-900 dark:text-white mb-1 animate-fade-in-up">
             {value}
@@ -72,7 +72,6 @@ const AcercaDe = () => {
 
   return (
     <InfoPage wide>
-      <InfoBack />
       <InfoHero icon={Globe} title="Construyendo el futuro de BSWorld"
         desc="Somos una comunidad dedicada a recopilar, actualizar y compartir los mejores mods para BombSquad. Creemos un espacio abierto, seguro y lleno de creatividad." />
 

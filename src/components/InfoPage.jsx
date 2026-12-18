@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
 import PageHeader from './PageHeader';
 
 /** Maquetación compartida para páginas informativas y legales. */
@@ -17,15 +15,6 @@ export const InfoSection = ({ title, children }) => (
     )}
     <div className="space-y-3 text-sm leading-7 text-gray-700 dark:text-gray-300">{children}</div>
   </section>
-);
-
-export const InfoBack = () => (
-  <Link
-    to="/"
-    className="inline-flex items-center gap-2 mb-4 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
-  >
-    <ArrowLeft size={16} /> Volver al inicio
-  </Link>
 );
 
 const InfoPage = ({ children, wide = false }) => (

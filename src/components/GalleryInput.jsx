@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, Trash2, Image as ImageIcon } from 'lucide-react';
 import clsx from 'clsx';
 import YouTubePreview from './YouTubePreview';
+import PlaceholderImage from './PlaceholderImage';
 import { thumbnailImageSrc } from '../utils/image';
 
 function moveToPosition(items, from, to) {
@@ -87,7 +88,7 @@ const GalleryInput = ({
           
           <div className="w-full max-w-2xl mx-auto aspect-video rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-800 bg-gray-100 dark:bg-gray-900 relative shadow-sm flex items-center justify-center">
             {mainImage && mainImage.trim() ? (
-              <img 
+              <PlaceholderImage
                 key={`main-cover-${mainImage}`}
                 src={thumbnailImageSrc(mainImage)}
                 alt="Portada" 
@@ -148,11 +149,11 @@ const GalleryInput = ({
                 className={clsx("min-w-0", inline
                   ? "flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2 dark:border-gray-800 dark:bg-[#1D1F23]"
                   : "space-y-1.5")}>
-                <div className={clsx("flex aspect-video items-center justify-center overflow-hidden bg-gray-100 dark:bg-gray-900",
+                <div className={clsx("relative flex aspect-video items-center justify-center overflow-hidden bg-gray-100 dark:bg-gray-900",
                   inline ? "w-20 shrink-0 rounded-lg sm:w-24" : "w-full rounded-xl border border-gray-200 dark:border-gray-800")}>
                   {mediaType === 'empty' && <span className="text-xs text-gray-400">URL vacía</span>}
                   {mediaType === 'image' && (
-                    <img key={url} src={thumbnailImageSrc(url)} alt={`Galería ${position}`} loading="lazy"
+                    <PlaceholderImage key={url} src={thumbnailImageSrc(url)} alt={`Galería ${position}`} loading="lazy"
                       className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.opacity = '0'; }} />
                   )}
                   {inline && (mediaType === 'youtube' || mediaType === 'video') && (

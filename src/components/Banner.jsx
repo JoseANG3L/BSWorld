@@ -2,7 +2,8 @@ import { useState, useEffect, lazy, Suspense } from 'react';
 import { Upload, Gamepad2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getGlobalStats } from '../services/api';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { InlinePlaceholder } from './Placeholder';
+import { ModalSkeleton } from './LoadingSkeletons';
 
 // El formulario de subida es pesado (editor, galería, markdown): solo se carga
 // cuando el usuario abre el modal, no en la carga inicial del inicio.
@@ -96,7 +97,7 @@ const Banner = () => {
             <div key={key} className="flex flex-col-reverse items-center gap-1 px-2 md:px-3 lg:px-5">
               <dt className="text-xs font-medium text-primary-100 lg:text-sm">{label}</dt>
               <dd className="flex min-h-7 items-center justify-center text-2xl font-bold leading-none tracking-tight text-white tabular-nums md:min-h-9 md:text-3xl lg:text-4xl">
-                {loading ? <LoadingSpinner variant="inline" size={20} /> : formatNumber(stats?.[key])}
+                {loading ? <InlinePlaceholder size={18} width={42} /> : formatNumber(stats?.[key])}
               </dd>
             </div>
           ))}
@@ -118,7 +119,7 @@ const Banner = () => {
 
       {/* MODAL SUBIR MOD */}
       {isSubirModOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalSkeleton />}>
           <SubirMod isOpen={isSubirModOpen} onClose={() => setIsSubirModOpen(false)} />
         </Suspense>
       )}

@@ -3,12 +3,15 @@ import { Link } from 'react-router-dom';
 import { Flame, ArrowRight } from 'lucide-react';
 import Banner from '../components/Banner.jsx';
 import Card from '../components/Card.jsx';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { CardGridSkeleton } from '../components/CardSkeleton';
+import { catalogCardGrid } from '../components/cardLayout';
+import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
 import { useCatalogPages } from '../hooks/useCatalogPages';
 
 const newestFirst = {};
 const Inicio = () => {
-  const { items: novedades, loading, error: failed } = useCatalogPages(newestFirst, 'home');
+  const pageSize = useCatalogPageSize();
+  const { items: novedades, loading, error: failed, placeholderCount } = useCatalogPages(newestFirst, 'home', pageSize);
 
   return (
     <div className="flex flex-col animate-fade-in-up shadow-sm" style={{ animationDuration: '200ms' }}>
@@ -34,10 +37,10 @@ const Inicio = () => {
           </div>
 
           {/* Grid de cards */}
-          {loading ? <LoadingSpinner variant="page" /> : failed ? (
+          {loading ? <CardGridSkeleton className={catalogCardGrid} count={placeholderCount} /> : failed ? (
             <p role="alert" className="py-8 text-center">No se pudieron cargar los mods. <Link className="underline" to="/mods">Abrir el catálogo</Link></p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 md:gap-4">
+            <div className={catalogCardGrid}>
               {novedades.map((item, i) => (
                 <Card key={item.id} {...item} priority={i === 0} />
               ))}

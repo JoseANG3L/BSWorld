@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { Map, Gamepad2, Wrench, Boxes, Package, ArrowRight, Star, Sparkles } from 'lucide-react';
 import { clsx } from 'clsx';
 
-const FeatureCard = ({ to, icon: Icon, title, desc, colorClass }) => {
+const FeatureCard = ({ to, icon, title, desc, colorClass }) => {
+    const Icon = icon;
     return (
         <Link 
             to={to}

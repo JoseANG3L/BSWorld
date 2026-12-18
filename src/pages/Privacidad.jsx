@@ -1,11 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Shield } from 'lucide-react';
-import InfoPage, { InfoHero, InfoSection, InfoBack } from '../components/InfoPage';
+import InfoPage, { InfoHero, InfoSection } from '../components/InfoPage';
 
 const Privacidad = () => (
   <InfoPage>
-    <InfoBack />
     <InfoHero
       icon={Shield}
       title="Política de privacidad"

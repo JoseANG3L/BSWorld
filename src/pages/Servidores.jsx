@@ -1,11 +1,8 @@
-import React, { useState } from 'react';
 import { Server } from 'lucide-react';
 import DataContainer from '../components/DataContainer';
 import ServerCard from '../components/ServerCard';
 
 const Servidores = () => {
-  const [loading, setLoading] = useState(false);
-
   // Datos de ejemplo de servidores
   const servidores = [
     {
@@ -76,7 +73,6 @@ const Servidores = () => {
       icon={Server}
       gradientClass="from-blue-500 to-cyan-400"
       items={servidores}
-      loading={loading}
       searchKey="nombre"
       renderItem={(servidor) => (
         <ServerCard key={servidor.id} {...servidor} />

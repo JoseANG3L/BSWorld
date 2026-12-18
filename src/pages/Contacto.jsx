@@ -4,8 +4,8 @@ import {
   User, ChevronDown, ExternalLink
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import InfoPage, { InfoBack, InfoHero } from '../components/InfoPage';
-import LoadingSpinner from '../components/LoadingSpinner';
+import InfoPage, { InfoHero } from '../components/InfoPage';
+import { InlinePlaceholder } from '../components/Placeholder';
 
 // --- COMPONENTE: TARJETA DE CONTACTO RÁPIDO ---
 const ContactOption = ({ icon: Icon, title, value, link, color, description }) => (
@@ -79,7 +79,6 @@ const Contacto = () => {
 
   return (
     <InfoPage wide>
-      <InfoBack />
       <InfoHero icon={Mail} title="Hablemos de Mods"
         desc="¿Tienes una idea brillante, encontraste un bug o simplemente quieres saludar? Estamos aquí para escucharte." />
 
@@ -154,7 +153,7 @@ const Contacto = () => {
                       : "bg-primary-600 hover:bg-primary-700"
                   )}
                 >
-                  {formStatus === 'submitting' ? <LoadingSpinner variant="inline" size={20} /> : <Send size={20} />}
+                  {formStatus === 'submitting' ? <InlinePlaceholder size={20} /> : <Send size={20} />}
                   {formStatus === 'submitting' ? 'Enviando...' : 'Enviar Mensaje'}
                 </button>
               </form>

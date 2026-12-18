@@ -1,15 +1,22 @@
 import MobileFilterButton from '../components/MobileFilterButton';
 import MobileFilterSheet from '../components/MobileFilterSheet';
 import { useVisitState } from '../hooks/useVisitState';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useParams, Link, useLocation } from 'react-router-dom';
-import { getContentByCreator, getUserByUsername, getUserLikedContent } from '../services/api';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { getContentByCreator, getUserByUsername, getUserLikedContent, getFollowCounts } from '../services/api';
 import Card from '../components/Card';
 import { Calendar, Shield, UserX, Heart, Youtube, Twitter, Instagram, Linkedin, Github, Globe, MessageCircle, Download, Grid, Boxes, Gamepad2, Package, Wrench, User, Search, ChevronDown, ArrowUpDown, Edit3, Settings, Filter, X, Check, Eye, Pencil } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from '../components/AvatarRenderer';
+import FollowButton from '../components/FollowButton';
+import FollowListDialog from '../components/FollowListDialog';
 import { useAuth } from '../context/AuthContext';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { CardGridSkeleton } from '../components/CardSkeleton';
+import { PageSkeleton } from '../components/LoadingSkeletons';
+import { InlinePlaceholder } from '../components/Placeholder';
+import { profileCardGrid } from '../components/cardLayout';
+import { catalogStamp, isCatalogCurrent } from '../services/catalog';
+import { getTotalDownloads } from '../utils/downloadCount';
 
 // Cache simple para perfiles
 const profileCache = new Map();
@@ -27,7 +34,6 @@ const PublicProfile = () => {
 };
 
 const ProfileContent = ({ username, currentUser }) => {
-  const location = useLocation();
   
   const [profile, setProfile] = useState(null);
   const [content, setContent] = useState([]);
@@ -35,7 +41,31 @@ const ProfileContent = ({ username, currentUser }) => {
   const [loadingLikes, setLoadingLikes] = useState(true);
   const [loading, setLoading] = useState(true);
   const [exists, setExists] = useState(true);
-  
+  const [followCounts, setFollowCounts] = useState(null);
+  const [followListMode, setFollowListMode] = useState(null);
+  const [followersListRevision, setFollowersListRevision] = useState(0);
+  const followCountsRequest = useRef(0);
+  const profileId = profile?.uid;
+
+  const refreshFollowCounts = useCallback(async () => {
+    if (!profileId) return;
+    const request = ++followCountsRequest.current;
+    try {
+      const counts = await getFollowCounts(profileId);
+      if (request === followCountsRequest.current) setFollowCounts(counts);
+    } catch (error) {
+      console.error('Error cargando seguidores y seguidos:', error);
+      if (request === followCountsRequest.current) {
+        setFollowCounts(previous => previous ?? { followers: null, following: null });
+      }
+    }
+  }, [profileId]);
+
+  useEffect(() => {
+    refreshFollowCounts();
+    return () => { followCountsRequest.current += 1; };
+  }, [refreshFollowCounts]);
+
   const [busqueda, setBusqueda] = useVisitState('busqueda', '');
   const [orden, setOrden] = useVisitState('orden', 'recientes');
   const [activeTab, setActiveTab] = useVisitState('activeTab', 'todos');
@@ -56,6 +86,18 @@ const ProfileContent = ({ username, currentUser }) => {
     if (!currentUser || !profile) return false;
     return currentUser.id === profile.uid || currentUser.username?.toLowerCase() === username?.toLowerCase();
   }, [currentUser, profile, username]);
+
+  const handleFollowChange = (following, targetUserId = profileId) => {
+    const metric = targetUserId === profileId ? 'followers' : isOwnProfile ? 'following' : null;
+    if (!metric) return;
+
+    setFollowCounts(previous => previous?.[metric] == null ? previous : {
+      ...previous,
+      [metric]: Math.max(0, previous[metric] + (following ? 1 : -1))
+    });
+    if (metric === 'followers') setFollowersListRevision(previous => previous + 1);
+    return refreshFollowCounts();
+  };
 
   // Cierre de menús al dar clic afuera
   useEffect(() => {
@@ -102,9 +144,7 @@ const ProfileContent = ({ username, currentUser }) => {
   // Calcular estadísticas totales
   const totalStats = useMemo(() => {
     const totalLikes = content.reduce((acc, item) => acc + (item.likes_count || 0), 0);
-    const totalDescargas = content.reduce((acc, item) => {
-      return acc + (item.descargas || []).reduce((dAcc, curr) => dAcc + (curr.count || 0), 0);
-    }, 0);
+    const totalDescargas = content.reduce((acc, item) => acc + getTotalDownloads(item.descargas), 0);
     const totalVistas = content.reduce((acc, item) => acc + (item.vistas || 0), 0);
     
     return {
@@ -118,7 +158,7 @@ const ProfileContent = ({ username, currentUser }) => {
     let active = true;
     const cacheKey = JSON.stringify([username.toLowerCase(), currentUser?.id, currentUser?.role]);
     const cached = profileCache.get(cacheKey);
-    if (cached && cached.expires > Date.now()) {
+    if (isCatalogCurrent(cached?.stamp)) {
       setProfile(cached.profile);
       setContent(cached.content);
       setLikedContent(cached.liked);
@@ -131,6 +171,7 @@ const ProfileContent = ({ username, currentUser }) => {
     setLoading(true);
     setLoadingLikes(true);
     setLikedContent([]);
+    const stamp = catalogStamp();
     async function loadProfile() {
       try {
         const [profile, content] = await Promise.all([getUserByUsername(username), getContentByCreator(username)]);
@@ -144,8 +185,10 @@ const ProfileContent = ({ username, currentUser }) => {
         if (!active) return;
         const liked = likes.map(row => row.content).filter(Boolean);
         setLikedContent(liked);
-        if (profileCache.size >= 30) profileCache.delete(profileCache.keys().next().value);
-        profileCache.set(cacheKey, { profile, content, liked, expires: Date.now() + 120_000 });
+        if (isCatalogCurrent(stamp)) {
+          if (profileCache.size >= 30) profileCache.delete(profileCache.keys().next().value);
+          profileCache.set(cacheKey, { profile, content, liked, stamp });
+        }
       } catch (error) {
         console.error('Error cargando el perfil:', error);
       } finally {
@@ -206,9 +249,7 @@ const ProfileContent = ({ username, currentUser }) => {
       if (orden === 'za') return b.titulo.localeCompare(a.titulo);
       if (orden === 'mas_vistas') return (b.vistas || 0) - (a.vistas || 0);
       if (orden === 'mas_descargas') {
-        const totalA = (a.descargas || []).reduce((acc, curr) => acc + (curr.count || 0), 0);
-        const totalB = (b.descargas || []).reduce((acc, curr) => acc + (curr.count || 0), 0);
-        return totalB - totalA;
+        return getTotalDownloads(b.descargas) - getTotalDownloads(a.descargas);
       }
       return 0;
     });
@@ -217,7 +258,7 @@ const ProfileContent = ({ username, currentUser }) => {
   }, [content, likedContent, activeTab, busqueda, orden, selectedTypes]);
 
 
-  if (loading) return <LoadingSpinner variant="page" />;
+  if (loading) return <PageSkeleton variant="profile" label="Cargando perfil" />;
 
   if (!exists) return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4 animate-fade-in-up">
@@ -229,12 +270,10 @@ const ProfileContent = ({ username, currentUser }) => {
   );
 
   const displayAvatar = profile?.imagen || profile?.avatar; 
-  const banner = profile?.banner;
   const joinDate = profile?.createdat 
     ? new Date(profile.createdat).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) 
     : 'N/A';
 
-  const isBannerUrl = banner && (banner.startsWith('http') || banner.startsWith('data:image'));
 
   return (
     <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
@@ -271,12 +310,32 @@ const ProfileContent = ({ username, currentUser }) => {
                         <Pencil size={16} />
                       </Link>
                     )}
+                    {!isOwnProfile && profileId && <FollowButton targetUserId={profileId} size="sm" onChange={handleFollowChange} />}
                 </div>
                 
                 {/* FECHA DE MIEMBRO */}
                 <div className="mt-0 md:mt-2 text-[10px] md:text-xs text-gray-500 dark:text-gray-400">
                     Miembro desde {joinDate}
                 </div>
+
+                {profileId && (
+                  <div aria-live="polite" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400 md:mt-2 md:gap-x-4 md:text-sm">
+                    <button type="button" aria-haspopup="dialog" aria-expanded={followListMode === 'followers'} onClick={() => setFollowListMode('followers')}
+                      className="inline-flex items-center gap-1 rounded-sm transition-colors hover:text-primary-600 hover:underline focus-visible:outline-primary-500 dark:hover:text-primary-400">
+                      <strong className="font-bold tabular-nums text-gray-900 dark:text-white">
+                        {followCounts ? followCounts.followers?.toLocaleString('es-ES') ?? '—' : <InlinePlaceholder size={14} width={24} />}
+                      </strong>
+                      Seguidores
+                    </button>
+                    <button type="button" aria-haspopup="dialog" aria-expanded={followListMode === 'following'} onClick={() => setFollowListMode('following')}
+                      className="inline-flex items-center gap-1 rounded-sm transition-colors hover:text-primary-600 hover:underline focus-visible:outline-primary-500 dark:hover:text-primary-400">
+                      <strong className="font-bold tabular-nums text-gray-900 dark:text-white">
+                        {followCounts ? followCounts.following?.toLocaleString('es-ES') ?? '—' : <InlinePlaceholder size={14} width={24} />}
+                      </strong>
+                      Seguidos
+                    </button>
+                  </div>
+                )}
 
                 {/* DESCRIPCIÓN */}
                 {profile?.descripcion && (
@@ -345,6 +404,19 @@ const ProfileContent = ({ username, currentUser }) => {
             </div>
         </div>
       </div>
+
+      {profileId && followListMode && (
+        <FollowListDialog
+          key={followListMode}
+          profileId={profileId}
+          mode={followListMode}
+          total={followCounts?.[followListMode]}
+          ownProfile={isOwnProfile}
+          refreshKey={followListMode === 'followers' ? followersListRevision : 0}
+          onClose={() => setFollowListMode(null)}
+          onFollowChange={handleFollowChange}
+        />
+      )}
 
       {/* SECCIÓN 2: TABS */}
       <div className="mb-2 md:mb-4">
@@ -488,8 +560,8 @@ const ProfileContent = ({ username, currentUser }) => {
       </div>
 
       {/* SECCIÓN 3: CONTENIDO */}
-      {activeTab === 'likes' && loadingLikes ? <LoadingSpinner variant="section" /> : filteredContent.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2 md:gap-3 pb-4">
+      {activeTab === 'likes' && loadingLikes ? <CardGridSkeleton /> : filteredContent.length > 0 ? (
+        <div className={profileCardGrid}>
           {filteredContent.map((item) => (
               <Card key={item.id} {...item} />
           ))}

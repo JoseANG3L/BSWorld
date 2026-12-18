@@ -10,7 +10,6 @@ import { FEATURES } from '../config/features';
 const menuItems = [
   { to: "/", icon: Home, label: "Inicio" },
   { to: "/comunidad", icon: Crown, label: "Comunidad" },
-  // { to: "/destacados", icon: Trophy, label: "Destacados" },
   // { to: "/mapas", icon: Map, label: "Mapas" },
   // { to: "/minijuegos", icon: Gamepad2, label: "Minijuegos" },
   // { to: "/modpacks", icon: Boxes, label: "Modpacks" },

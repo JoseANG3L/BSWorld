@@ -1,19 +1,24 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Download, ChevronDown, AlertCircle, Eye, User, ShieldCheck, ExternalLink, Heart, Wrench, Map, Gamepad2, Boxes, Package, X, MoreVertical, Share2, Edit3, Trash2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from './AvatarRenderer';
+import PlaceholderImage from './PlaceholderImage';
+import { InlinePlaceholder } from './Placeholder';
+import { cardLayout } from './cardLayout';
 import LikeButton from './LikeButton';
 import { useAuth } from '../context/AuthContext';
 import { registerDownload, getUserPublicProfile, deleteContent } from '../services/api';
 import { isProxeable, thumbUrl } from '../utils/image';
 import { canManageContent } from '../utils/contentPermissions';
+import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
 import { createPortal } from 'react-dom'; 
 import { useToast } from '../hooks/useToast';
 import Modal from './Modal';
 
 const COOLDOWN_TIME = 3600000;
+const EMPTY_DOWNLOADS = [];
 
 // Configuración de categorías con soporte de iconos y colores adaptados a Light/Dark
 const CATEGORIAS = {
@@ -57,51 +62,27 @@ const CATEGORIAS = {
 
 // --- SUB-COMPONENTE INTELIGENTE ---
 const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick }) => {
-  const [userData, setUserData] = useState(() => {
-    // Si es un array (para card-avatar-stack), no inicializar userData ya que no se usa
-    if (Array.isArray(initialUser)) {
-      return { uid: null, nombre: 'Cargando...', imagen: null, verificado: false };
-    }
-    if (typeof initialUser === 'string') {
-      return { uid: initialUser, nombre: 'Cargando...', imagen: null, verificado: false };
-    }
-    return {
-      uid: initialUser?.uid || initialUser?.id || null,
-      nombre: initialUser?.nombre || initialUser?.username || 'Cargando...',
-      imagen: initialUser?.imagen || initialUser?.avatar || null,
-      verificado: initialUser?.verificado || false
-    };
-  });
+  const [resolvedProfile, setResolvedProfile] = useState(null);
+  const creator = Array.isArray(initialUser) ? initialUser[0] : initialUser;
+  const isStack = type === 'card-avatar-stack';
+  const targetUid = typeof creator === 'string' ? creator : creator?.uid || creator?.id;
+  const fallbackName = 'Desconocido';
+  const userData = resolvedProfile && resolvedProfile.targetUid === targetUid
+    ? resolvedProfile.profile
+    : {
+        nombre: typeof creator === 'string' && isStack ? creator : creator?.nombre || creator?.username || fallbackName,
+        imagen: creator?.imagen || creator?.avatar || null,
+        verificado: creator?.verificado || false
+      };
 
   useEffect(() => {
-    // No hacer fetch si es un array (caso card-avatar-stack)
-    if (Array.isArray(initialUser)) {
-      return;
-    }
-
-    let isMounted = true;
-    const targetUid = typeof initialUser === 'string' ? initialUser : (initialUser?.uid || initialUser?.id);
-
-    if (targetUid) {
-      const fetchFresh = async () => {
-        try {
-          const freshProfile = await getUserPublicProfile(targetUid);
-          if (freshProfile && isMounted) {
-            setUserData({
-              uid: freshProfile.uid,
-              nombre: freshProfile.nombre,
-              imagen: freshProfile.imagen,
-              verificado: freshProfile.verificado
-            });
-          }
-        } catch (error) {
-          console.error("Error actualizando usuario tarjeta", error);
-        }
-      };
-      fetchFresh();
-    }
-    return () => { isMounted = false; };
-  }, [initialUser]);
+    if (!targetUid) return;
+    let active = true;
+    getUserPublicProfile(targetUid).then(profile => {
+      if (active && profile) setResolvedProfile({ targetUid, profile });
+    }).catch(error => console.error('Error actualizando usuario tarjeta', error));
+    return () => { active = false; };
+  }, [targetUid]);
 
   const esVerificado = userData.verificado;
 
@@ -148,49 +129,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
   }
 
   // Variante para mostrar múltiples avatares (avatar stack estilo DetalleContenido)
-  if (type === 'card-avatar-stack') {
-    const creators = Array.isArray(initialUser) ? initialUser : [initialUser];
-    const firstCreator = creators[0];
-    const extraCount = creators.length - 1;
-
-    // Estado local para el primer creador con fetching
-    const [userData, setUserData] = useState(() => {
-      if (typeof firstCreator === 'string') {
-        return { uid: firstCreator, nombre: firstCreator, imagen: null, verificado: false };
-      }
-      return {
-        uid: firstCreator?.uid || firstCreator?.id || null,
-        nombre: firstCreator?.nombre || firstCreator?.username || 'Desconocido',
-        imagen: firstCreator?.imagen || firstCreator?.avatar || null,
-        verificado: firstCreator?.verificado || false
-      };
-    });
-
-    useEffect(() => {
-      let isMounted = true;
-      const targetUid = typeof firstCreator === 'string' ? firstCreator : (firstCreator?.uid || firstCreator?.id);
-
-      if (targetUid) {
-        const fetchFresh = async () => {
-          try {
-            const freshProfile = await getUserPublicProfile(targetUid);
-            if (freshProfile && isMounted) {
-              setUserData({
-                uid: freshProfile.uid,
-                nombre: freshProfile.nombre,
-                imagen: freshProfile.imagen,
-                verificado: freshProfile.verificado
-              });
-            }
-          } catch (error) {
-            console.error("Error actualizando usuario tarjeta", error);
-          }
-        };
-        fetchFresh();
-      }
-      return () => { isMounted = false; };
-    }, [firstCreator]);
-
+  if (isStack) {
     return (
       <div className="flex shrink-0 relative">
         {onClick ? (
@@ -238,9 +177,10 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
       <Link 
         to={`/u/${userData.nombre}`}
         onClick={(e) => e.stopPropagation()}
-        className="text-xs text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors inline-flex items-center gap-1"
+        title={userData.nombre}
+        className="inline-flex min-w-0 items-center gap-1 text-xs text-gray-600 transition-colors hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400"
       >
-        <span>{userData.nombre}</span>
+        <span className="truncate">{userData.nombre}</span>
         {esVerificado && <ShieldCheck size={11} className="text-blue-500 shrink-0" />}
       </Link>
     );
@@ -315,7 +255,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
 const SmartUserRow = ({ user }) => {
   const [profile, setProfile] = useState(() => {
     if (typeof user === 'string') {
-      return { uid: user, nombre: 'Cargando...', imagen: null, verificado: false };
+      return { uid: user, nombre: null, imagen: null, verificado: false };
     }
     return {
       uid: user?.uid || user?.id || null,
@@ -340,9 +280,12 @@ const SmartUserRow = ({ user }) => {
               imagen: freshData.imagen,
               verificado: freshData.verificado
             });
+          } else if (isMounted) {
+            setProfile(previous => ({ ...previous, nombre: previous.nombre || 'Creador' }));
           }
         } catch (error) {
           console.error("Error fetching user profile", error);
+          if (isMounted) setProfile(previous => ({ ...previous, nombre: previous.nombre || 'Creador' }));
         }
       };
       fetchFreshProfile();
@@ -362,7 +305,7 @@ const SmartUserRow = ({ user }) => {
       <div className="flex flex-col">
         <div className="flex items-center gap-1.5">
           <p className="text-sm font-bold text-gray-900 dark:text-white transition-colors line-clamp-1">
-            {profile.nombre}
+            {profile.nombre || <InlinePlaceholder size={12} width={92} label="Cargando creador" />}
           </p>
           {profile.verificado && (
             <ShieldCheck size={14} className="text-blue-500 shrink-0" title="Verificado" />
@@ -377,24 +320,23 @@ const Card = ({
   id, 
   imagen, 
   titulo, 
-  descargas = [], 
+  descargas,
   creadores = [], 
-  tags = [], 
   aporte,
   vistas = 0,
   likes_count = 0,
-  status = 'Creado',
   tipo,
   priority = false
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { pathname, search, hash } = useLocation();
+  const scrollAnchor = id ? `content-card-${id}` : undefined;
+  const detailState = id ? { contentList: { pathname, search, hash } } : undefined;
   const { showToast } = useToast();
   const [isOpenDownload, setIsOpenDownload] = useState(false);
   const downloadRef = useRef(null);
   const optionsRef = useRef(null);
-  const [isOpenCredits, setIsOpenCredits] = useState(false);
-  const creditosRef = useRef(null);
   const [imageError, setImageError] = useState(false);
   const [showCreatorsModal, setShowCreatorsModal] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -416,7 +358,8 @@ const Card = ({
       ? (imagen || '/default.jpg')
       : '/default.jpg';
 
-  const [localDescargas, setLocalDescargas] = useState(descargas);
+  const downloads = Array.isArray(descargas) ? descargas : EMPTY_DOWNLOADS;
+  const [localDescargas, setLocalDescargas] = useState(downloads);
   const [isSpamming, setIsSpamming] = useState(false);
 
   // Estado del like compartido con el botón y la métrica de la card
@@ -425,7 +368,7 @@ const Card = ({
     setLikeState({ liked, count });
   }, []);
 
-  const calculatedTotal = localDescargas.reduce((acc, curr) => acc + (curr.count || 0), 0);
+  const calculatedTotal = getTotalDownloads(localDescargas);
   
   const formatNumber = (num) => {
     if (!num) return '0';
@@ -452,7 +395,7 @@ const Card = ({
       return; 
     }
     localStorage.setItem(storageKey, now.toString());
-    const nuevosDatos = localDescargas.map(d => d.url === url ? { ...d, count: (d.count || 0) + 1 } : d);
+    const nuevosDatos = localDescargas.map(d => d.url === url ? { ...d, count: getDownloadCount(d.count) + 1 } : d);
     setLocalDescargas(nuevosDatos);
     await registerDownload(id, url, user?.id);
   };
@@ -498,7 +441,6 @@ const Card = ({
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (downloadRef.current && !downloadRef.current.contains(event.target)) setIsOpenDownload(false);
-      if (creditosRef.current && !creditosRef.current.contains(event.target)) setIsOpenCredits(false);
       if (optionsRef.current && !optionsRef.current.contains(event.target)) optionsRef.current.removeAttribute('open');
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -506,8 +448,8 @@ const Card = ({
   }, []);
 
   useEffect(() => {
-    setLocalDescargas(descargas);
-  }, [descargas]);
+    setLocalDescargas(downloads);
+  }, [downloads]);
 
   // Bloqueo de scroll cuando el modal de creadores está abierto
   useEffect(() => {
@@ -553,15 +495,19 @@ const Card = ({
   return (
     <>
     <div 
-      className={`group relative flex h-full flex-col rounded-xl transition-all duration-300 ${isOptionsOpen ? 'z-50' : 'z-0'}`}
+      data-scroll-anchor={scrollAnchor}
+      data-scroll-stable={scrollAnchor ? '' : undefined}
+      className={clsx(cardLayout.root, 'group relative rounded-xl transition-all duration-300', isOptionsOpen ? 'z-50' : 'z-0')}
     >
       {/* 1. IMAGEN */}
-      <div className="relative w-full aspect-video overflow-hidden rounded-xl bg-gray-100 dark:bg-[#1D1F23]">
+      <div className={clsx(cardLayout.cover, 'bg-gray-100 dark:bg-[#1D1F23]')}>
         <Link
           to={id ? `/view/${id}` : "#"}
+          state={detailState}
+          data-return-anchor={scrollAnchor}
           className="absolute inset-0 block cursor-pointer"
         >
-          <img
+          <PlaceholderImage
             src={imgSrc}
             srcSet={imgStage === 0 ? thumbSet : undefined}
             sizes={imgStage === 0 && thumbSet ? `${priority ? '' : 'auto, '}(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw` : undefined}
@@ -570,7 +516,7 @@ const Card = ({
             fetchPriority={priority ? 'high' : 'auto'}
             decoding="async"
             className="h-full w-full object-cover"
-            onError={(e) => {
+            onError={() => {
               if (imgStage < 2) {
                 setImgStage(imgStage + 1);
               } else if (!imageError) {
@@ -582,7 +528,7 @@ const Card = ({
 
           {/* Badge de Categoría: Oscuro para Light, Claro para Dark + Ícono */}
           <div className="absolute top-2 left-2 z-10">
-            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${categoriaInfo.badgeColor} bg-black/75 backdrop-blur-sm shadow-md`}>
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold ${categoriaInfo.badgeColor} bg-black/75 backdrop-blur-sm shadow-md`}>
               {CategoriaIcon && <CategoriaIcon size={12} strokeWidth={2.5} className="shrink-0" />}
               <span>{categoriaInfo.nombre}</span>
             </span>
@@ -597,13 +543,15 @@ const Card = ({
         <LikeButton contentId={id} initialLikes={likes_count} variant="overlay" onChange={handleLikeChange} />
       </div>
 
-      <div className="flex flex-col flex-1 px-0.5 pt-1.5 md:pt-2 pb-1 md:pb-1.5 space-y-1.5 md:space-y-2">
+      <div className={cardLayout.body}>
 
         {/* 2. TÍTULO EN UNA LÍNEA Y CREADOR DEBAJO */}
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <div className="flex items-center gap-1 min-w-0 py-0.5">
+        <div className={cardLayout.identity}>
+          <div className={cardLayout.title}>
             <Link
               to={id ? `/view/${id}` : "#"}
+              state={detailState}
+              data-return-anchor={scrollAnchor}
               className="block min-w-0 flex-1 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
             >
               <h3 className="text-base font-bold text-black dark:text-white truncate hover:text-primary-600 dark:hover:text-primary-400 transition-colors" title={titulo}>
@@ -666,7 +614,7 @@ const Card = ({
             </details>
           </div>
 
-          <div className="flex items-center gap-2 min-w-0">
+          <div className={cardLayout.author}>
             {listaCreditos.length > 1 ? (
               <SmartUserDisplay
                 initialUser={listaCreditos}
@@ -694,14 +642,14 @@ const Card = ({
         </div>
 
         {/* 4. MÉTRICAS GENERALES DE LA CARD */}
-        <div className="flex justify-between items-center w-full pt-1 text-gray-500 dark:text-gray-400 text-xs font-semibold">
-          <div className="flex gap-3">
-            <div className="flex items-center gap-1.5 group/metric" title="Total de visualizaciones">
+        <div className={clsx(cardLayout.metrics, 'text-xs font-semibold text-gray-500 dark:text-gray-400')}>
+          <div className="flex gap-2.5">
+            <div className="flex items-center gap-1 group/metric" title="Total de visualizaciones">
               <Eye size={16} className="text-gray-400 dark:text-gray-500 group-hover/metric:text-blue-500 transition-colors" />
               <span className="group-hover/metric:text-blue-600 dark:group-hover/metric:text-blue-400 transition-colors">{formatNumber(vistas)}</span>
             </div>
             
-            <div className="flex items-center gap-1.5 group/metric" title="Total de valoraciones">
+            <div className="flex items-center gap-1 group/metric" title="Total de valoraciones">
               <Heart
                 size={16}
                 className={clsx(
@@ -714,23 +662,23 @@ const Card = ({
               <span className={clsx('transition-colors', likeState.liked ? 'text-rose-600 dark:text-rose-400' : 'group-hover/metric:text-red-600 dark:group-hover/metric:text-red-400')}>{formatNumber(likeState.count)}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 group/metric" title="Total de descargas globales">
+            <div className="flex items-center gap-1 group/metric" title="Total de descargas globales">
               <Download size={16} className="text-primary-400/80 dark:text-primary-500/80 group-hover/metric:text-primary-500 transition-colors" />
               <span className="group-hover/metric:text-primary-600 dark:group-hover/metric:text-primary-400 transition-colors">{formatNumber(calculatedTotal)}</span>
             </div>
           </div>
         </div>
 
-        {/* 3. BOTÓN DE DESCARGA RÁPIDA */}
-        {localDescargas.length > 0 && (
-          <div className="relative pt-1.5" ref={downloadRef}>
-            {localDescargas.length === 1 ? (
+        {/* Reserva el alto del botón también en las tarjetas sin descargas. */}
+        <div className={cardLayout.downloads} ref={downloadRef}>
+          {localDescargas.length > 0 && (
+            localDescargas.length === 1 ? (
               <a 
                 href={localDescargas[0].url} 
                 target="_blank" 
                 rel="noopener noreferrer" 
                 onClick={() => handleDownloadClick(localDescargas[0].url)}
-                className="flex h-10 min-w-0 items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-lg transition-all duration-200 active:scale-95 shadow-md hover:shadow-lg w-full"
+                className="flex h-full w-full min-w-0 items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-2.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-primary-700 hover:shadow-lg active:scale-95 sm:px-3"
               >
                 <Download size={16} strokeWidth={2.5} className="shrink-0" />
                 <span className="truncate">Descargar</span>
@@ -744,7 +692,7 @@ const Card = ({
                     e.stopPropagation();
                     setIsOpenDownload(!isOpenDownload);
                   }}
-                  className="flex h-10 min-w-0 items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-lg transition-all duration-200 active:scale-95 shadow-md hover:shadow-lg w-full"
+                  className="flex h-full w-full min-w-0 items-center justify-between gap-1.5 rounded-lg bg-primary-600 px-2.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-primary-700 hover:shadow-lg active:scale-95 sm:px-3"
                 >
                   <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                     <Download size={16} strokeWidth={2.5} className="shrink-0" />
@@ -776,9 +724,9 @@ const Card = ({
                   </div>
                 )}
               </>
-            )}
-          </div>
-        )}
+            )
+          )}
+        </div>
 
       </div>
 
@@ -823,6 +771,7 @@ const Card = ({
       type="warning"
       showCancel
       confirmText={isDeleting ? 'Eliminando...' : 'Eliminar'}
+      confirming={isDeleting}
     />
     </>
   );

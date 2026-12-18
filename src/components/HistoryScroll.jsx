@@ -34,16 +34,15 @@ export default function HistoryScroll() {
     };
     const restore = () => {
       if (!restoring) return;
-      let top = target;
-      if (anchor) {
-        // Hay dos listas responsivas. Solo una tiene una posición visible.
-        const element = visibleAnchor(anchor.id);
-        if (element) top = window.scrollY + element.getBoundingClientRect().top - anchor.top;
-      }
+      const element = anchor && visibleAnchor(anchor.id);
+      const stable = element?.hasAttribute('data-scroll-stable');
+      const animating = stable && element.closest('.animate-fade-in-up')?.getAnimations()
+        .some(animation => animation.pending || animation.playState === 'running');
+      const top = element && !animating ? window.scrollY + element.getBoundingClientRect().top - anchor.top : target;
       if (Math.abs(window.scrollY - top) > 1) window.scrollTo({ top, behavior: 'instant' });
       // El indicador de carga puede estar arriba antes de que exista la galería.
       if (enteringDetail && !document.querySelector('[data-content-detail]')) return;
-      if (!anchor && Math.abs(window.scrollY - target) <= 1) stop();
+      if ((stable && !animating) || (!anchor && Math.abs(window.scrollY - target) <= 1)) stop();
     };
     // Algunas rutas recuperan sus datos después de montar la pantalla.
     const observer = new ResizeObserver(restore);

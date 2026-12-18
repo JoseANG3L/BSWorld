@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import LoadingSpinner from "./LoadingSpinner";
+import { PageSkeleton } from './LoadingSkeletons';
 
 /**
  * @param {children} - El componente (página) que queremos proteger.
@@ -15,7 +15,7 @@ export const ProtectedRoute = ({ children, requireAdmin = false }) => {
   // Es vital mostrar esto mientras Firebase verifica la sesión, 
   // si no, el código pensará que "user" es null momentáneamente y te expulsará.
   if (loading) {
-    return <LoadingSpinner variant="fullscreen" />;
+    return <PageSkeleton fullscreen label="Verificando sesión" />;
   }
 
   // 2. CHECK DE SESIÓN: ¿Hay usuario?

@@ -4,11 +4,14 @@ import { likeForumPost, getForumPostLikes, getForumReplies } from '../services/a
 import { MessageSquare, Heart, Vote, ChevronDown, ChevronUp } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
+import { useOpenLogin } from '../context/LoginDialogContext';
 import AvatarRenderer from './AvatarRenderer';
 import RichText from './RichText';
+import PlaceholderImage from './PlaceholderImage';
 
 const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = false }) => {
   const { user } = useAuth();
+  const openLogin = useOpenLogin();
   const navigate = useNavigate();
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
@@ -50,7 +53,10 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
   const formattedDate = getRelativeTime(post.created_at);
 
   const handleLike = async () => {
-    if (!user) return;
+    if (!user) {
+      openLogin();
+      return;
+    }
     try {
       const result = await likeForumPost(post.id, user.id);
       setLiked(result.liked);
@@ -62,6 +68,10 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
 
   const handleReply = async (e) => {
     e.preventDefault();
+    if (!user) {
+      openLogin();
+      return;
+    }
     if (!replyText.trim()) return;
     try {
       const { createForumPost } = await import('../services/api');
@@ -142,7 +152,7 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
       {/* Imagen del post */}
       {post.image_url && (
         <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-gray-100 dark:bg-[#1D1F23]">
-          <img 
+          <PlaceholderImage
             src={post.image_url} 
             alt="Imagen del post" 
             className="w-full h-full object-cover"
@@ -202,6 +212,10 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
 
           <button 
             onClick={() => {
+              if (!user) {
+                openLogin();
+                return;
+              }
               if (!isReply && !showFullContent) {
                 navigate(`/foro/${post.id}`);
               } else {

@@ -3,6 +3,7 @@ import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { searchUsers } from '../services/api';
 import AvatarRenderer from './AvatarRenderer';
+import { ListSkeleton } from './LoadingSkeletons';
 
 const CreatorsInput = ({ 
   creators = [], 
@@ -32,21 +33,26 @@ const CreatorsInput = ({
     if (input.length < 2) {
       setSuggestions([]);
       setShowSuggestions(false);
+      setIsSearching(false);
       return;
     }
+    let active = true;
     const timerId = setTimeout(async () => {
       setIsSearching(true);
+      setShowSuggestions(true);
       try {
         const results = await searchUsers(input);
-        setSuggestions(results.filter(u => !creators.some(c => c.uid === u.uid)));
-        setShowSuggestions(true);
+        if (active) setSuggestions(results.filter(u => !creators.some(c => c.uid === u.uid)));
       } catch (err) {
         console.error(err);
       } finally {
-        setIsSearching(false);
+        if (active) setIsSearching(false);
       }
     }, 500);
-    return () => clearTimeout(timerId);
+    return () => {
+      active = false;
+      clearTimeout(timerId);
+    };
   }, [input, creators]);
 
   const handleSearch = (e) => setInput(e.target.value);
@@ -120,7 +126,9 @@ const CreatorsInput = ({
 
       {showSuggestions && input.length > 1 && (
         <div className="absolute top-full p-1 left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] rounded-xl shadow-lg border border-gray-300 dark:border-0 z-50 overflow-hidden max-h-48 overflow-y-auto">
-          {suggestions.length > 0 ? (
+          {isSearching ? (
+            <ListSkeleton label="Buscando creadores" count={2} className="p-2" />
+          ) : suggestions.length > 0 ? (
             <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {suggestions.map((u) => (
                 <li key={u.uid}>
@@ -137,7 +145,7 @@ const CreatorsInput = ({
                 </li>
               ))}
             </ul>
-          ) : (!isSearching && allowExternal && (
+          ) : (allowExternal && (
             <div className="p-3 text-center text-xs text-gray-400">
               Presiona <b>Enter</b> para agregarlo como creador externo.
             </div>

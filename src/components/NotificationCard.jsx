@@ -3,6 +3,7 @@ import { Mail, MailOpen, Trash2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from './AvatarRenderer';
 import CardActionsMenu from './CardActionsMenu';
+import PlaceholderImage from './PlaceholderImage';
 import { getNotificationView, getTimeAgo } from '../utils/notifications';
 import { thumbUrl } from '../utils/image';
 
@@ -123,14 +124,16 @@ const NotificationCard = ({
           {notification.modtitle ? (
             <div className="mt-0.5 flex items-center gap-1.5 sm:mt-1.5">
               {notification.modimage ? (
-                <img
-                  src={thumbUrl(notification.modimage, 80)}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="hidden h-5 w-5 shrink-0 rounded object-cover sm:block"
-                  onError={(event) => { event.currentTarget.src = '/default.jpg'; }}
-                />
+                <span className="relative hidden h-5 w-5 shrink-0 overflow-hidden rounded sm:block">
+                  <PlaceholderImage
+                    src={thumbUrl(notification.modimage, 80)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                    onError={(event) => { event.currentTarget.src = '/default.jpg'; }}
+                  />
+                </span>
               ) : (
                 <span className={clsx('hidden h-5 w-5 shrink-0 items-center justify-center rounded sm:flex', view.tile)}>
                   <Icon size={10} />

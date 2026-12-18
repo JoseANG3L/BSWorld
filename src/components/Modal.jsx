@@ -3,6 +3,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, CheckCircle, AlertTriangle, Info } from 'lucide-react';
 import { clsx } from 'clsx';
+import { InlinePlaceholder } from './Placeholder';
 
 const Modal = ({ 
   isOpen, 
@@ -14,6 +15,7 @@ const Modal = ({
   message, 
   type = 'success', 
   confirmText = "Aceptar",
+  confirming = false,
   cancelText = "Cancelar",
   neutralText = "", // 👈 Nuevo texto opcional para el tercer botón
   showCancel = false,
@@ -118,8 +120,10 @@ const Modal = ({
             {/* Botón Principal */}
             <button 
               onClick={handleConfirmClick}
+              disabled={confirming}
+              aria-busy={confirming}
               className={clsx(
-                "py-3 px-5 rounded-xl text-white font-bold shadow-lg transition-all active:scale-95 text-sm hover:shadow-xl",
+                "inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl text-white font-bold shadow-lg transition-all active:scale-95 text-sm hover:shadow-xl disabled:cursor-wait",
                 neutralText ? "w-full sm:flex-1" : "flex-1",
                 type === 'success' && "bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700",
                 type === 'error' && "bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700",
@@ -128,6 +132,7 @@ const Modal = ({
                 !config[type] && currentConfig.btn
               )}
             >
+              {confirming && <InlinePlaceholder size={14} />}
               {confirmText}
             </button>
 

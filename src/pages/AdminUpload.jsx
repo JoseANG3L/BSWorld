@@ -6,8 +6,12 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { createContent, getContentById, updateContent } from '../services/api'; 
-import LoadingSpinner from '../components/LoadingSpinner';
+import { PageSkeleton } from '../components/LoadingSkeletons';
+import { InlinePlaceholder } from '../components/Placeholder';
 import { useAuth } from '../context/AuthContext';
+import { toLocalDateTimeInput } from '../utils/contentDate';
+import { withDownloadId } from '../utils/downloadId';
+import { v4 as uuidv4 } from 'uuid';
 import Card from '../components/Card';
 
 const AdminUpload = () => {
@@ -20,6 +24,7 @@ const AdminUpload = () => {
 
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(!!editId);
+  const [creationDateEdited, setCreationDateEdited] = useState(false);
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -28,7 +33,7 @@ const AdminUpload = () => {
     creadores: '', 
     tags: '',
     uploader: { uid: user?.uid || '', nombre: user?.displayName || user?.username || '', imagen: user?.avatar || user?.photoURL || '' },
-    creado: new Date().toISOString().split('T')[0] 
+    creado: toLocalDateTimeInput()
   });
 
   const [descargas, setDescargas] = useState([
@@ -50,9 +55,7 @@ const AdminUpload = () => {
             ? data.tags.filter(t => t !== data.tipo).join(', ') 
             : '';
 
-          const fechaInput = data.creado 
-            ? new Date(data.creado).toISOString().split('T')[0] 
-            : new Date().toISOString().split('T')[0];
+          const fechaInput = toLocalDateTimeInput(data.creado || new Date());
 
           setFormData({
             titulo: data.titulo || '',
@@ -62,9 +65,10 @@ const AdminUpload = () => {
             tags: tagsString,
             creado: fechaInput
           });
+          setCreationDateEdited(false);
 
           if (data.descargas && data.descargas.length > 0) {
-            setDescargas(data.descargas);
+            setDescargas(data.descargas.map(withDownloadId));
           }
         } else {
           alert("No se encontró el contenido a editar");
@@ -78,10 +82,11 @@ const AdminUpload = () => {
     };
 
     loadDataForEdit();
-  }, [editId, isEditing, navigate]);
+  }, [editId, isEditing, navigate, user?.id, user?.role]);
 
 
   const handleChange = (e) => {
+    if (e.target.name === 'creado') setCreationDateEdited(true);
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
@@ -92,7 +97,7 @@ const AdminUpload = () => {
   };
 
   const addDownloadField = () => {
-    setDescargas([...descargas, { label: '', url: '' }]);
+    setDescargas([...descargas, { id: uuidv4(), label: '', url: '', count: 0 }]);
   };
 
   const removeDownloadField = (index) => {
@@ -159,7 +164,7 @@ const AdminUpload = () => {
         tags: finalTags,
         descargas: descargas.filter(d => d.url !== ''),
         uploader: formData.uploader,
-        creado: new Date(formData.creado).toISOString() 
+        ...(!isEditing && creationDateEdited ? { creado: new Date(formData.creado).toISOString() } : {})
       };
 
       if (isEditing) {
@@ -171,8 +176,9 @@ const AdminUpload = () => {
         alert("¡Contenido creado con éxito!");
         setFormData({
             titulo: '', tipo: 'mod', imagen: '', creadores: '', tags: '', 
-            creado: new Date().toISOString().split('T')[0] 
+            creado: toLocalDateTimeInput()
         });
+        setCreationDateEdited(false);
         setDescargas([{ label: 'Descarga Principal', url: '' }]);
       }
 
@@ -184,7 +190,7 @@ const AdminUpload = () => {
     }
   };
 
-  if (fetching) return <LoadingSpinner variant="page" />;
+  if (fetching) return <PageSkeleton variant="form" />;
 
   return (
     <div className="max-w-7xl mx-auto pb-10 animate-fade-in-up px-4 md:px-0">
@@ -252,11 +258,12 @@ const AdminUpload = () => {
 
                 {/* Fecha */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Publicado el</label>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Fecha y hora de creación</label>
                   <div className="relative">
                     <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                     <input 
-                      type="date" name="creado" required
+                      type="datetime-local" name="creado" step="1" required
+                      readOnly={isEditing}
                       value={formData.creado} onChange={handleChange}
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white appearance-none"
                     />
@@ -358,7 +365,7 @@ const AdminUpload = () => {
             </div>
 
             <button 
-              type="submit" disabled={loading}
+              type="submit" disabled={loading} aria-busy={loading}
               className={clsx(
                 "w-full py-4 rounded-xl text-white font-bold text-lg flex items-center justify-center gap-2 shadow-xl transition-all",
                 loading ? "bg-gray-400 cursor-not-allowed" : (
@@ -369,7 +376,7 @@ const AdminUpload = () => {
               )}
             >
               {loading 
-                ? (isEditing ? "Actualizando..." : "Publicando...") 
+                ? <><InlinePlaceholder size={16} />{isEditing ? 'Actualizando...' : 'Publicando...'}</>
                 : (isEditing ? <><Save size={20} /> Actualizar Contenido</> : <><Save size={20} /> Guardar Contenido</>)
               }
             </button>

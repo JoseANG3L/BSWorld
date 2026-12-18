@@ -1,24 +1,25 @@
 import { useVisitState } from '../hooks/useVisitState';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { PackageOpen, Eye, Heart, Download, FileBox, Wrench, UserRound, Map, Gamepad2, Boxes, Package } from 'lucide-react';
 import { getUserContent, deleteContent, getCommentCountByContent } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Modal from '../components/Modal';
 import ContentTable from '../components/ContentTable';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { PageSkeleton } from '../components/LoadingSkeletons';
 import { getPublishedContentStats } from '../utils/publishedContentStats';
+import { getTotalDownloads } from '../utils/downloadCount';
 
 const MisMods = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const userId = user?.id;
   
   const [mods, setMods] = useVisitState('mods', []);
   const [savedVersion, setSavedVersion] = useVisitState('myModsVersion', null);
-  const [loading, setLoading] = useState(!isCatalogCurrent(savedVersion));
+  const [restored] = useState(() => isCatalogCurrent(savedVersion));
+  const [loading, setLoading] = useState(Boolean(userId && !restored));
   const [deletingId, setDeletingId] = useState(null);
-  const [hasLoaded, setHasLoaded] = useState(false);
   const [stats, setStats] = useVisitState('stats', { published: 0, publishedTypes: {}, views: 0, likes: 0, comments: 0, downloads: 0 });
 
   // --- ESTADO DEL MODAL ---
@@ -33,21 +34,10 @@ const MisMods = () => {
   });
   const closeModal = () => setModal({ ...modal, isOpen: false });
 
-  // Cargar datos (solo una vez al montar)
-  useEffect(() => {
-    if (user?.id && !hasLoaded && !isCatalogCurrent(savedVersion)) {
-      fetchMyMods();
-      setHasLoaded(true);
-    } else if (!user?.id) {
-      setLoading(false);
-    }
-  }, [user, hasLoaded]);
-
-  const fetchMyMods = async () => {
+  const fetchMyMods = useCallback(async () => {
     const version = catalogStamp();
-    setLoading(true);
     try {
-      const data = await getUserContent(user?.id);
+      const data = await getUserContent(userId);
       const modsData = data || [];
       setMods(modsData);
 
@@ -66,10 +56,7 @@ const MisMods = () => {
 
       const totalComments = Object.values(commentCounts).reduce((acc, count) => acc + count, 0);
 
-      const totalDownloads = modsData.reduce((acc, item) => {
-        const itemDownloads = item.descargas?.reduce((subAcc, version) => subAcc + (version.count || 0), 0) || 0;
-        return acc + itemDownloads;
-      }, 0);
+      const totalDownloads = modsData.reduce((acc, item) => acc + getTotalDownloads(item.descargas), 0);
       const publishedStats = getPublishedContentStats(modsData);
 
       setSavedVersion(version);
@@ -88,16 +75,14 @@ const MisMods = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId, setMods, setSavedVersion, setStats]);
 
-  // --- EDICIÓN EN MASA ---
-  const handleBulkUpdate = (selectedIds, actionType, value) => {
-    // Recargar datos después de la edición en masa
-    fetchMyMods();
-  };
+  useEffect(() => {
+    if (userId && !restored) fetchMyMods();
+  }, [userId, restored, fetchMyMods]);
 
-  // --- RECARGAR ESTADÍSTICAS ---
-  const reloadStats = () => {
+  const handleBulkUpdate = () => {
+    setLoading(true);
     fetchMyMods();
   };
 
@@ -137,10 +122,7 @@ const MisMods = () => {
           return Object.values(commentCounts).reduce((acc, count) => acc + count, 0);
         };
 
-        const totalDownloads = newMods.reduce((acc, item) => {
-          const itemDownloads = item.descargas?.reduce((subAcc, version) => subAcc + (version.count || 0), 0) || 0;
-          return acc + itemDownloads;
-        }, 0);
+        const totalDownloads = newMods.reduce((acc, item) => acc + getTotalDownloads(item.descargas), 0);
         const publishedStats = getPublishedContentStats(newMods);
 
         // Actualizar stats inmediatamente con lo que podemos calcular sin async
@@ -185,7 +167,7 @@ const MisMods = () => {
     }
   };
 
-  if (loading) return <LoadingSpinner variant="page" />;
+  if (loading) return <PageSkeleton variant="table" />;
 
   if (!user) {
     return (

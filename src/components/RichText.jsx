@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { toInternalPath, splitTrail } from '../utils/linkify';
 
 const USER_RE = /^@([A-Za-z0-9_][A-Za-z0-9_.]{0,19})$/;
-const INTERNAL_RE = /^\/(view|u|foro|comunidad|mods|buscar|destacados|mis-mods|notificaciones|configuracion|acerca-de|contacto|ayuda|terminos|privacidad|cookies|licencias|login-page|subir|admin|edit)(\/[^\s<]*)?$/;
+const INTERNAL_RE = /^\/(view|u|foro|comunidad|mods|buscar|mis-mods|notificaciones|configuracion|acerca-de|contacto|ayuda|terminos|privacidad|cookies|licencias|login-page|subir|admin|edit)(\/[^\s<]*)?$/;
 
 // Orden: URLs completas, www, menciones, rutas internas
-const TOKEN_RE = /(https?:\/\/[^\s<]+|\bwww\.[^\s<]+|(?<![A-Za-z0-9_.@/])@[A-Za-z0-9_][A-Za-z0-9_.]{0,19}|\/(?:view|u|foro|comunidad|mods|buscar|destacados|mis-mods|notificaciones|configuracion|acerca-de|contacto|ayuda|terminos|privacidad|cookies|licencias|login-page|subir|admin|edit)(?:\/[^\s<]*)?)/g;
+const TOKEN_RE = /(https?:\/\/[^\s<]+|\bwww\.[^\s<]+|(?<![A-Za-z0-9_.@/])@[A-Za-z0-9_][A-Za-z0-9_.]{0,19}|\/(?:view|u|foro|comunidad|mods|buscar|mis-mods|notificaciones|configuracion|acerca-de|contacto|ayuda|terminos|privacidad|cookies|licencias|login-page|subir|admin|edit)(?:\/[^\s<]*)?)/g;
 
 const linkClass = 'text-primary-500 hover:underline font-bold';
 

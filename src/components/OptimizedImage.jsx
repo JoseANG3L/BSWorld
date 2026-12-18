@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { clsx } from 'clsx';
+import { ImagePlaceholder } from './Placeholder';
 
 const OptimizedImage = ({
   src,
@@ -15,7 +16,6 @@ const OptimizedImage = ({
   srcSet,
   sizes,
   placeholder = true,
-  blur = '10px',
   ...props
 }) => {
   const [imageError, setImageError] = useState(false);
@@ -98,16 +98,7 @@ const OptimizedImage = ({
       className={clsx('relative overflow-hidden', className)}
       style={style}
     >
-      {/* Placeholder con blur */}
-      {placeholder && !isLoaded && (
-        <div
-          className="absolute inset-0 bg-gray-200 dark:bg-gray-700 animate-pulse"
-          style={{
-            filter: `blur(${blur})`,
-            transition: 'opacity 0.3s ease-in-out'
-          }}
-        />
-      )}
+      {placeholder && !isLoaded && <ImagePlaceholder />}
       
       <img
         src={isVisible ? imageSrc : undefined}

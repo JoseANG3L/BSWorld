@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { getTotalDownloads } from '../utils/downloadCount';
 
 export const PAGE_SIZE = 12;
 export const CARD_COLUMNS = 'id,titulo,imagen,descargas,creadores,tags,aporte,vistas,likes_count,tipo,creado,estado,visibilidad,parent_id';
@@ -6,7 +7,8 @@ const TTL = 120_000;
 const pages = new Map();
 let generation = 0;
 export const catalogStamp = () => ({ version: generation, expires: Date.now() + TTL });
-export const isCatalogCurrent = stamp => stamp?.version === generation && stamp.expires > Date.now();
+export const isCatalogVersionCurrent = stamp => stamp?.version === generation;
+export const isCatalogCurrent = stamp => isCatalogVersionCurrent(stamp) && stamp.expires > Date.now();
 let legacyRows;
 let viewMissingUntil = 0;
 
@@ -49,11 +51,37 @@ function searchTerms(text) {
   return [...new Set(text.trim().toLowerCase().split(/\s+/).filter(Boolean))];
 }
 
-function literalPattern(terms) {
+export function literalPattern(terms) {
   return terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 }
 
-async function legacyContentPage({ search, refine, title, types, sort, offset, signal }) {
+function filteredCatalogQuery({ users, search, refine, title, types }, useView, columns, options) {
+  let query = users
+    ? supabase.from('users').select(columns, options)
+    : useView ? supabase.from('public_mod_catalog').select(columns, options)
+      : publicContentQuery(columns, options);
+  if (types.length) query = query.in(users ? 'role' : 'tipo', types);
+  if (title) query = query.filter('titulo', 'imatch', literalPattern([title]));
+  for (const words of new Set([search, refine].filter(Boolean))) {
+    const pattern = literalPattern(searchTerms(words));
+    if (users) {
+      const quoted = JSON.stringify(pattern);
+      query = query.or('username.imatch.' + quoted + ',descripcion.imatch.' + quoted);
+    } else {
+      query = query.filter('search_text', 'imatch', pattern);
+    }
+  }
+  return query;
+}
+
+async function readCatalogCount(filters, useView, signal) {
+  let query = filteredCatalogQuery(filters, useView, 'id', { count: 'exact', head: true });
+  if (signal) query = query.abortSignal(signal);
+  const { count, error } = await query;
+  return error ? null : count;
+}
+
+async function legacyContentPage({ search, refine, title, types, sort, offset, pageSize, signal }) {
   const version = generation;
   let rows = legacyRows?.rows;
   if (!rows || Date.now() >= legacyRows.expires) {
@@ -69,10 +97,9 @@ async function legacyContentPage({ search, refine, title, types, sort, offset, s
     const text = [item.titulo, item.descripcion, ...[item.tags].flat(), ...creators].join(' ').toLowerCase();
     return termGroups.every(terms => terms.some(term => text.includes(term)));
   });
-  const downloads = item => (item.descargas || []).reduce((sum, d) => sum + (Number(d?.count) || 0), 0);
   const compare = (a, b) => {
     switch (sort) {
-      case 'mas_descargas': return downloads(b) - downloads(a);
+      case 'mas_descargas': return getTotalDownloads(b.descargas) - getTotalDownloads(a.descargas);
       case 'mas_vistas': return (b.vistas || 0) - (a.vistas || 0);
       case 'mas_likes': return (b.likes_count || 0) - (a.likes_count || 0);
       case 'az': return String(a.titulo || '').localeCompare(b.titulo || '');
@@ -82,40 +109,33 @@ async function legacyContentPage({ search, refine, title, types, sort, offset, s
     }
   };
   matches.sort((a, b) => compare(a, b) || String(a.id).localeCompare(String(b.id)));
-  return { items: matches.slice(offset, offset + PAGE_SIZE), total: matches.length };
+  return { items: matches.slice(offset, offset + pageSize), total: matches.length };
 }
 
 // search busca palabras en todo el registro. title filtra por el título en las categorías.
 export async function getCatalogPage({ users = false, search = '', refine = '', title = '',
-  types = [], sort = 'recientes', offset = 0, signal } = {}) {
-  const key = JSON.stringify([users, search, refine, title, types, sort, offset]);
+  types = [], sort = 'recientes', offset = 0, pageSize = PAGE_SIZE, signal, onTotal } = {}) {
+  const key = JSON.stringify([users, search, refine, title, types, sort, offset, pageSize]);
   const cached = pages.get(key);
   if (cached && cached.expires > Date.now()) return cached.page;
   const version = generation;
   const useView = !users && Boolean(search || sort === 'mas_descargas');
   let page;
   if (!useView || Date.now() >= viewMissingUntil) {
-    const counts = { count: 'exact' };
-    let query = users
-      ? supabase.from('users').select('id,username,avatar,role,createdat', counts)
-      : useView ? supabase.from('public_mod_catalog').select(CARD_COLUMNS, counts)
-        : publicContentQuery(CARD_COLUMNS, counts);
-    if (types.length) query = query.in(users ? 'role' : 'tipo', types);
-    if (title) query = query.filter('titulo', 'imatch', literalPattern([title]));
-    for (const words of new Set([search, refine].filter(Boolean))) {
-      const pattern = literalPattern(searchTerms(words));
-      if (users) {
-        const quoted = JSON.stringify(pattern);
-        query = query.or('username.imatch.' + quoted + ',descripcion.imatch.' + quoted);
-      } else {
-        query = query.filter('search_text', 'imatch', pattern);
-      }
+    const filters = { users, search, refine, title, types };
+    const columns = users ? 'id,username,avatar,role,createdat' : CARD_COLUMNS;
+    let query = filteredCatalogQuery(filters, useView, columns, { count: 'exact' });
+    // El conteo puede dimensionar la cuadrícula mientras llegan las tarjetas.
+    if (onTotal && offset === 0) {
+      readCatalogCount(filters, useView, signal).then(total => {
+        if (total != null && !signal?.aborted) onTotal(total);
+      }).catch(() => {}); // Si falla el conteo preliminar, la consulta de datos continúa.
     }
     const orderColumn = { az: users ? 'username' : 'titulo', za: users ? 'username' : 'titulo',
       mas_descargas: 'download_count', mas_vistas: 'vistas', mas_likes: 'likes_count' }[sort]
       || (users ? 'createdat' : 'creado');
     query = query.order(orderColumn, { ascending: sort === 'az' || sort === 'antiguos', nullsFirst: false })
-      .order('id').range(offset, offset + PAGE_SIZE - 1);
+      .order('id').range(offset, offset + pageSize - 1);
     if (signal) query = query.abortSignal(signal);
     const { data, count, error } = await query;
     if (!error) page = { items: data, total: count };
@@ -123,7 +143,7 @@ export async function getCatalogPage({ users = false, search = '', refine = '', 
     else if (useView && isMissingView(error)) viewMissingUntil = Date.now() + TTL;
     else throw error;
   }
-  if (!page) page = await legacyContentPage({ search, refine, title, types, sort, offset, signal });
+  if (!page) page = await legacyContentPage({ search, refine, title, types, sort, offset, pageSize, signal });
   if (version === generation && !signal?.aborted) {
     if (pages.size >= 40) pages.delete(pages.keys().next().value);
     pages.set(key, { page, expires: Date.now() + TTL });

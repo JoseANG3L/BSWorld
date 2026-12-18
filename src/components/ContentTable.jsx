@@ -8,8 +8,12 @@ import { createPortal } from 'react-dom';
 import { Edit3, Trash2, Filter, Search, ArrowUpDown, ChevronDown, X, Check, Eye, Heart, MessageCircle, Layers, CheckCircle, XCircle, CheckSquare, Square, Download, Wrench, Map, Gamepad2, Boxes, Package, User, MoreVertical } from 'lucide-react';
 import { getCommentCountByContent, getUserPublicProfile, updateContent, searchUsers, deleteContent } from '../services/api';
 import { clsx } from 'clsx';
-import LoadingSpinner from './LoadingSpinner';
+import { ListSkeleton, PageSkeleton } from './LoadingSkeletons';
+import { InlinePlaceholder } from './Placeholder';
+import PlaceholderImage from './PlaceholderImage';
 import PageHeader from './PageHeader';
+import { formatContentDateTime } from '../utils/contentDate';
+import { getTotalDownloads } from '../utils/downloadCount';
 
 const CATEGORIAS = {
   complemento: { nombre: 'Complemento', icon: Wrench, color: 'text-blue-500', borderColor: 'border-blue-500/80' },
@@ -316,9 +320,7 @@ const ContentTable = ({
       if (orden === 'za') return (b.titulo || '').localeCompare(a.titulo || '');
       if (orden === 'mas_vistas') return (b.vistas || 0) - (a.vistas || 0);
       if (orden === 'mas_descargas') {
-        const totalA = (a.descargas || []).reduce((acc, curr) => acc + (curr.count || 0), 0);
-        const totalB = (b.descargas || []).reduce((acc, curr) => acc + (curr.count || 0), 0);
-        return totalB - totalA;
+        return getTotalDownloads(b.descargas) - getTotalDownloads(a.descargas);
       }
       return 0;
     });
@@ -551,7 +553,7 @@ const ContentTable = ({
   useOverlayBack(isBulkModalOpen, () => setIsBulkModalOpen(false));
   useOverlayBack(isEditModalOpen, closeEditModal);
 
-  if (loading) return <LoadingSpinner variant="page" />;
+  if (loading) return <PageSkeleton variant="table" />;
 
   return (
     <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
@@ -963,7 +965,7 @@ const ContentTable = ({
                 const statusConfig = getStatusConfig(estado);
                 const visibilidad = getVisibilityConfig(item.visibilidad || 'publico');
                 const mainImage = item.imagen || (item.imagenes && item.imagenes[0]) || null;
-                const totalDownloads = (item.descargas || []).reduce((acc, curr) => acc + (curr.count || 0), 0);
+                const totalDownloads = getTotalDownloads(item.descargas);
 
                 return (
                   <article
@@ -987,9 +989,9 @@ const ContentTable = ({
                           : <Square size={16} />}
                       </button>
                       {columns.image && (
-                        <Link to={`/view/${item.id}`} className="h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-900">
+                        <Link to={`/view/${item.id}`} className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-900">
                           {mainImage ? (
-                            <img src={mainImage} alt={item.titulo || 'Imagen del mod'} className="h-full w-full object-cover" loading="lazy" />
+                            <PlaceholderImage src={mainImage} alt={item.titulo || 'Imagen del mod'} className="h-full w-full object-cover" loading="lazy" />
                           ) : (
                             <span className="flex h-full w-full items-center justify-center text-gray-400">
                               <Layers size={18} />
@@ -1076,7 +1078,7 @@ const ContentTable = ({
                                     disabled={updatingId === item.id}
                                     className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 sm:px-4 sm:py-2 dark:text-red-400 dark:hover:bg-red-950/30"
                                   >
-                                    {updatingId === item.id ? <LoadingSpinner variant="inline" size={16} /> : <Trash2 size={16} />}
+                                    {updatingId === item.id ? <InlinePlaceholder size={16} /> : <Trash2 size={16} />}
                                     Eliminar
                                   </button>
                                 </>
@@ -1090,7 +1092,7 @@ const ContentTable = ({
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-1.5 text-[11px] text-gray-500 dark:border-gray-800 dark:text-gray-400">
                       {columns.visibility && <span className={visibilidad.style}>{visibilidad.label}</span>}
                       {columns.date && item.creado && (
-                        <span>{new Date(item.creado).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                        <span>{formatContentDateTime(item.creado)}</span>
                       )}
                       {columns.views && <span className="inline-flex items-center gap-1"><Eye size={12} />{formatNumber(item.vistas || 0)}</span>}
                       {columns.likes && <span className="inline-flex items-center gap-1"><Heart size={12} />{formatNumber(item.likes_count || 0)}</span>}
@@ -1130,7 +1132,7 @@ const ContentTable = ({
                 {columns.creator && <th className="p-3 text-center">Creador</th>}
                 {columns.aporte && <th className="p-3 text-center">Aporte</th>}
                 {columns.visibility && <th className="p-3 text-center">Visibilidad</th>}
-                {columns.date && <th className="p-3 text-center">Fecha</th>}
+                {columns.date && <th className="p-3 text-center">Fecha y hora</th>}
                 {columns.views && <th className="p-3 text-center">Visualizaciones</th>}
                 {columns.likes && <th className="p-3 text-center">Likes</th>}
                 {columns.comments && <th className="p-3 text-center">Comentarios</th>}
@@ -1145,7 +1147,7 @@ const ContentTable = ({
                 const visibilidad = item.visibilidad || 'publico';
                 const statusConfig = getStatusConfig(estado);
                 const visibilityConfig = getVisibilityConfig(visibilidad);
-                const totalDownloads = (item.descargas || []).reduce((acc, curr) => acc + (curr.count || 0), 0);
+                const totalDownloads = getTotalDownloads(item.descargas);
                 const mainImage = item.imagen || (item.imagenes && item.imagenes[0]) || null;
                 return (
                   <tr key={item.id} className={`hover:bg-gray-50 dark:hover:bg-gray-900/30 transition-colors ${selectedIds.includes(item.id) ? 'bg-primary-50 dark:bg-primary-900/10' : ''}`}>
@@ -1168,12 +1170,12 @@ const ContentTable = ({
                       <td className="p-3 w-20">
                         <Link to={`/view/${item.id}`}>
                           <div 
-                            className="w-16 h-10 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900 flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-primary-500 transition-all"
+                            className="relative w-16 h-10 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900 flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-primary-500 transition-all"
                             // onClick={() => openEditModal(item, 'imagen')}
                             // title="Clic para editar imagen"
                           >
                           {mainImage ? (
-                            <img 
+                            <PlaceholderImage
                               src={mainImage} 
                               alt={item.titulo} 
                               className="w-full h-full object-cover"
@@ -1266,7 +1268,7 @@ const ContentTable = ({
                     {/* Fecha */}
                     {columns.date && (
                       <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        {new Date(item.creado).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric' })}
+                        {formatContentDateTime(item.creado)}
                       </td>
                     )}
                     
@@ -1315,7 +1317,7 @@ const ContentTable = ({
                       <td className="p-3 text-center">
                         {updatingId === item.id ? (
                           <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-gray-400 py-1">
-                            <LoadingSpinner variant="inline" size={12} /> Procesando...
+                            <InlinePlaceholder size={12} /> Procesando...
                           </div>
                         ) : (
                           <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${statusConfig.style}`}>
@@ -1355,7 +1357,7 @@ const ContentTable = ({
                               title="Eliminar"
                             >
                               {updatingId === item.id ? (
-                                <LoadingSpinner variant="inline" size={18} />
+                                <InlinePlaceholder size={18} />
                               ) : (
                                 <Trash2 size={18} strokeWidth={2} />
                               )}
@@ -1755,7 +1757,7 @@ const ContentTable = ({
                   {(editingValue || (editingItem?.imagen || (editingItem?.imagenes && editingItem.imagenes[0]))) && (
                     <div className="mt-3">
                       <div className="w-full aspect-video rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm relative">
-                        <img
+                        <PlaceholderImage
                           src={editingValue || (editingItem?.imagen || (editingItem?.imagenes && editingItem.imagenes[0]))}
                           alt="Previsualización"
                           className="w-full h-full object-cover"
@@ -1836,9 +1838,9 @@ const ContentTable = ({
                                 onClick={() => selectUser(u)}
                                 className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-primary-50 dark:hover:bg-primary-950/30 text-left transition-colors"
                               >
-                                <div className="w-7 h-7 rounded-full overflow-hidden bg-gray-200 shrink-0">
+                                <div className="relative w-7 h-7 rounded-full overflow-hidden bg-gray-200 shrink-0">
                                   {u.imagen ? (
-                                    <img src={u.imagen} alt={u.nombre} className="w-full h-full object-cover" />
+                                    <PlaceholderImage src={u.imagen} alt={u.nombre} className="w-full h-full object-cover" />
                                   ) : (
                                     <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">
                                       {u.nombre?.charAt(0) || '?'}
@@ -1857,11 +1859,7 @@ const ContentTable = ({
                           </div>
                         )
                       )}
-                      {isSearching && (
-                        <div className="p-3 text-center text-xs text-gray-400">
-                          Buscando...
-                        </div>
-                      )}
+                      {isSearching && <ListSkeleton label="Buscando usuarios" count={2} className="p-2" />}
                     </div>
                   )}
                 </div>

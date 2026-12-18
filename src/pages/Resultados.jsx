@@ -1,4 +1,5 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
+import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
 import { useVisitState } from '../hooks/useVisitState';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
@@ -6,24 +7,37 @@ import { createPortal } from 'react-dom';
 import { Search, Frown, Compass, Filter, ChevronDown } from 'lucide-react';
 import Card from '../components/Card';
 import CreatorCard from '../components/CreatorCard';
-import { catalogStamp, isCatalogCurrent, getCatalogPage } from '../services/catalog';
+import { catalogStamp, isCatalogVersionCurrent, getCatalogPage } from '../services/catalog';
 import DataContainer from '../components/DataContainer';
 import PageHeader from '../components/PageHeader';
 import FilterModalHeader from '../components/FilterModalHeader';
-import LoadingSpinner from '../components/LoadingSpinner';
+
+const emptyCounts = { contenido: 0, usuarios: 0 };
+const resultTab = (current, counts) => counts[current]
+  ? current
+  : (counts.usuarios && !counts.contenido ? 'usuarios' : 'contenido');
 
 const Resultados = () => {
+  const pageSize = useCatalogPageSize();
   const [searchParams] = useSearchParams();
   const initialQuery = (searchParams.get('q') || '').trim();
   const [searchValue, setSearchValue] = useVisitState('results-search', initialQuery);
   const [query, setQuery] = useState(searchValue.trim());
   
-  const [counts, setCounts] = useVisitState('counts', { contenido: 0, usuarios: 0 });
+  const [savedCounts, setCounts] = useVisitState('counts', emptyCounts);
   const [savedVersion, setSavedVersion] = useVisitState('searchVersion', null);
-  const [loading, setLoading] = useState(savedVersion?.query !== query || !isCatalogCurrent(savedVersion));
-  const [failed, setFailed] = useState(false);
+  const hasResults = savedVersion?.query === query && isCatalogVersionCurrent(savedVersion);
+  const [initialLoading, setInitialLoading] = useState(Boolean(query && !hasResults));
+  const [failure, setFailure] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const [pendingCounts, setPendingCounts] = useState(null);
+  const failed = !hasResults && failure?.query === query && failure.attempt === attempt;
+  const loading = Boolean(query && initialLoading && !hasResults && !failed);
+  const preliminaryCounts = pendingCounts?.query === query && pendingCounts.attempt === attempt ? pendingCounts.totals : null;
+  const knownCounts = hasResults ? savedCounts : preliminaryCounts;
+  const counts = knownCounts ?? emptyCounts;
   const [activeTab, setActiveTab] = useVisitState('activeTab', 'contenido');
+  const visibleTab = loading && knownCounts ? resultTab(activeTab, knownCounts) : activeTab;
   const [isEmptyFilterOpen, setIsEmptyFilterOpen] = useState(false);
 
   useOverlayBack(isEmptyFilterOpen, () => setIsEmptyFilterOpen(false));
@@ -34,33 +48,37 @@ const Resultados = () => {
   }, [searchValue]);
 
   useEffect(() => {
+    if (!query || hasResults) return;
     const version = catalogStamp();
-    if (savedVersion?.query === query && isCatalogCurrent(savedVersion)) return;
     const controller = new AbortController();
     const signal = controller.signal;
-    setFailed(false);
-    if (!query) {
-      setCounts({ contenido: 0, usuarios: 0 });
-      setSavedVersion(null);
-      setLoading(false);
-      return;
-    }
-    Promise.all([
-      getCatalogPage({ search: query, signal }),
-      getCatalogPage({ users: true, search: query, signal })
-    ]).then(([content, users]) => {
+    const totalsInFlight = {};
+    const loadResults = users => {
+      const tab = users ? 'usuarios' : 'contenido';
+      const onTotal = total => {
+        if (signal.aborted || total == null) return;
+        totalsInFlight[tab] = total;
+        if (totalsInFlight.contenido != null && totalsInFlight.usuarios != null) {
+          setPendingCounts({ query, attempt, totals: { ...totalsInFlight } });
+        }
+      };
+      return getCatalogPage({ users, search: query, pageSize, signal, onTotal }).then(page => {
+        onTotal(page.total);
+        return page;
+      });
+    };
+    Promise.all([loadResults(false), loadResults(true)]).then(([content, users]) => {
       if (signal.aborted) return;
       const totals = { contenido: content.total, usuarios: users.total };
       setCounts(totals);
       setSavedVersion({ ...version, query });
-      if (loading) setActiveTab(prev => totals[prev] ? prev : (users.total && !content.total ? 'usuarios' : 'contenido'));
+      if (initialLoading) setActiveTab(prev => resultTab(prev, totals));
+      setInitialLoading(false);
     }).catch(() => {
-      if (!signal.aborted) setFailed(true);
-    }).finally(() => {
-      if (!signal.aborted) setLoading(false);
+      if (!signal.aborted) setFailure({ query, attempt });
     });
     return () => controller.abort();
-  }, [query, attempt]);
+  }, [query, attempt, hasResults, initialLoading, pageSize, setActiveTab, setCounts, setSavedVersion]);
 
   useEffect(() => {
     if (!isEmptyFilterOpen) return undefined;
@@ -86,7 +104,7 @@ const Resultados = () => {
     <div className="relative min-w-0">
       <Filter size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
       <select
-        value={activeTab}
+        value={visibleTab}
         onChange={(event) => setActiveTab(event.target.value)}
         aria-label="Tipo de resultados"
         className="h-10 w-full appearance-none rounded-xl border border-gray-200 bg-white pl-9 pr-9 text-sm font-medium text-gray-700 outline-none transition-all dark:border-white/10 dark:bg-[#1D1F23] dark:text-gray-200"
@@ -116,8 +134,6 @@ const Resultados = () => {
     </div>
   );
 
-  if (loading) return <LoadingSpinner variant="page" />;
-
   if (failed) return (
     <p role="alert" className="py-12 text-center">No se pudo completar la búsqueda. <button className="underline" onClick={() => setAttempt(n => n + 1)}>Reintentar</button></p>
   );
@@ -126,7 +142,7 @@ const Resultados = () => {
     <div className="flex flex-col animate-fade-in-up" style={{ animationDuration: '200ms' }}>
       {initialQuery ? (
         <>
-          {activeTab === 'contenido' && (
+          {visibleTab === 'contenido' && (
             <DataContainer
               key="contenido"
               compactPagination
@@ -139,6 +155,7 @@ const Resultados = () => {
               mobileFilterContent={mobileTabFilter}
               catalogMode="search"
               catalogQuery={query}
+              catalogCount={knownCounts?.contenido}
               loading={loading}
               searchKey="searchText"
               searchValue={searchValue}
@@ -165,7 +182,7 @@ const Resultados = () => {
             />
           )}
 
-          {activeTab === 'usuarios' && (
+          {visibleTab === 'usuarios' && (
             <DataContainer
               key="usuarios"
               compactPagination
@@ -178,6 +195,7 @@ const Resultados = () => {
               mobileFilterContent={mobileTabFilter}
               catalogMode="users"
               catalogQuery={query}
+              catalogCount={knownCounts?.usuarios}
               customTypes={['user', 'admin']}
               loading={loading}
               searchKey="searchText"

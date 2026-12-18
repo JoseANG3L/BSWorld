@@ -1,36 +1,74 @@
-import React from 'react';
+import { clsx } from 'clsx';
+import { Placeholder, PlaceholderGroup } from './Placeholder';
+import { cardLayout } from './cardLayout';
 
-/** Esqueleto con la forma de Card (evita saltos de layout). */
+const skeletonClass = 'placeholder-glow text-gray-300 dark:text-gray-600';
+
 export const CardSkeleton = () => (
-  <div className="flex flex-col rounded-xl h-full animate-pulse" aria-hidden="true">
-    <div className="w-full aspect-video rounded-xl bg-gray-200 dark:bg-[#1D1F23]" />
-    <div className="flex items-start gap-2 px-1 pt-2">
-      <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-gray-200 dark:bg-[#1D1F23] shrink-0" />
-      <div className="flex-1 space-y-2 py-1">
-        <div className="h-4 rounded bg-gray-200 dark:bg-[#1D1F23] w-3/4" />
-        <div className="h-3 rounded bg-gray-200 dark:bg-[#1D1F23] w-1/3" />
+  <div className={clsx(skeletonClass, cardLayout.root)} aria-hidden="true">
+    <Placeholder className={cardLayout.cover} />
+    <div className={cardLayout.body}>
+      <div className={cardLayout.identity}>
+        <div className={cardLayout.title}>
+          <Placeholder className="h-4 w-3/4 rounded" />
+          <Placeholder className="ml-auto h-4 w-3 rounded" />
+        </div>
+        <div className={cardLayout.author}>
+          <Placeholder className="h-full w-5 rounded-full md:w-6" />
+          <Placeholder className="h-2.5 w-1/3 rounded" />
+        </div>
       </div>
+      <div className={clsx(cardLayout.metrics, 'gap-2.5')}>
+        {[0, 1, 2].map(index => <Placeholder key={index} className="h-2.5 w-8 rounded" />)}
+      </div>
+      <Placeholder className={clsx(cardLayout.downloads, 'w-full rounded-lg')} />
     </div>
-    <div className="mx-1 mt-2 h-9 rounded-lg bg-gray-200 dark:bg-[#1D1F23]" />
   </div>
 );
 
-/** Esqueleto con la forma de un post del foro. */
+const CreatorSkeleton = () => (
+  <div className={clsx(skeletonClass, 'flex items-center gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-800')} aria-hidden="true">
+    <Placeholder className="h-12 w-12 shrink-0 rounded-full" />
+    <Placeholder className="h-3.5 w-24 rounded" />
+  </div>
+);
+
+export const CardSkeletonItems = ({ users = false, count }) => {
+  const CardShape = users ? CreatorSkeleton : CardSkeleton;
+  return Array.from({ length: count }, (_, index) => <CardShape key={index} />);
+};
+
+export const CardGridSkeleton = ({ className, users = false, count }) => {
+  const label = users ? 'Cargando usuarios' : 'Cargando contenido';
+  if (count == null) {
+    return (
+      <PlaceholderGroup className="flex h-5 items-center" label={label}>
+        <Placeholder className="h-3 w-28 rounded" />
+      </PlaceholderGroup>
+    );
+  }
+  if (count === 0) return null;
+
+  return (
+    <PlaceholderGroup className={className} label={label}>
+      <CardSkeletonItems users={users} count={count} />
+    </PlaceholderGroup>
+  );
+};
+
 export const PostSkeleton = () => (
-  <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#1e1e1e] p-4 space-y-3 animate-pulse" aria-hidden="true">
+  <div className="space-y-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
     <div className="flex items-center gap-3">
-      <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-700 shrink-0" />
-      <div className="flex-1 space-y-2">
-        <div className="h-3 w-1/3 rounded bg-gray-200 dark:bg-gray-700" />
-        <div className="h-2 w-1/4 rounded bg-gray-200 dark:bg-gray-700" />
+      <Placeholder className="h-9 w-9 shrink-0 rounded-full" />
+      <div className="flex flex-1 flex-col gap-2">
+        <Placeholder className="h-3 w-1/3 rounded" />
+        <Placeholder className="h-2 w-1/4 rounded" />
       </div>
     </div>
-    <div className="h-4 w-2/3 rounded bg-gray-200 dark:bg-gray-700" />
-    <div className="space-y-2">
-      <div className="h-3 rounded bg-gray-200 dark:bg-gray-700" />
-      <div className="h-3 w-5/6 rounded bg-gray-200 dark:bg-gray-700" />
+    <div className="flex flex-col gap-2">
+      <Placeholder className="h-4 w-2/3 rounded" />
+      <Placeholder className="h-3 w-full rounded" />
+      <Placeholder className="h-3 w-5/6 rounded" />
     </div>
   </div>
 );
-
-export default CardSkeleton;

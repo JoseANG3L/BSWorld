@@ -4,6 +4,7 @@ import { Save, AlertTriangle, Edit, ChevronDown } from 'lucide-react';
 import { getContentById, updateContent, getUserPublicProfile, getUserByUsername } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { canManageContent } from '../utils/contentPermissions';
+import { formatContentDateTime } from '../utils/contentDate';
 import { useToast } from '../hooks/useToast';
 import SimpleEditor from "../components/SimpleEditor";
 import CreatorsInput from '../components/CreatorsInput';
@@ -12,7 +13,10 @@ import DownloadsInput from '../components/DownloadsInput';
 import GalleryInput from '../components/GalleryInput';
 import PageHeader from '../components/PageHeader';
 import { clsx } from 'clsx';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { PageSkeleton } from '../components/LoadingSkeletons';
+import { InlinePlaceholder } from '../components/Placeholder';
+import { DOWNLOAD_LABELS, CUSTOM_DOWNLOAD_LABEL } from '../config/downloadLabels';
+import { withDownloadId } from '../utils/downloadId';
 
 function getEditableValues(form, creators) {
   return {
@@ -35,13 +39,15 @@ function getEditableValues(form, creators) {
 
 function editableSnapshot(values) {
   // Los contadores y metadatos de descarga no son campos del formulario.
-  return JSON.stringify({ ...values, descargas: values.descargas.map(({ label, url }) => [label, url]) });
+  return JSON.stringify({ ...values, descargas: values.descargas.map(({ id, label, url }) => [id, label, url]) });
 }
 
 const EditContent = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const userId = user?.id;
+  const userRole = user?.role;
   const { showToast } = useToast();
   
   // Refs para dropdowns
@@ -68,7 +74,6 @@ const EditContent = () => {
     imagen: '',
     visibilidad: 'publico',
     estado: 'borrador',
-    creado: new Date().toISOString().split('T')[0],
     tags: ['complemento'],
     galeria: [],
     descargas: []
@@ -101,11 +106,11 @@ const EditContent = () => {
 
   // Cargar datos para edición (esperamos a que el perfil tenga rol para no recargar y perder cambios)
   useEffect(() => {
-    if (!id || !user?.id || !user?.role) return undefined;
+    if (!id || !userId || !userRole) return undefined;
 
     // La renovación de sesión puede retirar/restaurar el rol temporalmente.
     // No volver a cargar el mismo contenido sobre los cambios sin guardar.
-    const loadKey = `${id}:${user.id}`;
+    const loadKey = `${id}:${userId}`;
     if (loadedContentRef.current === loadKey) return undefined;
 
     let active = true;
@@ -113,7 +118,7 @@ const EditContent = () => {
     const loadDataForEdit = async () => {
       try {
         setError(null);
-        const data = await getContentById(id, user.id, user.role);
+        const data = await getContentById(id, userId, userRole);
         if (!active) return;
 
         if (!data) {
@@ -122,7 +127,7 @@ const EditContent = () => {
         }
 
         // Solo el dueño o un admin pueden editar (el id de la URL no es prueba)
-        if (!canManageContent(user, data.aporte)) {
+        if (!canManageContent({ id: userId, role: userRole }, data.aporte)) {
           setError('No tienes permiso para editar este contenido');
           return;
         }
@@ -156,21 +161,18 @@ const EditContent = () => {
           imagen: data.imagen || '',
           visibilidad: data.visibilidad || 'publico',
           estado: data.estado || data.status || 'borrador',
-          creado: data.creado ? new Date(data.creado).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           tags: data.tags && Array.isArray(data.tags)
             ? [...new Set(data.tags)] // Remove duplicates
             : [data.tipo || 'complemento'],
           galeria: data.galeria && Array.isArray(data.galeria) ? data.galeria : [],
           descargas: data.descargas && Array.isArray(data.descargas) && data.descargas.length > 0
-            ? data.descargas.map(d => {
-                const presetLabels = ['API 9 (1.7.44+)', 'API 8 (1.7.20+)', 'API 7 (1.7.5+)', 'API 6 (1.6.4+)', 'API 4 (1.4.150+)', 'Personalizado'];
-                const label = d.label || d.nombre || '';
-                const isPreset = presetLabels.includes(label);
+            ? data.descargas.map(withDownloadId).map(({ nombre, ...download }) => {
+                const label = download.label || nombre || '';
                 return {
-                  ...d,
-                  presetLabel: isPreset ? label : 'Personalizado',
+                  ...download,
+                  presetLabel: DOWNLOAD_LABELS.includes(label) ? label : CUSTOM_DOWNLOAD_LABEL,
                   label,
-                  url: d.url || ''
+                  url: download.url || ''
                 };
               })
             : []
@@ -191,7 +193,7 @@ const EditContent = () => {
 
     loadDataForEdit();
     return () => { active = false; };
-  }, [id, user?.id, user?.role]);
+  }, [id, userId, userRole]);
 
   // Handlers
   const handleChange = (e) => {
@@ -252,10 +254,10 @@ const EditContent = () => {
       }
 
       const payload = { ...editableValues, estado: finalEstado };
-      await updateContent(id, payload);
+      const saved = await updateContent(id, payload);
 
       setSavedSnapshot(editableSnapshot(payload));
-      setContent(prev => ({ ...prev, ...payload }));
+      setContent(prev => ({ ...prev, ...payload, ...saved }));
       setFormData(prev => prev.estado === formData.estado ? { ...prev, estado: finalEstado } : prev);
       const successMessage = finalEstado === 'revision'
         ? 'Tus cambios se guardaron y quedaron en revisión.'
@@ -272,7 +274,7 @@ const EditContent = () => {
   };
 
   if (loading || (!content && !error)) {
-    return <LoadingSpinner variant="page" />;
+    return <PageSkeleton variant="form" label="Cargando editor" />;
   }
 
   if (error && !content) {
@@ -297,6 +299,10 @@ const EditContent = () => {
         {/* Header */}
       <header className="mb-3 md:mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader title="Editar Contenido" icon={Edit} gradientClass="from-primary-500 to-primary-600" />
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+          <span>Creado el <time dateTime={content.creado}>{formatContentDateTime(content.creado)}</time></span>
+          {content.actualizado && <span>Modificado el <time dateTime={content.actualizado}>{formatContentDateTime(content.actualizado)}</time></span>}
+        </div>
       </header>
 
       {/* Form */}
@@ -554,7 +560,7 @@ const EditContent = () => {
               disabled={saving || !hasChanges}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-xs font-bold text-white shadow-sm shadow-primary-600/25 transition-all enabled:hover:bg-primary-700 enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
             >
-              {saving ? <LoadingSpinner variant="inline" size={14} /> : <Save size={14} />}
+              {saving ? <InlinePlaceholder size={14} /> : <Save size={14} />}
               {saving ? 'Guardando...' : 'Guardar cambios'}
             </button>
           </div>

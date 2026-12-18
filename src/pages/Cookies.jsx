@@ -1,6 +1,6 @@
 import React from 'react';
 import { Cookie } from 'lucide-react';
-import InfoPage, { InfoHero, InfoSection, InfoBack } from '../components/InfoPage';
+import InfoPage, { InfoHero, InfoSection } from '../components/InfoPage';
 
 const ROWS = [
   { nombre: 'Sesión (Supabase Auth)', fin: 'Mantenerte conectado y recordar tu usuario', dura: 'Hasta cerrar sesión' },
@@ -11,7 +11,6 @@ const ROWS = [
 
 const Cookies = () => (
   <InfoPage>
-    <InfoBack />
     <InfoHero
       icon={Cookie}
       title="Política de cookies"

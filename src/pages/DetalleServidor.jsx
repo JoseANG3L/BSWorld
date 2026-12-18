@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Users, Globe, Server, Activity, MapPin, Clock, Copy, Check, ShieldCheck, Star, MessageCircle, Share2, ExternalLink, AlertCircle, Info, Lock, Unlock, Heart } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { Users, Globe, Server, Activity, MapPin, Clock, Copy, Check, ShieldCheck, Star, MessageCircle, Share2, ExternalLink, AlertCircle, Info, Lock, Unlock, Heart } from 'lucide-react';
 import { clsx } from 'clsx';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { useAuth } from '../context/AuthContext';
+import { useOpenLogin } from '../context/LoginDialogContext';
+import { PageSkeleton } from '../components/LoadingSkeletons';
+import PlaceholderImage from '../components/PlaceholderImage';
 
 const DetalleServidor = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const { user } = useAuth();
+  const openLogin = useOpenLogin();
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -251,17 +255,14 @@ const DetalleServidor = () => {
     }
   };
 
-  if (loading) return <LoadingSpinner variant="page" />;
+  if (loading) return <PageSkeleton variant="detail" />;
 
   if (!servidor) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] text-center">
         <AlertCircle size={64} className="text-gray-400 mb-4" />
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Servidor no encontrado</h2>
-        <p className="text-gray-600 dark:text-gray-400 mb-4">El servidor que buscas no existe o ha sido eliminado.</p>
-        <Link to="/servidores" className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
-          Volver a Servidores
-        </Link>
+        <p className="text-gray-600 dark:text-gray-400">El servidor que buscas no existe o ha sido eliminado.</p>
       </div>
     );
   }
@@ -271,25 +272,12 @@ const DetalleServidor = () => {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6">
-      {/* HEADER CON NAVEGACIÓN */}
-      <div className="flex items-center gap-4 mb-6">
-        <button
-          onClick={() => navigate(-1)}
-          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300"
-        >
-          <ArrowLeft size={18} />
-          <span className="font-medium">Volver</span>
-        </button>
-        <div className="h-6 w-px bg-gray-300 dark:bg-gray-700" />
-        <span className="text-sm text-gray-500 dark:text-gray-400">Servidor</span>
-      </div>
-
       {/* HEADER DEL SERVIDOR */}
       <div className="bg-white dark:bg-[#1e1e1e] rounded-2xl shadow-lg border border-gray-200 dark:border-gray-800 overflow-hidden mb-6">
         {/* IMAGEN HERO */}
         <div className="relative h-64 bg-gradient-to-br from-blue-500 to-purple-600 overflow-hidden">
           {servidor.imagen ? (
-            <img 
+            <PlaceholderImage
               src={servidor.imagen} 
               alt={servidor.nombre}
               className="w-full h-full object-cover"
@@ -316,7 +304,7 @@ const DetalleServidor = () => {
               
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setLiked(!liked)}
+                  onClick={() => user ? setLiked(!liked) : openLogin()}
                   className={clsx(
                     "p-2 rounded-lg transition-colors",
                     liked ? "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400" : "bg-white/20 backdrop-blur-sm text-white hover:bg-white/30"

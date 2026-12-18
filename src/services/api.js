@@ -1,6 +1,8 @@
 import { supabase } from './supabaseClient';
 import { v4 as uuidv4 } from 'uuid';
-import { CARD_COLUMNS, clearCatalogPages, isMissingView, readPublicRows } from './catalog';
+import { CARD_COLUMNS, catalogStamp, isCatalogVersionCurrent, clearCatalogPages, isMissingView, literalPattern, readPublicRows } from './catalog';
+import { withDownloadId } from '../utils/downloadId';
+import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
 
 // --- SISTEMA DE CACHÉ ---
 const userCache = Object.create(null);
@@ -33,6 +35,7 @@ export const getPublicContent = async (forceRefresh = false) => {
   if (!forceRefresh && contentCache.data && Date.now() - contentCache.timestamp < CONTENT_TTL) {
     return contentCache.data;
   }
+  const stamp = catalogStamp();
   const { data, error } = await supabase
     .from('content')
     .select(CARD_COLUMNS)
@@ -41,8 +44,10 @@ export const getPublicContent = async (forceRefresh = false) => {
     .is('parent_id', null)
     .order('creado', { ascending: false });
   if (error) return contentCache.data || [];
-  contentCache.data = data;
-  contentCache.timestamp = Date.now();
+  if (isCatalogVersionCurrent(stamp)) {
+    contentCache.data = data;
+    contentCache.timestamp = Date.now();
+  }
   return data;
 };
 
@@ -117,7 +122,68 @@ export const getUserContent = async (uid) => {
 // ---------------------------------------------------------
 // 4. GESTIÓN DE CONTENIDO (UPDATE/DELETE/CREATE)
 // ---------------------------------------------------------
+const preserveDownloadCounts = (downloads, currentDownloads) => {
+  const currentById = new Map();
+  const currentByUrl = new Map();
+  const referencedIds = new Set(downloads.map(download => download.id));
+  for (const download of currentDownloads.map(withDownloadId)) {
+    currentById.set(download.id, download);
+    if (referencedIds.has(download.id)) continue;
+    const url = download.url?.trim();
+    if (!currentByUrl.has(url)) currentByUrl.set(url, []);
+    currentByUrl.get(url).push(download);
+  }
+
+  return downloads.map(download => {
+    const current = download.id
+      ? currentById.get(download.id)
+      : currentByUrl.get(download.url?.trim())?.shift();
+    return {
+      ...download,
+      id: download.id || current?.id || uuidv4(),
+      count: getDownloadCount(current ? current.count : download.count)
+    };
+  });
+};
+
+// La columna descargas también se actualiza al descargar. Comprobar su valor
+// anterior en el UPDATE evita sobrescribir una descarga registrada tras la lectura.
+async function updateDownloadsSafely(id, getChanges, columns) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data: current, error: readError } = await supabase
+      .from('content').select('descargas').eq('id', id).single();
+    if (readError) throw readError;
+
+    const currentDownloads = Array.isArray(current.descargas) ? current.descargas : [];
+    let query = supabase.from('content').update(getChanges(currentDownloads)).eq('id', id);
+    query = current.descargas == null
+      ? query.is('descargas', null)
+      : query.eq('descargas', JSON.stringify(current.descargas));
+
+    const { data: saved, error } = await query.select(columns).maybeSingle();
+    if (error) throw error;
+    if (saved) return saved;
+  }
+
+  throw new Error('No se pudieron guardar las descargas. Verifica tus permisos o vuelve a intentarlo.');
+}
+
+async function saveContentRow(id, changes, columns) {
+  if (Array.isArray(changes.descargas)) {
+    return updateDownloadsSafely(id, currentDownloads => ({
+      ...changes,
+      descargas: preserveDownloadCounts(changes.descargas, currentDownloads)
+    }), columns);
+  }
+
+  const { data: saved, error } = await supabase
+    .from('content').update(changes).eq('id', id).select(columns).maybeSingle();
+  if (error) throw error;
+  return saved;
+}
+
 export const updateContent = async (id, data) => {
+  const { creado: _created, ...changes } = data;
   const { data: currentData } = await supabase
     .from('content')
     .select('estado, visibilidad, aporte, titulo, tipo, imagen')
@@ -126,14 +192,7 @@ export const updateContent = async (id, data) => {
 
   // Guardamos primero. Así una notificación fallida nunca impide actualizar el contenido.
   const saveTimestamp = new Date().toISOString();
-  const { data: saved, error } = await supabase
-    .from('content')
-    .update({ ...data, actualizado: saveTimestamp })
-    .eq('id', id)
-    .select('id')
-    .maybeSingle();
-
-  if (error) throw error;
+  const saved = await saveContentRow(id, { ...changes, actualizado: saveTimestamp }, 'id, creado, actualizado');
 
   // Confirmar la fila modificada en la misma operación. Un trigger o una edición
   // simultánea pueden cambiar actualizado sin que el guardado haya fallado.
@@ -185,6 +244,8 @@ export const updateContent = async (id, data) => {
   } catch (notificationError) {
     console.error('El contenido se guardó, pero no se pudo crear la notificación:', notificationError);
   }
+
+  return saved;
 };
 
 // --- SISTEMA DE VERSIONES/REVISIONES ---
@@ -271,24 +332,20 @@ export const approveRevision = async (revisionId) => {
     const originalId = revision.parent_id;
     
     // Actualizar el contenido original con los datos de la revisión
-    const { error: updateError } = await supabase
-      .from('content')
-      .update({
-        titulo: revision.titulo,
-        descripcion: revision.descripcion,
-        tipo: revision.tipo,
-        imagen: revision.imagen,
-        galeria: revision.galeria,
-        creadores: revision.creadores,
-        tags: revision.tags,
-        descargas: revision.descargas,
-        visibilidad: revision.visibilidad,
-        estado: 'aceptado',
-        actualizado: new Date().toISOString()
-      })
-      .eq('id', originalId);
-    
-    if (updateError) throw updateError;
+    const updatedOriginal = await saveContentRow(originalId, {
+      titulo: revision.titulo,
+      descripcion: revision.descripcion,
+      tipo: revision.tipo,
+      imagen: revision.imagen,
+      galeria: revision.galeria,
+      creadores: revision.creadores,
+      tags: revision.tags,
+      descargas: revision.descargas,
+      visibilidad: revision.visibilidad,
+      estado: 'aceptado',
+      actualizado: new Date().toISOString()
+    }, 'id');
+    if (!updatedOriginal) throw new Error('No se pudo actualizar el contenido original.');
     
     // Eliminar la revisión
     const { error: deleteError } = await supabase
@@ -320,7 +377,7 @@ export const approveRevision = async (revisionId) => {
 };
 
 // Rechazar una revisión
-export const rejectRevision = async (revisionId, reason = '') => {
+export const rejectRevision = async (revisionId) => {
   try {
     // Obtener la revisión
     const { data: revision, error: revisionError } = await supabase
@@ -415,6 +472,9 @@ export const createContent = async (data, isUserSubmission = false) => {
   const newId = uuidv4();
 
   const payload = { ...data, id: newId, creado: data.creado || new Date().toISOString(), estado: finalStatus, vistas: 0 };
+  if (Array.isArray(payload.descargas)) {
+    payload.descargas = payload.descargas.map(download => ({ ...download, id: download.id || uuidv4() }));
+  }
   const { error } = await supabase.from('content').insert(payload);
   if (error) throw error;
   invalidateContentCache();
@@ -467,11 +527,9 @@ export const registerDownload = async (contentId, downloadUrl, userId = null) =>
     if (error) throw error;
   } catch {
     // Fallback pre-migración
-    const { data } = await supabase.from('content').select('descargas, aporte, titulo, imagen, tipo').eq('id', contentId).single();
-    if (data?.descargas) {
-      const updated = data.descargas.map(d => d.url === downloadUrl ? { ...d, count: (d.count || 0) + 1 } : d);
-      await supabase.from('content').update({ descargas: updated }).eq('id', contentId);
-    }
+    await updateDownloadsSafely(contentId, currentDownloads => ({
+      descargas: currentDownloads.map(d => d.url === downloadUrl ? { ...d, count: getDownloadCount(d.count) + 1 } : d)
+    }), 'id');
   }
   
   invalidateContentCache();
@@ -509,6 +567,7 @@ export const getGlobalStats = async (forceRefresh = false) => {
   if (!forceRefresh && statsCache.data && Date.now() - statsCache.timestamp < CONTENT_TTL) {
     return statsCache.data;
   }
+  const stamp = catalogStamp();
   const { data, error } = await supabase.from('public_mod_stats').select('users,downloads,mods').single();
   let stats = data;
   if (isMissingView(error)) {
@@ -517,14 +576,15 @@ export const getGlobalStats = async (forceRefresh = false) => {
       readPublicRows('descargas')
     ]);
     if (users.error) throw users.error;
-    const downloads = content.reduce((sum, row) =>
-      sum + (row.descargas || []).reduce((n, d) => n + (Number(d?.count) || 0), 0), 0);
+    const downloads = content.reduce((sum, row) => sum + getTotalDownloads(row.descargas), 0);
     stats = { users: users.count, mods: content.length, downloads };
   } else if (error) {
     throw error;
   }
-  statsCache.data = stats;
-  statsCache.timestamp = Date.now();
+  if (isCatalogVersionCurrent(stamp)) {
+    statsCache.data = stats;
+    statsCache.timestamp = Date.now();
+  }
   return stats;
 };
 
@@ -670,35 +730,25 @@ ON notifications(actorId, creado DESC);
 
 // Función auxiliar para crear notificaciones de diferentes tipos
 export const createNotification = async (notificationData) => {
-  try {
-    
-    // Mapear nombres de columnas a snake_case para coincidir con la base de datos
-    const dbData = {
-      userid: notificationData.userId,
-      modid: notificationData.modId,
-      modtitle: notificationData.modTitle,
-      modimage: notificationData.modImage,
-      modtype: notificationData.modType,
-      type: notificationData.type,
-      estado: notificationData.estado,
-      actorid: notificationData.actorId,
-      commenttext: notificationData.commentText,
-      parentid: notificationData.parentId,
-      visibilidad: notificationData.visibilidad,
-      creado: new Date().toISOString(),
-      leida: false
-    };
-    
-    const { error } = await supabase.from('notifications').insert(dbData);
-    
-    if (error) {
-      throw error;
-    }
-    
-    return true;
-  } catch (error) {
-    throw error;
-  }
+  const dbData = {
+    userid: notificationData.userId,
+    modid: notificationData.modId,
+    modtitle: notificationData.modTitle,
+    modimage: notificationData.modImage,
+    modtype: notificationData.modType,
+    type: notificationData.type,
+    estado: notificationData.estado,
+    actorid: notificationData.actorId,
+    commenttext: notificationData.commentText,
+    parentid: notificationData.parentId,
+    visibilidad: notificationData.visibilidad,
+    creado: new Date().toISOString(),
+    leida: false
+  };
+
+  const { error } = await supabase.from('notifications').insert(dbData);
+  if (error) throw error;
+  return true;
 };
 
 // Crear notificación de like
@@ -821,11 +871,11 @@ export const createVisibilityNotification = async (contentOwnerId, contentId, co
   });
 };
 
-export const getUserNotifications = async (userId, onlyUnread = false, limit = 50, offset = 0, forceRefresh = false) => {
+export const getUserNotifications = async (userId, onlyUnread = false, limit = 50, offset = 0, forceRefresh = false, { dateRange = null, readFilter = 'all' } = {}) => {
   try {
     
     // Generar clave de cache
-    const cacheKey = `${userId}_${onlyUnread}_${limit}_${offset}`;
+    const cacheKey = `${userId}_${onlyUnread}_${limit}_${offset}_${readFilter}_${dateRange?.from || ''}_${dateRange?.to || ''}`;
     
     // Verificar cache si no es forzado
     if (!forceRefresh) {
@@ -840,11 +890,16 @@ export const getUserNotifications = async (userId, onlyUnread = false, limit = 5
       .select('*')
       .eq('userid', userId)
       .order('creado', { ascending: false })
+      .order('id', { ascending: false })
       .range(offset, offset + limit - 1);
 
-    if (onlyUnread) {
+    if (onlyUnread || readFilter === 'unread') {
       query = query.eq('leida', false);
+    } else if (readFilter === 'read') {
+      query = query.eq('leida', true);
     }
+
+    if (dateRange) query = query.gte('creado', dateRange.from).lte('creado', dateRange.to);
 
     const { data, error } = await query;
 
@@ -1015,6 +1070,17 @@ export const deleteNotification = async (notificationId) => {
 
 
 // --- SISTEMA DE FOLLOWS (SEGUIDORES/SIGUIENDO) ---
+export const getFollowCounts = async (userId) => {
+  const [followers, following] = await Promise.all([
+    supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId),
+    supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId)
+  ]);
+
+  if (followers.error) throw followers.error;
+  if (following.error) throw following.error;
+  return { followers: followers.count ?? 0, following: following.count ?? 0 };
+};
+
 export const followUser = async (followerId, followingId) => {
   try {
     const { error } = await supabase
@@ -1025,11 +1091,14 @@ export const followUser = async (followerId, followingId) => {
         created_at: new Date().toISOString()
       });
     
+    if (error?.code === '23505' && await isFollowing(followerId, followingId)) return true;
     if (error) throw error;
     
-    // Actualizar contadores
-    await supabase.rpc('increment_followers', { user_id: followingId });
-    await supabase.rpc('increment_following', { user_id: followerId });
+    // Mantener los contadores anteriores sin bloquear un seguimiento ya guardado.
+    await Promise.allSettled([
+      supabase.rpc('increment_followers', { user_id: followingId }),
+      supabase.rpc('increment_following', { user_id: followerId })
+    ]);
     
     return true;
   } catch (error) {
@@ -1040,17 +1109,21 @@ export const followUser = async (followerId, followingId) => {
 
 export const unfollowUser = async (followerId, followingId) => {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('follows')
       .delete()
       .eq('follower_id', followerId)
-      .eq('following_id', followingId);
+      .eq('following_id', followingId)
+      .select('follower_id');
     
     if (error) throw error;
     
-    // Actualizar contadores
-    await supabase.rpc('decrement_followers', { user_id: followingId });
-    await supabase.rpc('decrement_following', { user_id: followerId });
+    if (data?.length) {
+      await Promise.allSettled([
+        supabase.rpc('decrement_followers', { user_id: followingId }),
+        supabase.rpc('decrement_following', { user_id: followerId })
+      ]);
+    }
     
     return true;
   } catch (error) {
@@ -1059,52 +1132,63 @@ export const unfollowUser = async (followerId, followingId) => {
   }
 };
 
-export const isFollowing = async (followerId, followingId) => {
-  try {
-    const { data, error } = await supabase
-      .from('follows')
-      .select('*')
-      .eq('follower_id', followerId)
-      .eq('following_id', followingId)
-      .maybeSingle();
-    
-    if (error) throw error;
-    return !!data;
-  } catch (error) {
-    console.error("Error verificando follow:", error);
-    return false;
-  }
-};
+// Compartir las consultas de los botones Seguir que se montan juntos.
+const pendingFollows = new Map();
 
-export const getFollowers = async (userId) => {
-  try {
-    const { data, error } = await supabase
-      .from('follows')
-      .select('follower_id, users!follows_follower_id_fkey(username, avatar)')
-      .eq('following_id', userId);
-    
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error obteniendo seguidores:", error);
-    return [];
+async function readFollowBatch(followerId, batch) {
+  pendingFollows.delete(followerId);
+  const ids = [...batch.keys()];
+  for (let start = 0; start < ids.length; start += 50) {
+    const group = ids.slice(start, start + 50);
+    let followed = new Set();
+    try {
+      const { data, error } = await supabase.from('follows')
+        .select('following_id').eq('follower_id', followerId).in('following_id', group);
+      if (error) throw error;
+      followed = new Set(data.map(row => String(row.following_id)));
+    } catch (error) {
+      console.error('Error verificando seguimientos:', error);
+    }
+    for (const id of group) {
+      for (const resolve of batch.get(id)) resolve(followed.has(id));
+    }
   }
-};
+}
 
-export const getFollowing = async (userId) => {
-  try {
-    const { data, error } = await supabase
-      .from('follows')
-      .select('following_id, users!follows_following_id_fkey(username, avatar)')
-      .eq('follower_id', userId);
-    
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error obteniendo siguiendo:", error);
-    return [];
+export function isFollowing(followerId, followingId) {
+  if (!followerId || !followingId) return Promise.resolve(false);
+  let batch = pendingFollows.get(followerId);
+  if (!batch) {
+    batch = new Map();
+    pendingFollows.set(followerId, batch);
+    queueMicrotask(() => readFollowBatch(followerId, batch));
   }
-};
+  const id = String(followingId);
+  if (!batch.has(id)) batch.set(id, []);
+  return new Promise(resolve => batch.get(id).push(resolve));
+}
+
+async function readFollowList(userId, ownerColumn, userColumn, offset, limit, search) {
+  const term = search.trim();
+  const userRelation = `users!follows_${userColumn}_fkey${term ? '!inner' : ''}(username, avatar)`;
+  let query = supabase.from('follows')
+    .select(`${userColumn}, ${userRelation}`)
+    .eq(ownerColumn, userId)
+    .order('created_at', { ascending: false })
+    .order(userColumn, { ascending: true });
+
+  if (term) query = query.filter('users.username', 'imatch', literalPattern([term]));
+  if (limit != null) query = query.range(offset, offset + limit - 1);
+  const { data, error } = await query;
+  if (error) throw error;
+  return data || [];
+}
+
+export const getFollowers = (userId, offset = 0, limit, search = '') =>
+  readFollowList(userId, 'following_id', 'follower_id', offset, limit, search);
+
+export const getFollowing = (userId, offset = 0, limit, search = '') =>
+  readFollowList(userId, 'follower_id', 'following_id', offset, limit, search);
 
 // --- SISTEMA DE LIKES PARA MODS ---
 export const toggleLike = async (userId, contentId) => {
@@ -1445,7 +1529,7 @@ export const getCommentCountByContent = async (contentId) => {
       .select('*', { count: 'exact', head: true })
       .eq('content_id', contentId);
     return error ? 0 : count || 0;
-  } catch (error) {
+  } catch {
     return 0;
   }
 };
@@ -1602,7 +1686,7 @@ export const likeForumPost = async (postId, userId) => {
       return { liked: false };
     } else {
       // Si no existe, crear el like
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('forum_likes')
         .insert({
           post_id: postId,
@@ -1627,13 +1711,13 @@ export const getForumPostLikes = async (postId) => {
       .select('*', { count: 'exact', head: true })
       .eq('post_id', postId);
     return error ? 0 : count || 0;
-  } catch (error) {
+  } catch {
     return 0;
   }
 };
 
 // --- MODS RECOMENDADOS ---
-export const getRecommendedContent = async (currentId, tipo, tags = [], limit = 5) => {
+export const getRecommendedContent = async (currentId, limit = 5) => {
   try {
     const { data, error } = await supabase
       .from('content')

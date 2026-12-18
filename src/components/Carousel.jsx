@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { getPublicContent, getUserPublicProfile } from '../services/api';
 import { clsx } from 'clsx';
 import AvatarRenderer from './AvatarRenderer';
-import LoadingSpinner from './LoadingSpinner';
+import { PageSkeleton } from './LoadingSkeletons';
+import PlaceholderImage from './PlaceholderImage';
 
 // --- SUB-COMPONENTE: AVATAR INTELIGENTE DE CREADOR ---
 const SmartCreatorAvatar = ({ creador, className = "w-10 h-10 md:w-12 md:h-12" }) => {
@@ -39,7 +40,7 @@ const SmartCreatorAvatar = ({ creador, className = "w-10 h-10 md:w-12 md:h-12" }
   );
 };
 
-const Carousel = ({ title, limit = 6, tipo = null, autoPlayInterval = 5000 }) => {
+const Carousel = ({ limit = 6, tipo = null, autoPlayInterval = 5000 }) => {
   const [items, setItems] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [previousIndex, setPreviousIndex] = useState(0);
@@ -94,14 +95,7 @@ const Carousel = ({ title, limit = 6, tipo = null, autoPlayInterval = 5000 }) =>
     setCurrentIndex(index);
   };
 
-  const formatNumber = (num) => {
-    if (!num) return '0';
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-    if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
-    return num.toString();
-  };
-
-  if (loading) return <LoadingSpinner variant="page" />;
+  if (loading) return <PageSkeleton variant="detail" />;
 
   if (items.length === 0) return null;
 
@@ -122,9 +116,6 @@ const Carousel = ({ title, limit = 6, tipo = null, autoPlayInterval = 5000 }) =>
           const isNext1 = index === (currentIndex + 1) % items.length;
           const isNext2 = index === (currentIndex + 2) % items.length;
           
-          // Determinar dirección de la animación
-          const isMovingForward = previousIndex < currentIndex && !(previousIndex === items.length - 1 && currentIndex === 0);
-          const isMovingBackward = previousIndex > currentIndex && !(previousIndex === 0 && currentIndex === items.length - 1);
           const isWrappingForward = previousIndex === items.length - 1 && currentIndex === 0;
           const isWrappingBackward = previousIndex === 0 && currentIndex === items.length - 1;
           
@@ -133,7 +124,7 @@ const Carousel = ({ title, limit = 6, tipo = null, autoPlayInterval = 5000 }) =>
               key={item.id}
               onClick={() => isCurrent ? navigate(`/view/${item.id}`) : goToSlide(index)}
               className={clsx(
-                "absolute scale-40 transition-all duration-500 ease-in-out cursor-pointer h-full aspect-video rounded-2xl shadow-2xl",
+                "absolute scale-40 transition-all duration-500 ease-in-out cursor-pointer h-full aspect-video rounded-2xl shadow-2xl overflow-hidden",
                 isCurrent 
                   ? "scale-100 z-50 left-1/2 -translate-x-1/2" 
                   : isPrev1 
@@ -153,7 +144,7 @@ const Carousel = ({ title, limit = 6, tipo = null, autoPlayInterval = 5000 }) =>
                         : "z-0 scale-40 opacity-0 left-1/2 translate-x-[200%]"
               )}
             >
-              <img
+              <PlaceholderImage
                 src={item.imagen || '/default.jpg'}
                 alt={item.titulo}
                 className="w-full h-full object-cover select-none rounded-lg"

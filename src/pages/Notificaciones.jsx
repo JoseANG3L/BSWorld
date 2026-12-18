@@ -18,7 +18,8 @@ import {
   getUserPublicProfile,
   prefetchUserProfiles
 } from '../services/api';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { ListSkeleton } from '../components/LoadingSkeletons';
+import { InlinePlaceholder } from '../components/Placeholder';
 import NotificationCard from '../components/NotificationCard';
 import NotificationFilters from '../components/NotificationFilters';
 import PageHeader from '../components/PageHeader';
@@ -26,6 +27,14 @@ import { useToast } from '../hooks/useToast';
 import { getNotificationView } from '../utils/notifications';
 
 const PER_PAGE = 20;
+
+const getDateRange = (filter, now = new Date()) => {
+  if (filter === 'all') return null;
+  const from = new Date(now);
+  if (filter === 'today') from.setHours(0, 0, 0, 0);
+  else from.setDate(from.getDate() - (filter === '7days' ? 7 : 30));
+  return { from: from.toISOString(), to: now.toISOString() };
+};
 
 // Agrupa por día para dar contexto temporal a la bandeja.
 const getDayGroup = (dateString) => {
@@ -63,6 +72,36 @@ const Notificaciones = () => {
   const searchRef = useRef(null);
   const notificationsRequestRef = useRef(0);
 
+  const fetchPage = useCallback(async (limit, offset = 0) => {
+    const data = await getUserNotifications(user?.id, false, limit + 1, offset, true, {
+      dateRange: getDateRange(dateFilter),
+      readFilter: filter
+    });
+    return { items: data.slice(0, limit), hasMore: data.length > limit };
+  }, [user?.id, dateFilter, filter]);
+
+  const resetPages = () => {
+    notificationsRequestRef.current += 1;
+    initialPage.current = 0;
+    setNotifications([]);
+    setPage(0);
+    setHasMore(false);
+    setLoadingMore(false);
+    setLoading(true);
+  };
+
+  const changeReadFilter = value => {
+    if (value === filter) return;
+    resetPages();
+    setFilter(value);
+  };
+
+  const changeDateFilter = value => {
+    if (value === dateFilter) return;
+    resetPages();
+    setDateFilter(value);
+  };
+
   const getActor = useCallback(
     (notif) => actorCache[notif.actorid] || null,
     [actorCache]
@@ -82,11 +121,11 @@ const Notificaciones = () => {
       invalidateNotificationsCache(user.id);
       try {
         const limit = (initialPage.current + 1) * PER_PAGE;
-        const data = await getUserNotifications(user.id, false, limit, 0, true);
+        const { items, hasMore: more } = await fetchPage(limit);
         if (!active || requestId !== notificationsRequestRef.current) return;
-        setNotifications(data);
-        setPage(Math.max(0, Math.ceil(data.length / PER_PAGE) - 1));
-        setHasMore(data.length === limit);
+        setNotifications(items);
+        setPage(Math.max(0, Math.ceil(items.length / PER_PAGE) - 1));
+        setHasMore(more);
         refreshNotifications();
       } catch (error) {
         console.error('Error cargando notificaciones:', error);
@@ -100,8 +139,7 @@ const Notificaciones = () => {
 
     run();
     return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, fetchPage, setNotifications, setPage, setHasMore, refreshNotifications, showToast]);
 
   // --- ACTUALIZACIÓN EN TIEMPO REAL ---
   useEffect(() => {
@@ -124,14 +162,19 @@ const Notificaciones = () => {
           const limit = (page + 1) * PER_PAGE;
           invalidateNotificationsCache(user.id);
           try {
-            const data = await getUserNotifications(user.id, false, limit, 0, true);
+            const { items, hasMore: more } = await fetchPage(limit);
             if (!active || requestId !== notificationsRequestRef.current) return;
-            setNotifications(data);
-            setHasMore(data.length === limit);
+            setNotifications(items);
+            setHasMore(more);
           } catch (error) {
             console.error('Error actualizando notificaciones en tiempo real:', error);
             if (active && requestId === notificationsRequestRef.current) {
               showToast('No se pudieron actualizar las notificaciones', 'error');
+            }
+          } finally {
+            if (active && requestId === notificationsRequestRef.current) {
+              setLoading(false);
+              setLoadingMore(false);
             }
           }
         }
@@ -146,7 +189,7 @@ const Notificaciones = () => {
       active = false;
       supabase.removeChannel(channel);
     };
-  }, [user?.id, page, showToast]);
+  }, [user?.id, page, fetchPage, showToast, setNotifications, setHasMore]);
 
   // --- PERFILES DE QUIENES INTERACTÚAN ---
   useEffect(() => {
@@ -173,24 +216,25 @@ const Notificaciones = () => {
 
   // --- CARGAR MÁS ---
   const loadMore = async () => {
-    if (!user?.id || loadingMore || !hasMore) return;
+    if (!user?.id || loading || loadingMore || !hasMore) return;
     setLoadingMore(true);
     const requestId = ++notificationsRequestRef.current;
     try {
       const nextPage = page + 1;
-      const data = await getUserNotifications(user.id, false, PER_PAGE, nextPage * PER_PAGE, true);
+      const offset = notifications.filter(matchesDateAndRead).length;
+      const { items, hasMore: more } = await fetchPage(PER_PAGE, offset);
       if (requestId !== notificationsRequestRef.current) return;
       setNotifications((prev) => {
         const existing = new Set(prev.map((n) => n.id));
-        return [...prev, ...data.filter((n) => !existing.has(n.id))];
+        return [...prev, ...items.filter((n) => !existing.has(n.id))];
       });
       setPage(nextPage);
-      setHasMore(data.length === PER_PAGE);
+      setHasMore(more);
     } catch (error) {
       console.error('Error cargando más notificaciones:', error);
       showToast('No se pudieron cargar más notificaciones', 'error');
     } finally {
-      setLoadingMore(false);
+      if (requestId === notificationsRequestRef.current) setLoadingMore(false);
     }
   };
 
@@ -268,24 +312,22 @@ const Notificaciones = () => {
   };
 
   // --- FILTRO + BÚSQUEDA COMBINADOS ---
-  const filtered = notifications.filter((notif) => {
+  const dateRange = getDateRange(dateFilter);
+  const fromTime = dateRange ? Date.parse(dateRange.from) : null;
+  const toTime = dateRange ? Date.parse(dateRange.to) : null;
+  const matchesDateAndRead = (notif) => {
     if (filter === 'unread' && notif.leida) return false;
     if (filter === 'read' && !notif.leida) return false;
 
-    if (dateFilter !== 'all') {
-      const notificationDate = new Date(notif.creado);
-      if (Number.isNaN(notificationDate.getTime())) return false;
-      const now = new Date();
-      if (dateFilter === 'today') {
-        if (notificationDate.toDateString() !== now.toDateString()) return false;
-      } else {
-        const days = dateFilter === '7days' ? 7 : 30;
-        const fromDate = new Date(now);
-        fromDate.setDate(fromDate.getDate() - days);
-        if (notificationDate < fromDate || notificationDate > now) return false;
-      }
+    if (dateRange) {
+      const timestamp = Date.parse(notif.creado);
+      if (!Number.isFinite(timestamp) || timestamp < fromTime || timestamp > toTime) return false;
     }
+    return true;
+  };
 
+  const filtered = notifications.filter((notif) => {
+    if (!matchesDateAndRead(notif)) return false;
     const query = searchTerm.trim().toLowerCase();
     if (!query) return true;
 
@@ -318,15 +360,13 @@ const Notificaciones = () => {
 
   const hasFilters = filter !== 'all' || dateFilter !== 'all' || searchTerm.trim().length > 0;
   const clearFilters = () => {
-    setFilter('all');
-    setDateFilter('all');
+    changeReadFilter('all');
+    changeDateFilter('all');
     setSearchTerm('');
     searchRef.current?.focus();
   };
 
   useOverlayBack(Boolean(pendingDelete), () => { if (!deleting) setPendingDelete(null); });
-
-  if (loading) return <LoadingSpinner variant="page" />;
 
   return (
     <div className="flex w-full flex-col p-2 animate-fade-in-up md:p-4" style={{ animationDuration: '200ms' }}>
@@ -344,8 +384,8 @@ const Notificaciones = () => {
         <NotificationFilters
           filter={filter}
           dateFilter={dateFilter}
-          onFilterChange={setFilter}
-          onDateFilterChange={setDateFilter}
+          onFilterChange={changeReadFilter}
+          onDateFilterChange={changeDateFilter}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           searchRef={searchRef}
@@ -366,7 +406,9 @@ const Notificaciones = () => {
       </section>
 
       {/* LISTA */}
-      {filtered.length > 0 ? (
+      {loading ? (
+        <ListSkeleton label="Cargando notificaciones" count={5} className="p-2 sm:px-3" />
+      ) : filtered.length > 0 ? (
         <div className="space-y-4">
           {groups.map((group) => (
             <section key={group.key}>
@@ -399,19 +441,6 @@ const Notificaciones = () => {
             </section>
           ))}
 
-          {hasMore && (
-            <div className="flex justify-center pt-1">
-              <button
-                type="button"
-                onClick={loadMore}
-                disabled={loadingMore}
-                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-xs font-bold text-gray-600 transition-all hover:border-primary-300 hover:text-primary-600 disabled:cursor-wait disabled:opacity-60 dark:border-white/10 dark:bg-[#1a1b1e] dark:text-gray-300 dark:hover:border-primary-500/40 dark:hover:text-primary-400"
-              >
-                {loadingMore ? <LoadingSpinner variant="inline" size={14} /> : <RefreshCw size={14} />}
-                {loadingMore ? 'Cargando...' : 'Cargar más'}
-              </button>
-            </div>
-          )}
         </div>
       ) : (
         /* ESTADO VACÍO */
@@ -423,7 +452,7 @@ const Notificaciones = () => {
           </div>
 
           <h2 className="relative text-lg font-bold text-gray-800 dark:text-gray-200">
-            {searchTerm
+            {hasMore ? 'Sin resultados cargados' : searchTerm
               ? 'Sin resultados'
               : dateFilter !== 'all'
                 ? 'Sin notificaciones en este periodo'
@@ -434,7 +463,7 @@ const Notificaciones = () => {
                   : 'Bandeja vacía'}
           </h2>
           <p className="relative mt-1.5 max-w-sm text-sm text-gray-500 dark:text-gray-400">
-            {searchTerm
+            {hasMore ? 'Carga más notificaciones para continuar buscando.' : searchTerm
               ? `No encontramos notificaciones para “${searchTerm}”.`
               : dateFilter !== 'all'
                 ? 'Prueba con otro periodo o limpia los filtros.'
@@ -454,6 +483,20 @@ const Notificaciones = () => {
               Limpiar filtros
             </button>
           )}
+        </div>
+      )}
+
+      {!loading && hasMore && (
+        <div className="flex justify-center pt-4">
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-xs font-bold text-gray-600 transition-all hover:border-primary-300 hover:text-primary-600 disabled:cursor-wait disabled:opacity-60 dark:border-white/10 dark:bg-[#1a1b1e] dark:text-gray-300 dark:hover:border-primary-500/40 dark:hover:text-primary-400"
+          >
+            {loadingMore ? <InlinePlaceholder size={14} /> : <RefreshCw size={14} />}
+            {loadingMore ? 'Cargando...' : 'Cargar más'}
+          </button>
         </div>
       )}
 
@@ -503,7 +546,7 @@ const Notificaciones = () => {
                 disabled={deleting}
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
               >
-                {deleting ? <LoadingSpinner variant="inline" size={14} /> : <Trash2 size={14} />}
+                {deleting ? <InlinePlaceholder size={14} /> : <Trash2 size={14} />}
                 Eliminar
               </button>
             </div>

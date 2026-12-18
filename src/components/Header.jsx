@@ -1,20 +1,22 @@
-import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
-  Search, Sun, Moon, User, LogOut, ShieldCheck, UserPlus, LogIn, Settings, Upload,
+  Search, Sun, Moon, User, LogOut, ShieldCheck, Settings, Upload,
   LayoutGrid, Gamepad2, ChevronDown, Home, Crown, Bell, Info, Mail, Earth
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
 import AvatarRenderer from './AvatarRenderer';
+import ContentListLink from './ContentListLink';
+import { InlinePlaceholder } from './Placeholder';
+import { ModalSkeleton } from './LoadingSkeletons';
 import logoLight from '../assets/logo-light.webp?no-inline';
 import logoDark from '../assets/logo-dark.webp?no-inline';
 const NotificationBell = lazy(() => import('./NotificationBell'));
 import { FEATURES } from '../config/features';
 // Modales en lazy: evitan arrastrar react-markdown al bundle inicial
 const SubirMod = lazy(() => import('../pages/SubirMod'));
-const Login = lazy(() => import('../pages/Login'));
 
 const menuItems = [
   { to: "/", icon: Home, label: "Inicio" },
@@ -22,7 +24,7 @@ const menuItems = [
   { to: "/comunidad", icon: Crown, label: "Comunidad" },
 ].filter((item) => item.to !== "/comunidad" || FEATURES.comunidad);
 
-const Header = ({ toggleTheme, isDarkMode }) => {
+const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin }) => {
   const { user, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -33,10 +35,13 @@ const Header = ({ toggleTheme, isDarkMode }) => {
   
   // ESTADOS DE MODALES
   const [isSubirModOpen, setIsSubirModOpen] = useState(false);
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
-  const [loginInitialRegister, setLoginInitialRegister] = useState(false);
 
   const profileRef = useRef(null);
+  const pinned = isFocused || isSubirModOpen;
+
+  useLayoutEffect(() => {
+    onPinnedChange(pinned);
+  }, [onPinnedChange, pinned]);
 
   // --- LÓGICA DE BÚSQUEDA ---
   const handleSearch = (e) => {
@@ -65,20 +70,26 @@ const Header = ({ toggleTheme, isDarkMode }) => {
     if (user) {
       setIsSubirModOpen(true);
     } else {
-      setLoginInitialRegister(false);
-      setIsLoginOpen(true);
+      onOpenLogin();
     }
   };
 
-  const handleOpenLogin = (register = false) => {
-    setLoginInitialRegister(register);
-    setIsLoginOpen(true);
-    setIsProfileOpen(false);
+  const handleProfileClick = () => {
+    if (user) {
+      setIsProfileOpen(open => !open);
+    } else {
+      setIsProfileOpen(false);
+      onOpenLogin();
+    }
   };
 
   return (
     <>
-    <header className="flex items-center gap-1.5 md:gap-4 lg:gap-5 sticky top-0 z-40 px-1.5 md:px-3 lg:px-5 py-1.5 md:py-2 bg-white dark:bg-dark-bg transition-colors duration-300 border-b border-gray-200 dark:border-gray-800 shadow-sm">
+    <header className={clsx(
+      'flex items-center gap-1.5 md:gap-4 lg:gap-5 sticky top-0 z-40 px-1.5 md:px-3 lg:px-5 py-1.5 md:py-2 bg-white dark:bg-dark-bg transition-colors duration-300 border-b border-gray-200 dark:border-gray-800 shadow-sm',
+      'motion-safe:max-lg:transition-[transform,opacity,background-color,border-color,color] max-lg:duration-200 max-lg:ease-out motion-reduce:transition-none',
+      isHidden && 'max-lg:-translate-y-full max-lg:opacity-0 max-lg:pointer-events-none max-lg:has-[:focus-visible]:translate-y-0 max-lg:has-[:focus-visible]:opacity-100 max-lg:has-[:focus-visible]:pointer-events-auto'
+    )}>
 
       {/* ICONO BÚSQUEDA (Solo móvil, izquierda) */}
       <button className="w-9 h-9 flex items-center justify-center md:hidden p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" onClick={() => setIsFocused(true)}>
@@ -106,21 +117,21 @@ const Header = ({ toggleTheme, isDarkMode }) => {
       )}
 
       {/* LOGO BSWorld */}
-      <Link to="/" className="absolute left-1/2 -translate-x-1/2 flex items-center pb-1 shrink-0 group md:static md:translate-x-0">
+      <ContentListLink to="/" className="absolute left-1/2 -translate-x-1/2 flex items-center pb-1 shrink-0 group md:static md:translate-x-0">
         <img 
           src={isDarkMode ? logoDark : logoLight}
           width={2161} height={555}
           alt="BombSquad World" 
           className="h-6 w-auto opacity-90 dark:opacity-100"
         />
-      </Link>
+      </ContentListLink>
 
       {/* MENÚ DE NAVEGACIÓN (DESKTOP) */}
       <div className="hidden lg:flex items-center gap-1">
         {menuItems.map((item) => {
           const isActive = location.pathname === item.to;
           return (
-            <Link
+            <ContentListLink
               key={item.to}
               to={item.to}
               className={clsx(
@@ -136,7 +147,7 @@ const Header = ({ toggleTheme, isDarkMode }) => {
               )}></div>
               <item.icon size={16} strokeWidth={isActive ? 2.5 : 2} fill={isActive ? "currentColor" : "none"} />
               <span>{item.label}</span>
-            </Link>
+            </ContentListLink>
           );
         })}
       </div>
@@ -194,16 +205,23 @@ const Header = ({ toggleTheme, isDarkMode }) => {
         </button>
 
         {/* En móvil, las notificaciones están en la navegación inferior. */}
-        <div className="hidden lg:block">
-          {user && <Suspense fallback={<span className="inline-block w-9" />}><NotificationBell /></Suspense>}
-        </div>
-
-        <div className="h-6 w-px hidden lg:block bg-gray-400 dark:bg-gray-600 mx-1"></div>
+        {user && (
+          <>
+            <div className="hidden lg:block">
+              <Suspense fallback={<InlinePlaceholder size={28} width={36} label="Cargando notificaciones" />}><NotificationBell /></Suspense>
+            </div>
+            <div className="h-6 w-px hidden lg:block bg-gray-400 dark:bg-gray-600 mx-1" />
+          </>
+        )}
 
         {/* DROPDOWN PERFIL CON USERNAME VISIBLE */}
         <div className="relative hidden lg:block" ref={profileRef}>
           <button 
-            onClick={() => setIsProfileOpen(!isProfileOpen)} 
+            type="button"
+            onClick={handleProfileClick}
+            aria-label={user ? 'Menú de cuenta' : 'Iniciar sesión'}
+            aria-expanded={user ? isProfileOpen : undefined}
+            aria-haspopup={user ? undefined : 'dialog'}
             className="relative group flex items-center transition-colors rounded-full"
           >
             {user ? (
@@ -232,74 +250,45 @@ const Header = ({ toggleTheme, isDarkMode }) => {
           </button>
 
           {/* MENÚ DESPLEGABLE */}
-          {isProfileOpen && (
+          {user && isProfileOpen && (
             <div className="absolute right-0 mt-1.5 md:mt-3 w-56 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-xl border border-gray-300 dark:border-0 py-2 z-50 origin-top-right overflow-hidden animate-fade-in-up" style={{ animationDuration: '200ms' }}>
-              {user ? (
-                <>
-                  {/* Información del Usuario */}
-                  <div className="px-4 pb-3 pt-1 border-b border-gray-100 dark:border-gray-800 mb-1">
-                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{user.username}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
-                  </div>
+              {/* Información del Usuario */}
+              <div className="px-4 pb-3 pt-1 border-b border-gray-100 dark:border-gray-800 mb-1">
+                <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{user.username}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
+              </div>
 
-                  {/* Enlaces de Navegación del Usuario */}
-                  {[
-                    { to: `/u/${user.username}`, icon: User, label: 'Mi Perfil' },
-                    { to: '/mis-mods', icon: LayoutGrid, label: 'Mis Mods' },
-                    ...(user?.role === 'admin' ? [{ to: '/admin', icon: ShieldCheck, label: 'Panel Admin' }] : [])
-                  ].map((item) => (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      onClick={() => setIsProfileOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors"
-                    >
-                      <item.icon size={16} />
-                      <span>{item.label}</span>
-                    </Link>
-                  ))}
+              {/* Enlaces de Navegación del Usuario */}
+              {[
+                { to: `/u/${user.username}`, icon: User, label: 'Mi Perfil' },
+                { to: '/mis-mods', icon: LayoutGrid, label: 'Mis Mods' },
+                ...(user?.role === 'admin' ? [{ to: '/admin', icon: ShieldCheck, label: 'Panel Admin' }] : [])
+              ].map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setIsProfileOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors"
+                >
+                  <item.icon size={16} />
+                  <span>{item.label}</span>
+                </Link>
+              ))}
 
-                  <div className="h-px bg-gray-100 dark:bg-gray-800 my-1"></div>
+              <div className="h-px bg-gray-100 dark:bg-gray-800 my-1"></div>
 
-                  {/* Botón Cerrar Sesión */}
-                  <button
-                    onClick={() => {
-                      logout();
-                      setIsProfileOpen(false);
-                      showToast('Sesión cerrada. ¡Hasta pronto!', 'info');
-                    }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                  >
-                    <LogOut size={16} />
-                    <span>Cerrar Sesión</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="px-4 py-1.5 mb-1">
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Cuenta</p>
-                  </div>
-
-                  {/* Opciones de Login / Registro como Modal */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenLogin(false)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors text-left"
-                  >
-                    <LogIn size={16} />
-                    <span>Iniciar Sesión</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleOpenLogin(true)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors text-left"
-                  >
-                    <UserPlus size={16} />
-                    <span>Registrarse</span>
-                  </button>
-                </>
-              )}
+              {/* Botón Cerrar Sesión */}
+              <button
+                onClick={() => {
+                  logout();
+                  setIsProfileOpen(false);
+                  showToast('Sesión cerrada. ¡Hasta pronto!', 'info');
+                }}
+                className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+              >
+                <LogOut size={16} />
+                <span>Cerrar Sesión</span>
+              </button>
             </div>
           )}
         </div>
@@ -307,13 +296,9 @@ const Header = ({ toggleTheme, isDarkMode }) => {
     </header>
 
     {/* MODALES (carga diferida) */}
-    <Suspense fallback={null}>
+    <Suspense fallback={<ModalSkeleton />}>
       {isSubirModOpen && <SubirMod isOpen onClose={() => setIsSubirModOpen(false)} />}
 
-      {/* MODAL LOGIN / REGISTRO */}
-      {isLoginOpen && (
-        <Login isOpen onClose={() => setIsLoginOpen(false)} initialRegister={loginInitialRegister} />
-      )}
     </Suspense>
     </>
   );

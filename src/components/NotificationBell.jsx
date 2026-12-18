@@ -1,4 +1,4 @@
-import { useOverlayBack } from '../hooks/useOverlayBack';
+import { leaveOverlayEntry, useOverlayBack } from '../hooks/useOverlayBack';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, ChevronRight, Inbox, X } from 'lucide-react';
@@ -6,6 +6,7 @@ import { clsx } from 'clsx';
 import { useAuth, useNotifications } from '../context/AuthContext';
 import PageHeader from './PageHeader';
 import NotificationCard from './NotificationCard';
+import { ListSkeleton } from './LoadingSkeletons';
 import {
   getUserNotifications,
   markNotificationAsRead,
@@ -16,22 +17,7 @@ import {
 
 const PANEL_LIMIT = 8;
 
-const BellSkeleton = () => (
-  <div className="space-y-1">
-    {[0, 1, 2].map((i) => (
-      <div key={i} className="flex items-start gap-2.5 px-2 py-2 sm:gap-3 sm:px-3.5 sm:py-3">
-        <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-gray-200 dark:bg-white/10" />
-        <div className="flex-1 space-y-2 py-0.5">
-          <div className="h-2 w-16 animate-pulse rounded-full bg-gray-200 dark:bg-white/10" />
-          <div className="h-2.5 w-4/5 animate-pulse rounded-full bg-gray-200 dark:bg-white/10" />
-          <div className="h-2 w-1/2 animate-pulse rounded-full bg-gray-200 dark:bg-white/10" />
-        </div>
-      </div>
-    ))}
-  </div>
-);
-
-const NotificationBell = ({ variant = 'default' }) => {
+const NotificationBell = ({ variant = 'default', onOpenChange }) => {
   const { user } = useAuth();
   const { unreadCount, refreshNotifications } = useNotifications();
   const navigate = useNavigate();
@@ -39,23 +25,31 @@ const NotificationBell = ({ variant = 'default' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadedUserId, setLoadedUserId] = useState(null);
   const [actorCache, setActorCache] = useState({});
   const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    onOpenChange?.(isOpen);
+  }, [isOpen, onOpenChange]);
 
   const userId = user?.id;
   useEffect(() => {
     if (!isOpen || !userId) return;
     let active = true;
-    setLoading(true);
     getUserNotifications(userId, true, PANEL_LIMIT, 0, true)
       .then(data => { if (active) setItems(data); })
       .catch(error => {
         if (active) setItems([]);
         console.error('Error cargando notificaciones:', error);
       })
-      .finally(() => { if (active) setLoading(false); });
+      .finally(() => {
+        if (!active) return;
+        setLoadedUserId(userId);
+        setLoading(false);
+      });
     return () => { active = false; };
-  }, [isOpen, userId]);
+  }, [isOpen, userId, unreadCount]);
 
   // Perfiles de quienes interactúan (una sola consulta para todos)
   useEffect(() => {
@@ -116,7 +110,7 @@ const NotificationBell = ({ variant = 'default' }) => {
     return () => {
       Object.assign(document.body.style, bodyStyles);
       document.documentElement.style.overflow = htmlOverflow;
-      window.scrollTo(0, scrollY);
+      window.scrollTo({ left: 0, top: scrollY, behavior: 'instant' });
     };
   }, [isOpen]);
 
@@ -124,6 +118,7 @@ const NotificationBell = ({ variant = 'default' }) => {
     const next = !isOpen;
     setIsOpen(next);
     if (next) {
+      setLoading(true);
       refreshNotifications();
     }
   };
@@ -140,7 +135,7 @@ const NotificationBell = ({ variant = 'default' }) => {
         console.error('Error marcando notificación como leída:', error);
       }
     }
-    if (notif.modid) navigate(`/view/${notif.modid}`);
+    if (notif.modid) leaveOverlayEntry(() => navigate(`/view/${notif.modid}`));
   };
 
   useOverlayBack(isOpen && Boolean(user), () => setIsOpen(false));
@@ -176,7 +171,12 @@ const NotificationBell = ({ variant = 'default' }) => {
       {/* PANEL */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-[70] flex h-dvh w-full flex-col overscroll-contain overflow-hidden bg-white shadow-lg shadow-black/5 animate-fade-in-up dark:bg-dark-bg sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-3 sm:h-auto sm:max-h-none sm:w-[min(23rem,calc(100vw-1.5rem))] sm:rounded-2xl sm:border sm:border-gray-200 sm:shadow-2xl sm:shadow-black/10 sm:dark:border-0"
+          className={clsx(
+            'fixed inset-0 z-[70] flex h-dvh w-full flex-col overscroll-contain overflow-hidden bg-white shadow-lg shadow-black/5 animate-fade-in-up dark:bg-dark-bg sm:absolute sm:inset-auto sm:right-0 sm:h-auto sm:w-[min(23rem,calc(100vw-1.5rem))] sm:rounded-2xl sm:border sm:border-gray-200 sm:shadow-2xl sm:shadow-black/10 sm:dark:border-0',
+            variant === 'plain'
+              ? 'sm:bottom-full sm:mb-3 sm:max-h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))]'
+              : 'sm:top-full sm:mt-3'
+          )}
           style={{ animationDuration: '180ms' }}
         >
           {/* CABECERA */}
@@ -205,9 +205,12 @@ const NotificationBell = ({ variant = 'default' }) => {
           </div>
 
           {/* LISTA */}
-          <div className="custom-scrollbar flex min-h-0 flex-1 flex-col overscroll-contain overflow-y-auto sm:max-h-[min(24rem,calc(100vh-9rem))] sm:flex-none">
-            {loading ? (
-              <BellSkeleton />
+          <div className={clsx(
+            'custom-scrollbar flex min-h-0 flex-1 flex-col overscroll-contain overflow-y-auto sm:max-h-[min(24rem,calc(100vh-9rem))]',
+            variant !== 'plain' && 'sm:flex-none'
+          )}>
+            {loading || loadedUserId !== userId ? (
+              <ListSkeleton label="Cargando notificaciones" className="px-2 py-3 sm:px-3.5" />
             ) : items.length > 0 ? (
               <div className="space-y-1">
                 {items.map((notif) => (

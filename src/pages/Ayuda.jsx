@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HelpCircle, ChevronDown, Download, Upload, User, ShieldCheck, MessageSquare } from 'lucide-react';
 import { clsx } from 'clsx';
-import InfoPage, { InfoHero, InfoSection, InfoBack } from '../components/InfoPage';
+import InfoPage, { InfoHero, InfoSection } from '../components/InfoPage';
 import { FEATURES } from '../config/features';
 
 const FAQS = [
@@ -63,7 +63,6 @@ const Ayuda = () => {
 
   return (
     <InfoPage>
-      <InfoBack />
       <InfoHero
         icon={HelpCircle}
         title="Ayuda"

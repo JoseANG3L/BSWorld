@@ -1,13 +1,14 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Mail, Lock, User, ArrowRight, AlertCircle, Eye, EyeOff, X } from 'lucide-react';
 import { FaGoogle, FaGithub, FaDiscord } from 'react-icons/fa';
 import { clsx } from 'clsx';
 import { createPortal } from 'react-dom';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { InlinePlaceholder } from '../components/Placeholder';
 import { useToast } from '../hooks/useToast';
+import { lockPageScroll } from '../utils/lockPageScroll';
 
 const AVATAR_COLORS = [
   '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', 
@@ -15,7 +16,7 @@ const AVATAR_COLORS = [
   '#18181b', '#78350f', '#881337', '#1e3a8a', '#134e4a'
 ];
 
-const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false }) => {
+const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oauthReturnTo }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, signup, signInWithProvider } = useAuth();
@@ -37,29 +38,27 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false }) =
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const dialogRef = useRef(null);
 
-  // Bloqueo de scroll cuando el modal esté abierto
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      document.documentElement.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-      document.documentElement.style.overflow = 'unset';
-    }
+  // Mantener la posición de la pantalla mientras el formulario está abierto.
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const dialog = dialogRef.current;
+    const unlockScroll = lockPageScroll();
+    dialog.showModal();
     return () => {
-      document.body.style.overflow = 'unset';
-      document.documentElement.style.overflow = 'unset';
+      dialog.close();
+      unlockScroll();
     };
   }, [isOpen]);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
-    const registerParam = searchParams.get('register') === 'true';
+    const registerParam = !oauthReturnTo && searchParams.get('register') === 'true';
 
     if (registerParam || initialRegister) {
       setIsRegistering(true);
-    } else if (location.state && location.state.isRegistering !== undefined) {
+    } else if (!oauthReturnTo && location.state && location.state.isRegistering !== undefined) {
       setIsRegistering(location.state.isRegistering);
     } else {
       setIsRegistering(false);
@@ -75,7 +74,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false }) =
     });
     setShowPassword(false);
     setShowConfirmPassword(false);
-  }, [location.search, location.state, initialRegister, randomColor]);
+  }, [location.search, location.state, initialRegister, randomColor, oauthReturnTo]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -145,8 +144,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false }) =
     try {
       setError("");
       setLoading(true);
-      await signInWithProvider(provider);
-      if (onClose) onClose();
+      await signInWithProvider(provider, oauthReturnTo);
     } catch (err) {
       console.error(err);
       setError(`Error al iniciar sesión con ${provider}.`);
@@ -160,7 +158,13 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false }) =
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col overflow-x-hidden overflow-y-auto bg-gray-50 dark:bg-dark-bg animate-fade-in" style={{ animationDuration: '200ms' }}>
+    <dialog
+      ref={dialogRef}
+      aria-label={isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
+      onCancel={event => { event.preventDefault(); handleClose(); }}
+      className="fixed inset-0 m-0 flex h-dvh w-full max-h-none max-w-none flex-col overflow-x-hidden overflow-y-auto border-0 bg-gray-50 p-0 dark:bg-dark-bg dark:text-white animate-fade-in"
+      style={{ animationDuration: '200ms' }}
+    >
       
       {/* BOTÓN EQUIS DE CIERRE FLOTANTE EN LA ESQUINA SUPERIOR DERECHA */}
       <button
@@ -327,6 +331,8 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false }) =
               <button 
                 type="submit" 
                 disabled={loading}
+                aria-busy={loading}
+                aria-label={loading ? (isRegistering ? 'Creando cuenta' : 'Iniciando sesión') : undefined}
                 className={clsx(
                   "mt-2 w-full py-3 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all",
                   loading 
@@ -336,7 +342,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false }) =
                       : "bg-primary-600 hover:bg-primary-700 shadow-primary-600/10"
                 )}
               >
-                {loading ? <LoadingSpinner variant="inline" size={18} /> : (isRegistering ? "Crear Cuenta" : "Iniciar Sesión")}
+                {loading ? <InlinePlaceholder size={18} width={110} /> : (isRegistering ? "Crear Cuenta" : "Iniciar Sesión")}
                 {!loading && <ArrowRight size={18} />}
               </button>
             </form>
@@ -365,7 +371,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false }) =
           </div>
         </div>
       </div>
-    </div>,
+    </dialog>,
     document.body
   );
 };

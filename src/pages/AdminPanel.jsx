@@ -1,140 +1,54 @@
 import { useVisitState } from '../hooks/useVisitState';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { LayoutDashboard, Plus, FileBox, Users, Download, Heart, Wrench, UserRound, Map, Gamepad2, Boxes, Package } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { LayoutDashboard, FileBox, Users, Download, Heart, Wrench, UserRound, Map, Gamepad2, Boxes, Package } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
-import { deleteContent, updateContent, getAdminContent } from '../services/api';
-import { clsx } from 'clsx';
-import Modal from '../components/Modal';
+import { deleteContent, getAdminContent } from '../services/api';
 import ContentTable from '../components/ContentTable';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { PageSkeleton } from '../components/LoadingSkeletons';
 import { getPublishedContentStats } from '../utils/publishedContentStats';
-
-const StatCard = ({ icon: Icon, label, value, gradient }) => (
-  <div className="bg-white dark:bg-[#1e1e1e] p-5 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center gap-4">
-    <div className={clsx("p-3 rounded-xl text-white shadow-md bg-gradient-to-br", gradient)}>
-      <Icon size={20} />
-    </div>
-    <div>
-      <p className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider">{label}</p>
-      <h3 className="text-2xl font-black text-gray-900 dark:text-white mt-0.5">{value}</h3>
-    </div>
-  </div>
-);
+import { getTotalDownloads } from '../utils/downloadCount';
 
 const AdminPanel = () => {
   const [content, setContent] = useVisitState('content', []);
   const [stats, setStats] = useVisitState('stats', { published: 0, publishedTypes: {}, users: 0, downloads: 0, likes: 0, comments: 0 });
   const [savedVersion, setSavedVersion] = useVisitState('adminVersion', null);
   const [loading, setLoading] = useState(!isCatalogCurrent(savedVersion));
-  const [updatingId, setUpdatingId] = useState(null);
-  
-  // Modal de rechazo
-  const [rejectModal, setRejectModal] = useState({
-    isOpen: false,
-    itemId: null,
-    motivo: ''
-  });
+
+  const loadDashboard = useCallback(async () => {
+    const version = catalogStamp();
+    try {
+      const [contentData, users, likes, comments] = await Promise.all([
+        getAdminContent(),
+        supabase.from('users').select('*', { count: 'exact', head: true }),
+        supabase.from('likes').select('*', { count: 'exact', head: true }),
+        supabase.from('comments').select('*', { count: 'exact', head: true })
+      ]);
+      if (users.error) throw users.error;
+
+      const publishedStats = getPublishedContentStats(contentData);
+      const totalDownloads = contentData.reduce((sum, item) => sum + getTotalDownloads(item.descargas), 0);
+
+      setContent(contentData);
+      setStats({
+        published: publishedStats.total,
+        publishedTypes: publishedStats.byType,
+        users: users.count || 0,
+        downloads: totalDownloads,
+        likes: likes.count || 0,
+        comments: comments.count || 0
+      });
+      setSavedVersion(version);
+    } catch (error) {
+      console.error("Error cargando panel:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [setContent, setStats, setSavedVersion]);
 
   useEffect(() => {
-    const version = catalogStamp();
-    if (isCatalogCurrent(savedVersion)) return;
-    const fetchData = async () => {
-      try {
-        const contentData = await getAdminContent();
-
-        const { count: usersCount, error: usersError } = await supabase
-          .from('users')
-          .select('*', { count: 'exact', head: true });
-        if (usersError) throw usersError;
-
-        const totalDownloads = contentData.reduce((acc, item) => {
-            const itemDownloads = item.descargas?.reduce((subAcc, version) => subAcc + (version.count || 0), 0) || 0;
-            return acc + itemDownloads;
-        }, 0);
-        const publishedStats = getPublishedContentStats(contentData);
-
-        // Obtener conteo real de likes
-        const { count: totalLikes, error: likesError } = await supabase
-          .from('likes')
-          .select('*', { count: 'exact', head: true });
-        
-        // Obtener conteo real de comentarios
-        const { count: totalComments, error: commentsError } = await supabase
-          .from('comments')
-          .select('*', { count: 'exact', head: true });
-
-        setContent(contentData);
-        setSavedVersion(version);
-        setStats({
-          published: publishedStats.total,
-          publishedTypes: publishedStats.byType,
-          users: usersCount || 0,
-          downloads: totalDownloads,
-          likes: totalLikes || 0,
-          comments: totalComments || 0
-        });
-
-      } catch (error) {
-        console.error("Error cargando panel:", error);
-      }   finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  // Aceptar mod
-  const handleAccept = async (id) => {
-    setUpdatingId(id);
-    try {
-      await updateContent(id, { estado: 'aceptado' });
-      setContent(prev => prev.map(item => item.id === id ? { ...item, estado: 'aceptado' } : item));
-    } catch (error) {
-      console.error(error);
-      alert("Error al aceptar el contenido.");
-    } finally {
-      setUpdatingId(null);
-    }
-  };
-
-  // Abrir modal de rechazo
-  const handleRejectClick = (id) => {
-    setRejectModal({
-      isOpen: true,
-      itemId: id,
-      motivo: ''
-    });
-  };
-
-  // Confirmar rechazo con motivo
-  const handleRejectConfirm = async () => {
-    if (!rejectModal.motivo.trim()) {
-      alert('Por favor ingresa el motivo del rechazo.');
-      return;
-    }
-
-    setUpdatingId(rejectModal.itemId);
-    try {
-      await updateContent(rejectModal.itemId, { 
-        estado: 'rechazado',
-        mensaje_rechazo: rejectModal.motivo 
-      });
-      setContent(prev => prev.map(item => 
-        item.id === rejectModal.itemId 
-          ? { ...item, estado: 'rechazado', mensaje_rechazo: rejectModal.motivo } 
-          : item
-      ));
-      setRejectModal({ isOpen: false, itemId: null, motivo: '' });
-    } catch (error) {
-      console.error(error);
-      alert("Error al rechazar el contenido.");
-    } finally {
-      setUpdatingId(null);
-    }
-  };
+    if (!isCatalogCurrent(savedVersion)) loadDashboard();
+  }, [savedVersion, loadDashboard]);
 
   const handleDelete = async (id) => {
     if (window.confirm("¿Estás seguro de eliminar este contenido? Esta acción no se puede deshacer.")) {
@@ -144,59 +58,13 @@ const AdminPanel = () => {
         setContent(updatedContent);
         const publishedStats = getPublishedContentStats(updatedContent);
         setStats(prev => ({ ...prev, published: publishedStats.total, publishedTypes: publishedStats.byType }));
-      } catch (error) {
+      } catch {
         alert("Error al eliminar el contenido.");
       }
     }
   };
 
-  // --- EDICIÓN EN MASA ---
-  const handleBulkUpdate = (selectedIds, actionType, value) => {
-    // Recargar datos después de la edición en masa
-    const fetchData = async () => {
-      try {
-        const contentData = await getAdminContent();
-
-        const { count: usersCount, error: usersError } = await supabase
-          .from('users')
-          .select('*', { count: 'exact', head: true });
-        if (usersError) throw usersError;
-
-        const totalDownloads = contentData.reduce((acc, item) => {
-            const itemDownloads = item.descargas?.reduce((subAcc, version) => subAcc + (version.count || 0), 0) || 0;
-            return acc + itemDownloads;
-        }, 0);
-        const publishedStats = getPublishedContentStats(contentData);
-
-        // Obtener conteo real de likes
-        const { count: totalLikes, error: likesError } = await supabase
-          .from('likes')
-          .select('*', { count: 'exact', head: true });
-        
-        // Obtener conteo real de comentarios
-        const { count: totalComments, error: commentsError } = await supabase
-          .from('comments')
-          .select('*', { count: 'exact', head: true });
-
-        setContent(contentData);
-        setStats({
-          published: publishedStats.total,
-          publishedTypes: publishedStats.byType,
-          users: usersCount || 0,
-          downloads: totalDownloads,
-          likes: totalLikes || 0,
-          comments: totalComments || 0
-        });
-
-      } catch (error) {
-        console.error("Error cargando panel:", error);
-      }
-    };
-
-    fetchData();
-  };
-
-  if (loading) return <LoadingSpinner variant="page" />;
+  if (loading) return <PageSkeleton variant="table" />;
 
   return (
     <>
@@ -242,33 +110,11 @@ const AdminPanel = () => {
           delete: true,
         }}
         onDelete={handleDelete}
-        updatingId={updatingId}
         adminMode={true}
-        onBulkUpdate={handleBulkUpdate}
+        onBulkUpdate={loadDashboard}
         mobileCardLayout
         mobileBulkActionsMenu
       />
-
-      {/* MODAL DE RECHAZO */}
-      <Modal 
-        isOpen={rejectModal.isOpen}
-        onClose={() => setRejectModal({ isOpen: false, itemId: null, motivo: '' })}
-        onConfirm={handleRejectConfirm}
-        title="Rechazar Mod"
-        message="Por favor, ingresa el motivo del rechazo. Este mensaje será visible para el creador del mod."
-        type="warning"
-        showCancel={true}
-        confirmText="Rechazar"
-        cancelText="Cancelar"
-      >
-        <textarea
-          value={rejectModal.motivo}
-          onChange={(e) => setRejectModal({ ...rejectModal, motivo: e.target.value })}
-          placeholder="Describe el motivo del rechazo..."
-          className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm resize-none"
-          rows={4}
-        />
-      </Modal>
     </>
   );
 };

@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import ContentListLink from './ContentListLink';
 import {
-  Home, Gamepad2, Star, Upload, Info, Mail, HelpCircle, FileText, Shield, Cookie,
+  Home, Gamepad2, Upload, Info, Mail, HelpCircle, FileText, Shield, Cookie,
   Scale, Heart, Github, Twitter, Instagram, Facebook,
 } from 'lucide-react';
 
@@ -11,7 +12,6 @@ const groups = [
     links: [
       { label: 'Inicio', to: '/', icon: Home },
       { label: 'Mods', to: '/mods', icon: Gamepad2 },
-      { label: 'Destacados', to: '/destacados', icon: Star },
       { label: 'Subir Mod', to: '/subir', icon: Upload },
     ],
   },
@@ -73,11 +73,11 @@ export default function Footer() {
                 <ul className={primary ? 'grid grid-cols-2 gap-x-6 sm:grid-cols-1' : undefined}>
                   {links.map(({ label, to, icon }) => (
                     <li key={to}>
-                      <NavLink to={to} end state={to === '/subir' ? { returnTo } : undefined}
+                      <ContentListLink as={NavLink} to={to} end state={to === '/subir' ? { returnTo } : undefined}
                         className="inline-flex min-h-9 items-center gap-2 rounded-sm text-sm transition-colors hover:text-primary-700 focus-visible:outline-primary-500 aria-[current=page]:font-semibold aria-[current=page]:text-primary-700 dark:hover:text-primary-300 dark:aria-[current=page]:text-primary-300">
                         {createElement(icon, { size: 15, 'aria-hidden': true })}
                         {label}
-                      </NavLink>
+                      </ContentListLink>
                     </li>
                   ))}
                 </ul>

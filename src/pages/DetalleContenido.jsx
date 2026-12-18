@@ -3,14 +3,18 @@ import { leaveOverlayEntry, useOverlayBack } from '../hooks/useOverlayBack';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useContext } from 'react';
 import { VisitContext } from '../hooks/useVisitState';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
+import { getDownloadCount } from '../utils/downloadCount';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Download, Calendar, Tag, User, Users, ArrowLeft, Globe, Share2, ShieldCheck, MessageCircle, Facebook, Twitter, Eye, Image as ImageIcon, Layers, ChevronLeft, ChevronRight, PlayCircle, Link as LinkIcon, Mail, Send, Check, Copy, Youtube, AlertCircle, Code, Info, Heart, X, Edit, Trash2, Wrench, Map, Gamepad2, Boxes, Package } from 'lucide-react';
+import { Download, Calendar, Tag, User, Users, Share2, ShieldCheck, MessageCircle, Facebook, Twitter, Eye, Layers, ChevronLeft, ChevronRight, PlayCircle, Link as LinkIcon, Mail, Send, Check, Copy, AlertCircle, Code, Info, Heart, X, Edit, Trash2, Wrench, Map, Gamepad2, Boxes, Package } from 'lucide-react';
 import { clsx } from 'clsx';
 import { deleteContent, getContentById, registerDownload, registerView, getUserPublicProfile, toggleLike, isLikedByUser, getRecommendedContent } from '../services/api';
 import AvatarRenderer from '../components/AvatarRenderer';
 import { useAuth } from '../context/AuthContext';
+import { useOpenLogin } from '../context/LoginDialogContext';
 import { useToast } from '../hooks/useToast';
 import { canManageContent } from '../utils/contentPermissions';
+import { formatContentDateTime } from '../utils/contentDate';
+import { lockPageScroll } from '../utils/lockPageScroll';
 import CardActionsMenu from '../components/CardActionsMenu';
 import Modal from '../components/Modal';
 import ContentDescription from '../components/ContentDescription';
@@ -18,7 +22,9 @@ import CommentSection from '../components/CommentSection';
 import { thumbnailImageSrc, thumbUrl } from '../utils/image';
 import YouTubePreview from '../components/YouTubePreview';
 import { createPortal } from 'react-dom';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { ListSkeleton, PageSkeleton } from '../components/LoadingSkeletons';
+import { InlinePlaceholder } from '../components/Placeholder';
+import PlaceholderImage from '../components/PlaceholderImage';
 
 const CATEGORIAS = {
     complemento: { nombre: 'Complemento', icon: Wrench, color: 'text-blue-600 dark:text-blue-400' },
@@ -65,39 +71,25 @@ const SmartCreatorAvatar = ({ creador, className = "w-9 h-9 md:w-10 md:h-10" }) 
 
 // --- SUB-COMPONENTE: ITEM HORIZONTAL DE CONTENIDO RECOMENDADO ---
 const RecommendedItem = ({ content }) => {
-    const creadoresList = useMemo(() => {
-        if (!content?.creadores) return [];
-        return (Array.isArray(content.creadores) ? content.creadores : [content.creadores]).map(c => {
-            if (typeof c === 'object' && c !== null) return c;
-            return { nombre: c, imagen: null, uid: null };
-        });
-    }, [content?.creadores]);
-
-    const primerCreador = creadoresList[0] || { nombre: 'Desconocido', imagen: null, uid: null };
-
-    const [creatorData, setCreatorData] = useState(() => ({
-        nombre: primerCreador.nombre || 'Desconocido',
-        imagen: primerCreador.imagen || null,
-        uid: primerCreador.uid || null
-    }));
+    const creators = Array.isArray(content.creadores) ? content.creadores : [content.creadores].filter(Boolean);
+    const firstCreator = creators[0];
+    const targetUid = firstCreator?.uid || firstCreator?.id;
+    const [resolvedCreator, setResolvedCreator] = useState(null);
+    const creatorData = resolvedCreator && resolvedCreator.targetUid === targetUid
+        ? resolvedCreator.profile
+        : {
+            nombre: (typeof firstCreator === 'string' ? firstCreator : firstCreator?.nombre) || 'Desconocido',
+            imagen: firstCreator?.imagen || null
+        };
 
     useEffect(() => {
-        let isMounted = true;
-        const targetUid = primerCreador.uid || primerCreador.id;
-
-        if (targetUid) {
-            getUserPublicProfile(targetUid).then(fresh => {
-                if (fresh && isMounted) {
-                    setCreatorData({
-                        nombre: fresh.nombre,
-                        imagen: fresh.imagen,
-                        uid: fresh.uid
-                    });
-                }
-            }).catch(err => console.error("Error obteniendo avatar creador recomendado", err));
-        }
-        return () => { isMounted = false; };
-    }, [primerCreador]);
+        if (!targetUid) return;
+        let active = true;
+        getUserPublicProfile(targetUid).then(profile => {
+            if (active && profile) setResolvedCreator({ targetUid, profile });
+        }).catch(error => console.error('Error obteniendo avatar creador recomendado', error));
+        return () => { active = false; };
+    }, [targetUid]);
 
     const formatNumber = (num) => {
         if (!num) return '0';
@@ -119,8 +111,8 @@ const RecommendedItem = ({ content }) => {
             className="flex items-center gap-3 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700/30 transition-all group"
         >
             {/* Imagen a la izquierda */}
-            <div className="h-16 aspect-video shrink-0 rounded-lg overflow-hidden bg-gray-200 dark:bg-[#1D1F23] sm:h-[72px]">
-                <img
+            <div className="relative h-16 aspect-video shrink-0 rounded-lg overflow-hidden bg-gray-200 dark:bg-[#1D1F23] sm:h-[72px]">
+                <PlaceholderImage
                     src={content.imagen || '/default.jpg'}
                     alt={content.titulo}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
@@ -144,26 +136,22 @@ const RecommendedItem = ({ content }) => {
                     <span className="text-xs text-gray-600 dark:text-gray-400 truncate">
                         {creatorData.nombre}
                     </span>
-                    {creadoresList.length > 1 && (
+                    {creators.length > 1 && (
                         <span className="text-xs text-gray-500 dark:text-gray-500">
-                            +{creadoresList.length - 1}
+                            +{creators.length - 1}
                         </span>
                     )}
                 </div>
 
                 {/* Vistas y fecha */}
-                <div className="flex items-center gap-1 mt-1 text-xs text-gray-500 dark:text-gray-500">
+                <div className="flex flex-wrap items-center gap-1 mt-1 text-xs text-gray-500 dark:text-gray-500">
                     <div className="flex items-center gap-1">
                         <span>{formatNumber(content.vistas || 0)} vistas</span>
                     </div>
                     •
                     <div className="flex items-center gap-1">
                         <span>
-                            {new Date(content.creado).toLocaleDateString('es-ES', { 
-                                year: 'numeric', 
-                                month: 'short', 
-                                day: 'numeric' 
-                            })}
+                            {formatContentDateTime(content.creado)}
                         </span>
                     </div>
                 </div>
@@ -173,10 +161,10 @@ const RecommendedItem = ({ content }) => {
 };
 
 // --- SUB-COMPONENTE: FILA DE USUARIO INTELIGENTE ---
-const SmartUserRow = ({ user, role = "creator", showRole = true, type = "default" }) => {
+const SmartUserRow = ({ user, type = "default" }) => {
     const [profile, setProfile] = useState(() => {
         if (typeof user === 'string') {
-            return { uid: user, nombre: 'Cargando...', imagen: null, verificado: false };
+            return { uid: user, nombre: null, imagen: null, verificado: false };
         }
         return {
             uid: user?.uid || user?.id || null,
@@ -201,9 +189,12 @@ const SmartUserRow = ({ user, role = "creator", showRole = true, type = "default
                             imagen: freshData.imagen,
                             verificado: freshData.verificado
                         });
+                    } else if (isMounted) {
+                        setProfile(previous => ({ ...previous, nombre: previous.nombre || 'Creador' }));
                     }
                 } catch (error) {
                     console.error("Error fetching user profile", error);
+                    if (isMounted) setProfile(previous => ({ ...previous, nombre: previous.nombre || 'Creador' }));
                 }
             };
             fetchFreshProfile();
@@ -225,7 +216,7 @@ const SmartUserRow = ({ user, role = "creator", showRole = true, type = "default
                 <div className="flex flex-col">
                     <div className="flex items-center gap-1.5">
                         <p className="text-sm font-bold text-gray-900 dark:text-white transition-colors line-clamp-1">
-                            {profile.nombre}
+                            {profile.nombre || <InlinePlaceholder size={12} width={92} label="Cargando creador" />}
                         </p>
                         {profile.verificado && (
                             <ShieldCheck size={14} className="text-blue-500 shrink-0" title="Verificado" />
@@ -245,7 +236,7 @@ const SmartUserRow = ({ user, role = "creator", showRole = true, type = "default
                 <div className="min-w-0">
                     <span className="mb-1.5 block text-xs font-medium leading-tight text-gray-500 dark:text-gray-400">Aportado por</span>
                     <span className="flex min-w-0 items-center gap-1 text-sm font-semibold leading-tight text-gray-900 group-hover:text-primary-700 dark:text-white dark:group-hover:text-primary-400">
-                        <span className="break-all">{profile.nombre}</span>
+                        <span className="break-all">{profile.nombre || <InlinePlaceholder size={12} width={92} label="Cargando creador" />}</span>
                         {profile.verificado && <ShieldCheck size={14} className="shrink-0 text-blue-500" title="Verificado" />}
                     </span>
                 </div>
@@ -274,7 +265,7 @@ const ContentCredits = ({ tipo, aporte, className }) => {
                         </div>
                     </div>
                 )}
-                {aporte && <SmartUserRow user={aporte} role="uploader" />}
+                {aporte && <SmartUserRow user={aporte} />}
             </div>
         </section>
     );
@@ -293,52 +284,6 @@ const isVideo = (url) => {
     return url.match(/\.(mp4|webm|ogg|mov)$/i);
 };
 
-const getSocialConfig = (url) => {
-    const lower = url ? url.toLowerCase() : '';
-    
-    if (lower.includes('discord')) return { 
-        icon: MessageCircle,
-        color: "bg-[#5865F2] hover:bg-[#4752c4] text-white",
-        label: "Discord"
-    };
-    if (lower.includes('twitter') || lower.includes('x.com')) return { 
-        icon: Twitter, 
-        color: "bg-[#1DA1F2] hover:bg-[#0c85d0] text-white", 
-        label: "Twitter" 
-    };
-    if (lower.includes('youtube') || lower.includes('youtu.be')) return { 
-        icon: Youtube, 
-        color: "bg-[#FF0000] hover:bg-[#cc0000] text-white", 
-        label: "YouTube" 
-    };
-    if (lower.includes('facebook')) return { 
-        icon: Facebook, 
-        color: "bg-[#1877F2] hover:bg-[#0c5dc7] text-white", 
-        label: "Facebook" 
-    };
-    if (lower.includes('whatsapp')) return { 
-        icon: MessageCircle, 
-        color: "bg-[#25D366] hover:bg-[#128C7E] text-white", 
-        label: "WhatsApp" 
-    };
-    if (lower.includes('telegram') || lower.includes('t.me')) return { 
-        icon: Send, 
-        color: "bg-[#0088cc] hover:bg-[#007dbb] text-white", 
-        label: "Telegram" 
-    };
-    if (lower.includes('instagram')) return { 
-        icon: ImageIcon, 
-        color: "bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500 text-white hover:opacity-90", 
-        label: "Instagram" 
-    };
-    
-    return { 
-        icon: Globe, 
-        color: "bg-gray-700 hover:bg-gray-900 text-white dark:bg-gray-600 dark:hover:bg-gray-500", 
-        label: "Web" 
-    };
-};
-
 // --- COMPONENTE PRINCIPAL ---
 const DetalleContenido = () => {
     const { id } = useParams();
@@ -348,6 +293,7 @@ const DetalleContenido = () => {
 
 const DetalleMod = ({ id, user, authLoading }) => {
     const navigate = useNavigate();
+    const openLogin = useOpenLogin();
     const { showToast } = useToast();
     const visit = useContext(VisitContext);
     const [restored] = useState(() => {
@@ -372,12 +318,10 @@ const DetalleMod = ({ id, user, authLoading }) => {
     const [showShareModal, setShowShareModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
-    const [showLoginModal, setShowLoginModal] = useState(false);
     const [recommendedContent, setRecommendedContent] = useState(restored?.recommended ?? []);
     const [loadingRecommended, setLoadingRecommended] = useState(restored?.recommended == null);
     useOverlayBack(showCreatorsModal, () => setShowCreatorsModal(false));
     useOverlayBack(showShareModal, () => setShowShareModal(false));
-    useOverlayBack(showLoginModal, () => setShowLoginModal(false));
 
     const activeThumbRef = useRef(null);
     const userId = user?.id;
@@ -396,18 +340,9 @@ const DetalleMod = ({ id, user, authLoading }) => {
         if (missing && !authLoading) navigate('/404', { replace: true });
     }, [missing, authLoading, navigate]);
 
-    // 👇 BLOQUEO DE SCROLL EN EL BODY CUANDO EL MODAL ESTÁ ABIERTO
     useEffect(() => {
-        if (showCreatorsModal || showShareModal || showLoginModal) {
-            document.body.style.overflow = 'hidden';
-        } else {
-            document.body.style.overflow = 'unset';
-        }
-
-        return () => {
-            document.body.style.overflow = 'unset';
-        };
-    }, [showCreatorsModal, showShareModal, showLoginModal]);
+        if (showCreatorsModal || showShareModal) return lockPageScroll();
+    }, [showCreatorsModal, showShareModal]);
 
     useEffect(() => {
         let active = true;
@@ -434,7 +369,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
 
                 if (!fresh || !restored?.recommended) {
                     setLoadingRecommended(!restored?.recommended);
-                    getRecommendedContent(id, data.tipo, data.tags || [], 10).then(recommended => {
+                    getRecommendedContent(id, 10).then(recommended => {
                         if (active) setRecommendedContent(recommended);
                     }).finally(() => { if (active) setLoadingRecommended(false); });
                 }
@@ -497,7 +432,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
 
     const handleLike = async (event) => {
         if (!user) {
-            setShowLoginModal(true);
+            openLogin();
             return;
         }
 
@@ -580,7 +515,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
             setItem(prev => ({
                 ...prev,
                 descargas: prev.descargas.map(d =>
-                    d.url === url ? { ...d, count: (d.count || 0) + 1 } : d
+                    d.url === url ? { ...d, count: getDownloadCount(d.count) + 1 } : d
                 )
             }));
         } catch (error) {
@@ -630,12 +565,11 @@ const DetalleMod = ({ id, user, authLoading }) => {
         }
     };
 
-    if (loading) return <LoadingSpinner variant="page" />;
+    if (loading) return <PageSkeleton variant="detail" label="Cargando mod" />;
     if (!item) return null;
 
     return (
         <div data-content-detail className={clsx("max-w-7xl mx-auto w-full flex flex-col gap-2 lg:gap-4 p-2 pb-4 lg:p-4", !restored && "animate-fade-in-up")} style={{ animationDuration: '200ms' }}>
-
             <div className="flex flex-col lg:flex-row gap-2 lg:gap-5">
 
                 {/* COLUMNA IZQUIERDA - CONTENIDO PRINCIPAL (MÓVIL: TODAS LAS SECCIONES, DESKTOP: GALERÍA, HEADER, DESCRIPCIÓN, COMENTARIOS) */}
@@ -656,7 +590,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                     loop 
                                 />
                             ) : (
-                                <img
+                                <PlaceholderImage
                                     src={mainImgStage === 0 ? (thumbUrl(currentMedia, 1280) || '/default.jpg') : (mainImgStage === 1 ? thumbnailImageSrc(currentMedia) : '/default.jpg')}
                                     key={currentMedia}
                                     className="block h-full w-full object-cover bg-black transition-opacity duration-300"
@@ -723,7 +657,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                                     <PlayCircle size={16} className="text-white drop-shadow-md" />
                                                 </div>
                                             )}
-                                            <img
+                                            <PlaceholderImage
                                                 src={thumbSrc}
                                                 alt={`Miniatura ${index + 1}`}
                                                 className="w-full h-full object-cover transition-opacity duration-300"
@@ -814,15 +748,16 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                     type="button"
                                     onClick={handleLike}
                                     disabled={likeLoading}
+                                    aria-busy={likeLoading}
                                     aria-pressed={isLiked}
                                     aria-label={`Me gusta, ${item.likes_count || 0} en total`}
                                     className="group min-h-11 w-full cursor-pointer rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 disabled:cursor-wait [&>*]:pointer-events-none"
                                 >
                                     <span className="inline-flex items-center gap-1 font-medium">
-                                        <Heart size={14} aria-hidden="true" className={clsx(
+                                        {likeLoading ? <InlinePlaceholder size={14} /> : <Heart size={14} aria-hidden="true" className={clsx(
                                             "origin-center text-rose-600 motion-safe:transition-[fill,transform] motion-safe:duration-150 motion-safe:group-hover:scale-110 motion-safe:group-active:scale-95 dark:text-rose-400",
                                             isLiked ? "fill-current" : "fill-transparent group-hover:fill-rose-500/15"
-                                        )} />
+                                        )} />}
                                         <span className="md:sr-only">Me gusta</span>
                                     </span>
                                     <span>{formatNumber(item.likes_count || 0)}</span>
@@ -833,7 +768,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                         <span className="md:sr-only">Fecha</span>
                                     </span>
                                     <time dateTime={item.creado}>
-                                        {new Date(item.creado).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric' })}
+                                        {formatContentDateTime(item.creado)}
                                     </time>
                                 </div>
                             </div>
@@ -870,12 +805,12 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                                 <span className="truncate font-bold text-sm text-white">{d.label}</span>
                                             </div>
                                             <span className="text-[11px] flex items-center gap-1 text-white/80">
-                                                {formatNumber(d.count || 0)} descargas
+                                                {formatNumber(getDownloadCount(d.count))} descargas
                                             </span>
                                         </div>
                                         <div className="shrink-0">
                                             {downloading === d.url ? (
-                                                <LoadingSpinner variant="inline" size={17} />
+                                                <InlinePlaceholder size={17} />
                                             ) : (
                                                 <Download size={17} className="text-white" />
                                             )}
@@ -897,15 +832,13 @@ const DetalleMod = ({ id, user, authLoading }) => {
                     </div>
 
                     {/* MODS RECOMENDADOS (MÓVIL: DESPUÉS DE COMENTARIOS) */}
-                    {recommendedContent.length > 0 && (
+                    {(loadingRecommended || recommendedContent.length > 0) && (
                         <div className="lg:hidden">
                             <h4 className="text-base font-semibold text-gray-900 dark:text-white mb-3">
                                 También te puede gustar
                             </h4>
                             {loadingRecommended ? (
-                                <div className="flex items-center justify-center py-4">
-                                    <LoadingSpinner variant="inline" size={20} />
-                                </div>
+                                <ListSkeleton label="Cargando recomendaciones" thumbnails />
                             ) : (
                                 <div className="flex flex-col gap-2">
                                     {recommendedContent.map((content) => (
@@ -946,12 +879,12 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                                 <span className="truncate font-bold text-sm text-white">{d.label}</span>
                                             </div>
                                             <span className="text-[11px] flex items-center gap-1 text-white/80">
-                                                {formatNumber(d.count || 0)} descargas
+                                                {formatNumber(getDownloadCount(d.count))} descargas
                                             </span>
                                         </div>
                                         <div className="shrink-0">
                                             {downloading === d.url ? (
-                                                <LoadingSpinner variant="inline" size={17} />
+                                                <InlinePlaceholder size={17} />
                                             ) : (
                                                 <Download size={17} className="text-white" />
                                             )}
@@ -972,15 +905,13 @@ const DetalleMod = ({ id, user, authLoading }) => {
                     
 
                     {/* MODS RECOMENDADOS */}
-                    {recommendedContent.length > 0 && (
+                    {(loadingRecommended || recommendedContent.length > 0) && (
                         <div>
                             <h4 className="text-base font-semibold text-gray-900 dark:text-white mb-3">
                                 Mods Recomendados
                             </h4>
                             {loadingRecommended ? (
-                                <div className="flex items-center justify-center py-4">
-                                    <LoadingSpinner variant="inline" size={20} />
-                                </div>
+                                <ListSkeleton label="Cargando recomendaciones" thumbnails />
                             ) : (
                                 <div className="flex flex-col gap-2">
                                     {recommendedContent.map((content) => (
@@ -1022,7 +953,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
             {showDeleteModal && canManage && (
                 <Modal isOpen title="Eliminar contenido" type="warning"
                     message={`¿Seguro que deseas eliminar «${item.titulo}»? Esta acción no se puede deshacer.`}
-                    confirmText={isDeleting ? 'Eliminando...' : 'Eliminar'} showCancel
+                    confirmText={isDeleting ? 'Eliminando...' : 'Eliminar'} confirming={isDeleting} showCancel
                     onConfirm={handleDelete} onClose={() => !isDeleting && setShowDeleteModal(false)} />
             )}
 
@@ -1050,7 +981,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                         {/* Lista de creadores */}
                         <div className="space-y-2">
                             {creadoresList.map((creador, idx) => (
-                                <SmartUserRow key={idx} user={creador} role="creator" showRole={false} type="list" />
+                                <SmartUserRow key={idx} user={creador} type="list" />
                             ))}
                         </div>
                     </div>
@@ -1149,74 +1080,22 @@ const DetalleMod = ({ id, user, authLoading }) => {
             )}
 
 
-            {/* MODAL DE LOGIN */}
-            {showLoginModal && createPortal(
-                <div
-                    className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-sm flex items-center justify-center"
-                    onClick={() => setShowLoginModal(false)}
-                >
-                    <div
-                        className="bg-white dark:bg-[#1e1e1e] rounded-2xl p-6 md:p-8 max-w-sm w-full border border-gray-200 dark:border-transparent shadow-2xl relative animate-fade-in-up"
-                        style={{ animationDuration: '150ms' }}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <button
-                            onClick={() => setShowLoginModal(false)}
-                            className="absolute top-4 right-4 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                        >
-                            <X size={20} className="text-gray-500 dark:text-gray-400" />
-                        </button>
-
-                        <div className="flex flex-col items-center text-center mb-6">
-                            <div className="w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center mb-4">
-                                <Heart size={32} className="text-primary-600 dark:text-primary-400" />
-                            </div>
-                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                                Inicia sesión para dar like
-                            </h3>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
-                                Necesitas tener una cuenta para interactuar con el contenido
-                            </p>
-                        </div>
-
-                        <div className="flex flex-col gap-3">
-                            <button
-                                onClick={() => {
-                                    navigate('/login');
-                                    setShowLoginModal(false);
-                                }}
-                                className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
-                            >
-                                <LogIn size={18} />
-                                <span>Iniciar sesión</span>
-                            </button>
-                            <button
-                                onClick={() => {
-                                    navigate('/register');
-                                    setShowLoginModal(false);
-                                }}
-                                className="w-full py-3 px-4 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl transition-colors"
-                            >
-                                Crear cuenta
-                            </button>
-                        </div>
-                    </div>
-                </div>,
-                document.body
-            )}
         </div>
     );
 };
 
-const SocialButton = ({ href, icon: Icon, color }) => (
-    <a 
-        href={href} 
-        target="_blank" 
-        rel="noopener noreferrer"
-        className={clsx("p-3 rounded-xl transition-all hover:scale-105", color)}
-    >
-        <Icon size={18} />
-    </a>
-);
+const SocialButton = ({ href, icon, color }) => {
+    const Icon = icon;
+    return (
+        <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={clsx("p-3 rounded-xl transition-all hover:scale-105", color)}
+        >
+            <Icon size={18} />
+        </a>
+    );
+};
 
 export default DetalleContenido;

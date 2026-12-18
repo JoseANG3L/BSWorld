@@ -15,10 +15,10 @@ import TagsInput from '../components/TagsInput';
 import DownloadsInput from '../components/DownloadsInput';
 import GalleryInput from '../components/GalleryInput';
 import { createPortal } from 'react-dom';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { InlinePlaceholder } from '../components/Placeholder';
 import PageHeader from '../components/PageHeader';
+import { DEFAULT_DOWNLOAD_LABEL } from '../config/downloadLabels';
 
-const DOWNLOAD_LABELS = ["API 9 (1.7.44+)", "API 8 (1.7.20+)", "API 7 (1.7.5+)", "API 6 (1.6.4+)", "API 4 (1.4.150+)"];
 const RECOMMENDED_TAGS = ["api 9", "api 8", "api 7", "api 6", "api 4", "divertido", "multijugador", "pvp"];
 
 const TIPO_CARDS = [
@@ -52,7 +52,6 @@ const SubirMod = ({ isOpen, onClose }) => {
     isOpen: false, type: 'success', title: '', message: '', showCancel: false, confirmText: 'Aceptar', cancelText: 'Cancelar', neutralText: '', onConfirm: null, onCancel: null, onNeutral: null, secondaryText: '', onSecondary: null
   });
   const closeModal = () => setModal(prev => ({ ...prev, isOpen: false }));
-  const [createdContentId, setCreatedContentId] = useState(null);
 
   // FORMULARIO CENTRALIZADO
   const [formData, setFormData] = useState({
@@ -62,11 +61,10 @@ const SubirMod = ({ isOpen, onClose }) => {
     imagen: '',
     estado: 'borrador',
     visibilidad: 'publico',
-    creado: new Date().toISOString().split('T')[0],
     aporte: user?.id || '', 
     tags: [],
     galeria: [], 
-    descargas: [{ presetLabel: 'API 9 (1.7.44+)', label: 'API 9 (1.7.44+)', url: '' }]
+    descargas: [{ presetLabel: DEFAULT_DOWNLOAD_LABEL, label: DEFAULT_DOWNLOAD_LABEL, url: '' }]
   });
 
   const [hasChanges, setHasChanges] = useState(false);
@@ -170,7 +168,6 @@ const SubirMod = ({ isOpen, onClose }) => {
         imagen: '',
         estado: 'borrador',
         visibilidad: 'publico',
-        creado: new Date().toISOString().split('T')[0],
         aporte: user?.id || '',
         tags: [],
         galeria: [],
@@ -179,7 +176,6 @@ const SubirMod = ({ isOpen, onClose }) => {
       setHasChanges(false);
       setSelectedCreators([]);
       setErrors({ titulo: false, imagen: false, creadores: false });
-      setCreatedContentId(null);
     }
     return () => {
       document.body.style.overflow = 'unset';
@@ -302,14 +298,12 @@ const SubirMod = ({ isOpen, onClose }) => {
         tags: [formData.tipo, ...formData.tags],
         descargas: processedDescargas,
         aporte: formData.aporte, 
-        creado: new Date(formData.creado).toISOString(),
         estado: finalEstado,
         visibilidad: formData.visibilidad
       };
 
       let result = await createContent(payload, false);
       const contentId = result?.id || result;
-      setCreatedContentId(contentId);
 
       const isDraft = action === 'draft';
       const isPublished = finalEstado === 'aceptado';
@@ -338,7 +332,7 @@ const SubirMod = ({ isOpen, onClose }) => {
               await new Promise(resolve => setTimeout(resolve, 1000));
             }
           }
-        } catch (error) {
+        } catch {
           retryCount++;
           if (retryCount < maxRetries) {
             await new Promise(resolve => setTimeout(resolve, 1000));
@@ -653,22 +647,24 @@ const SubirMod = ({ isOpen, onClose }) => {
                 <p className="text-sm text-gray-500 dark:text-gray-400">Configura los enlaces para obtener el contenido y sus etiquetas.</p>
               </div>
 
-              {/* Enlaces de descarga */}
-              <DownloadsInput
-                onChange={(newDownloads) => setFormData(prev => ({ 
-                  ...prev, 
-                  descargas: newDownloads.map(d => ({ nombre: d.label, url: d.url })) 
-                }))}
-                withBorder={false}
-              />
+              <div className="flex flex-col gap-3 md:gap-4">
+                {/* Enlaces de descarga */}
+                <DownloadsInput
+                  onChange={(newDownloads) => setFormData(prev => ({ 
+                    ...prev, 
+                    descargas: newDownloads.map(d => ({ nombre: d.label, url: d.url })) 
+                  }))}
+                  withBorder={false}
+                />
 
-              {/* Tags */}
-              <TagsInput
-                tags={[formData.tipo, ...formData.tags.filter(tag => tag !== formData.tipo)]}
-                onChange={(tags) => setFormData(prev => ({ ...prev, tags: tags.filter(tag => tag !== formData.tipo) }))}
-                fixedTags={[formData.tipo]}
-                withBorder={false}
-              />
+                {/* Tags */}
+                <TagsInput
+                  tags={[formData.tipo, ...formData.tags.filter(tag => tag !== formData.tipo)]}
+                  onChange={(tags) => setFormData(prev => ({ ...prev, tags: tags.filter(tag => tag !== formData.tipo) }))}
+                  fixedTags={[formData.tipo]}
+                  withBorder={false}
+                />
+              </div>
             </div>
           )}
 
@@ -831,7 +827,7 @@ const SubirMod = ({ isOpen, onClose }) => {
                       disabled={loading} 
                       className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
                     >
-                      {loading ? <LoadingSpinner variant="inline" size={16} /> : <Save size={16} />} Publicar Mod
+                      {loading ? <InlinePlaceholder size={16} /> : <Save size={16} />} Publicar Mod
                     </button>
                   ) : (
                     <>
@@ -849,7 +845,7 @@ const SubirMod = ({ isOpen, onClose }) => {
                         disabled={loading} 
                         className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold text-sm rounded-xl transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
                       >
-                        {loading ? <LoadingSpinner variant="inline" size={16} /> : <Upload size={16} />} Publicar
+                        {loading ? <InlinePlaceholder size={16} /> : <Upload size={16} />} Publicar
                       </button>
                     </>
                   )}

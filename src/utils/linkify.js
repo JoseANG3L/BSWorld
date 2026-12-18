@@ -7,7 +7,7 @@
  */
 
 const USERNAME = '[A-Za-z0-9_][A-Za-z0-9_.]{0,19}';
-const PATHS = 'view|u|foro|comunidad|mods|buscar|destacados|mis-mods|notificaciones|configuracion|acerca-de|contacto|ayuda|terminos|privacidad|cookies|licencias|login-page|subir|admin|edit';
+const PATHS = 'view|u|foro|comunidad|mods|buscar|mis-mods|notificaciones|configuracion|acerca-de|contacto|ayuda|terminos|privacidad|cookies|licencias|login-page|subir|admin|edit';
 const PATH_RE = `\\/(?:${PATHS})(?:\\/[A-Za-z0-9_.~:/?#[\\]@!$&'()*+,;=%-]*)?`;
 
 // Una sola pasada: mención o ruta interna (evita procesar lo ya generado)

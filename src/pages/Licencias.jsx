@@ -1,11 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Scale } from 'lucide-react';
-import InfoPage, { InfoHero, InfoSection, InfoBack } from '../components/InfoPage';
+import InfoPage, { InfoHero, InfoSection } from '../components/InfoPage';
 
 const Licencias = () => (
   <InfoPage>
-    <InfoBack />
     <InfoHero
       icon={Scale}
       title="Licencias"

@@ -1,19 +1,20 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Edit3, Trash2, Eye, Calendar, Tag, Download, AlertCircle, Layers } from 'lucide-react';
-import LoadingSpinner from './LoadingSpinner';
+import { InlinePlaceholder } from './Placeholder';
+import PlaceholderImage from './PlaceholderImage';
+import { formatContentDateTime } from '../utils/contentDate';
+import { getTotalDownloads } from '../utils/downloadCount';
 
 const ControlPanelCard = ({ 
   id, 
   titulo, 
   imagen, 
   creadores, 
-  tags, 
   status, 
   tipo,
   descargas, 
   vistas, 
-  likes_count,
   creado,
   mensaje_rechazo,
   isEditable = true,
@@ -57,15 +58,15 @@ const ControlPanelCard = ({
 
   const statusConfig = getStatusConfig(status);
   const isRejected = status === 'rechazado' || status === 'rejected';
-  const totalDownloads = descargas?.reduce((acc, d) => acc + (d.count || 0), 0) || 0;
+  const totalDownloads = getTotalDownloads(descargas);
 
   return (
     <div className="bg-white dark:bg-[#1e1e1e] rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-md transition-shadow">
       <div className="flex items-center gap-4 p-4">
         {/* Thumbnail - Aspect ratio 16:9 */}
-        <div className="w-36 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900">
+        <div className="relative w-36 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900">
           {imagen ? (
-            <img 
+            <PlaceholderImage
               src={imagen} 
               alt={titulo} 
               className="w-full h-full object-cover"
@@ -89,7 +90,7 @@ const ControlPanelCard = ({
               </span>
             </div>
             <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
-              {new Date(creado).toLocaleDateString()}
+              {formatContentDateTime(creado)}
             </span>
           </div>
           
@@ -148,7 +149,7 @@ const ControlPanelCard = ({
               title="Eliminar"
             >
               {isDeleting ? (
-                <LoadingSpinner variant="inline" size={16} />
+                <InlinePlaceholder size={16} />
               ) : (
                 <Trash2 size={16} />
               )}

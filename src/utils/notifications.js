@@ -145,6 +145,19 @@ export const getNotificationView = (notification, actor = null, userRole = null)
     };
   }
 
+  if (type === 'status' && (status === 'published' || status === 'aceptado')
+      && notification?.visibilidad === 'publico' && notification?.actorid
+      && notification.actorid !== notification.userid) {
+    return {
+      ...TONES.purple,
+      Icon: ContentIcon,
+      label: 'Nuevo mod',
+      title: `${actorName} publicó un ${modType}`,
+      body: modTitle,
+      hasActor: true
+    };
+  }
+
   switch (status) {
     case 'published':
     case 'aceptado':

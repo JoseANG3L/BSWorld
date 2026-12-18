@@ -92,11 +92,11 @@ const MarkdownRenderer = ({ content, className = '', compact = false }) => {
                     },
 
                     // IMÁGENES
-                    img: ({node, alt, title, ...props}) => (
+                    img: ({src, alt, title}) => (
                         <div className={compact ? 'my-2' : 'my-6'}>
                             <div className="flex flex-col items-center">
                                 <img
-                                    src={props.src}
+                                    src={src}
                                     alt={alt || ''}
                                     title={title}
                                     className="max-w-full h-auto rounded-xl shadow-lg border border-gray-200 dark:border-gray-700"
@@ -167,7 +167,7 @@ const MarkdownRenderer = ({ content, className = '', compact = false }) => {
                     ),
 
                     // ENLACES (auto-detecta internos de la app)
-                    a: ({node, href, title, children}) => (
+                    a: ({href, title, children}) => (
                         <SmartLink href={href} title={title}>
                             {children}
                         </SmartLink>

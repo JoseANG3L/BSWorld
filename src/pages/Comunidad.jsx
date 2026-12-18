@@ -1,6 +1,6 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import React, { useState, useEffect, useRef } from 'react';
-import { getAllUsers, getForumPosts, createForumPost, updateForumPost, deleteForumPost, likeForumPost, getForumPostLikes, getForumReplies, getForumPostById } from '../services/api';
+import { getAllUsers, getForumPosts, createForumPost } from '../services/api';
 import CreatorCard from '../components/CreatorCard';
 import ForumPost from '../components/ForumPost';
 import { MessageSquare, Plus, X, Image as ImageIcon, Tag, Vote, ChevronDown, Check, Trash2, Crown, Users, Search } from 'lucide-react';
@@ -11,7 +11,8 @@ import AvatarRenderer from '../components/AvatarRenderer';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import Login from '../pages/Login';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { InlinePlaceholder, PlaceholderGroup } from '../components/Placeholder';
+import { CardGridSkeleton, PostSkeleton } from '../components/CardSkeleton';
 
 const ForumSection = () => {
   const { user } = useAuth();
@@ -169,7 +170,9 @@ const ForumSection = () => {
       </div>
 
       {loading ? (
-        <LoadingSpinner variant="section" />
+        <PlaceholderGroup label="Cargando publicaciones" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map(index => <PostSkeleton key={index} />)}
+        </PlaceholderGroup>
       ) : posts.length > 0 ? (
         <DataContainer
           title="Foro de la Comunidad"
@@ -445,7 +448,7 @@ const ForumSection = () => {
                         : "bg-primary-600 hover:bg-primary-700 text-white"
                     )}
                   >
-                    {submitting ? <LoadingSpinner variant="inline" size={14} /> : <Plus size={14} strokeWidth={3} />}
+                    {submitting ? <InlinePlaceholder size={14} /> : <Plus size={14} strokeWidth={3} />}
                     <span>Publicar</span>
                   </button>
                 </div>
@@ -547,7 +550,7 @@ const Comunidad = () => {
     fetchUsers();
   }, []);
 
-  if (loading) return <LoadingSpinner variant="page" />;
+  if (loading) return <CardGridSkeleton className="grid grid-cols-1 gap-3 p-2 sm:grid-cols-2 md:grid-cols-3 md:p-4 lg:grid-cols-4" users count={6} />;
 
   return (
     <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>

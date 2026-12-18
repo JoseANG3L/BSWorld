@@ -1,12 +1,16 @@
 import MobileFilterButton from './MobileFilterButton';
 import MobileFilterSheet from './MobileFilterSheet';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Search, Filter, ArrowUpDown, Sparkles, ChevronDown, Check } from 'lucide-react';
 import { clsx } from 'clsx';
+import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
 import { useCatalogPages } from '../hooks/useCatalogPages';
+import { getTotalDownloads } from '../utils/downloadCount';
 import { useVisitState } from '../hooks/useVisitState';
 import { PAGE_SIZE } from '../services/catalog';
-import LoadingSpinner from './LoadingSpinner';
+import { CardGridSkeleton, CardSkeletonItems } from './CardSkeleton';
+import { InlinePlaceholder } from './Placeholder';
+import { catalogCardGrid } from './cardLayout';
 import PageHeader from './PageHeader';
 
 const capitalizeText = (str) => {
@@ -47,14 +51,18 @@ const DataContainer = ({
   catalogMode,
   catalogType,
   catalogQuery,
+  catalogCount,
   initialSort = 'recientes',
   loading = false
 }) => {
+  const gridPageSize = useCatalogPageSize();
+  const pageSize = layout === 'grid' ? gridPageSize : PAGE_SIZE;
   // 1. ESTADO INTERNO
   const [localSearch, setLocalSearch] = useVisitState(`list-${catalogMode || title}-search`, initialSearchValue);
   const busqueda = searchValue ?? localSearch;
   const [orden, setOrden] = useVisitState(`list-${catalogMode || title}-order`, initialSort);
-  const [visibleCount, setVisibleCount] = useVisitState(`list-${catalogMode || title}-limit`, PAGE_SIZE);
+  const [visiblePages, setVisiblePages] = useVisitState(`list-${catalogMode || title}-visiblePages`, 1);
+  const visibleCount = visiblePages * pageSize;
   const [selectedTypes, setSelectedTypes] = useVisitState(`list-${catalogMode || title}-types`, []);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const [isOrdenDropdownOpen, setIsOrdenDropdownOpen] = useState(false);
@@ -71,17 +79,20 @@ const DataContainer = ({
     return () => clearTimeout(timer);
   }, [busqueda, catalogMode, catalogQuery]);
 
-  const options = useMemo(() => catalogMode && catalogQuery !== '' ? {
+  const options = useMemo(() => !loading && catalogMode && catalogQuery !== '' ? {
     users: catalogMode === 'users',
     search: catalogQuery ?? '',
     title: catalogQuery === undefined ? search : '',
     types: catalogType ? [catalogType] : selectedTypes,
     sort: orden
-  } : null, [catalogMode, catalogQuery, catalogType, search, selectedTypes, orden]);
-  const page = useCatalogPages(options, `pages-${catalogMode}`);
+  } : null, [loading, catalogMode, catalogQuery, catalogType, search, selectedTypes, orden]);
+  const page = useCatalogPages(options, `pages-${catalogMode}`, pageSize);
 
   const typeDropdownRef = useRef(null);
   const ordenDropdownRef = useRef(null);
+  const gridRef = useRef(null);
+  const paginationRef = useRef(null);
+  const pendingScroll = useRef(null);
   const hasActiveFilters = selectedTypes.length > 0 || orden !== initialSort;
 
   // Si hay customTypes usa esos, si no, los extrae de los items
@@ -145,9 +156,7 @@ const DataContainer = ({
       if (orden === 'mas_vistas') return (b.vistas || 0) - (a.vistas || 0);
       if (orden === 'mas_likes') return (b.likes_count || 0) - (a.likes_count || 0);
       if (orden === 'mas_descargas') {
-        const totalA = (a.descargas || []).reduce((acc, curr) => acc + (curr.count || 0), 0);
-        const totalB = (b.descargas || []).reduce((acc, curr) => acc + (curr.count || 0), 0);
-        return totalB - totalA;
+        return getTotalDownloads(b.descargas) - getTotalDownloads(a.descargas);
       }
       return 0;
     });
@@ -161,9 +170,9 @@ const DataContainer = ({
   const filterKey = JSON.stringify([busqueda, orden, selectedTypes]);
   const lastFilters = useRef(filterKey);
   useEffect(() => {
-    if (lastFilters.current !== filterKey) setVisibleCount(PAGE_SIZE);
+    if (lastFilters.current !== filterKey) setVisiblePages(1);
     lastFilters.current = filterKey;
-  }, [filterKey, setVisibleCount]);
+  }, [filterKey, setVisiblePages]);
 
   const toggleType = (type) => {
     setSelectedTypes(prev => 
@@ -174,7 +183,47 @@ const DataContainer = ({
   const clearTypes = () => setSelectedTypes([]);
 
 
-  if (loading) return <LoadingSpinner variant="page" />;
+  const itemsClassName = {
+    vertical: 'flex flex-col gap-4 pb-4',
+    'forum-columns': 'grid grid-cols-1 gap-4 pb-4 md:grid-cols-2 lg:grid-cols-3'
+  }[layout] || clsx(catalogCardGrid, 'pb-6');
+  const waitingForPage = loading || (options && page.loading && !page.items.length);
+  const loadingMore = Boolean(options && page.loading && page.items.length && remaining > 0);
+  const unfilteredCount = !selectedTypes.length && catalogCount != null ? Math.min(catalogCount, pageSize) : null;
+  const placeholderCount = page.placeholderCount ?? unfilteredCount;
+
+  const handleLoadMore = () => {
+    pendingScroll.current = { index: visibleItems.length, options, filterKey, pageSize };
+    if (catalogMode) page.loadMore();
+    else setVisiblePages(prev => prev + 1);
+  };
+
+  useLayoutEffect(() => {
+    const target = pendingScroll.current;
+    if (!target) return;
+    if (target.options !== options || target.filterKey !== filterKey || target.pageSize !== pageSize || page.error) {
+      pendingScroll.current = null;
+      return;
+    }
+    const firstNewCard = gridRef.current?.children[target.index];
+    if (!firstNewCard) {
+      if (!page.loading) pendingScroll.current = null;
+      return;
+    }
+
+    pendingScroll.current = null;
+    const headerHeight = document.querySelector('header')?.getBoundingClientRect().height ?? 0;
+    const top = window.scrollY + firstNewCard.getBoundingClientRect().top - headerHeight - 12;
+    const pagination = paginationRef.current;
+    // La última página retira el botón. Limita el destino al alto que quedará al terminar.
+    const disappearingSpace = loadingMore && remaining <= pageSize && pagination
+      ? pagination.getBoundingClientRect().height + parseFloat(getComputedStyle(pagination).marginTop)
+      : 0;
+    const viewport = document.scrollingElement;
+    const maxTop = viewport.scrollHeight - viewport.clientHeight - disappearingSpace;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    window.scrollTo({ top: Math.max(0, Math.min(top, maxTop)), behavior });
+  }, [filterKey, loadingMore, options, page.error, page.loading, pageSize, remaining, visibleItems.length]);
 
   return (
     <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
@@ -292,28 +341,31 @@ const DataContainer = ({
       </div>
 
       {/* RESULTADOS */}
-      {options && page.loading && !page.items.length ? <LoadingSpinner variant="page" /> : visibleItems.length > 0 ? (
+      {waitingForPage && placeholderCount !== 0 ? (
+        <CardGridSkeleton className={itemsClassName} users={catalogMode === 'users'} count={placeholderCount} />
+      ) : visibleItems.length > 0 ? (
         <>
-          <div className={clsx(
-            layout === 'vertical' 
-              ? "flex flex-col gap-4 pb-4" 
-              : layout === 'forum-columns'
-                ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-4"
-                : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 pb-6"
-          )}>
+          {/* Contenido Cards */}
+          <div ref={gridRef} className={itemsClassName} aria-busy={loadingMore}>
             {visibleItems.map((item, index) =>
                React.cloneElement(renderItem(item, index), { key: item.id || item._id })
             )}
+            {loadingMore && (
+              <CardSkeletonItems users={catalogMode === 'users'} count={Math.min(pageSize, remaining)} />
+            )}
           </div>
+          <span className="sr-only" role="status">{loadingMore ? 'Cargando más contenido' : ''}</span>
           {remaining > 0 && !page.error && (
-            <div className={clsx("flex justify-center", compactPagination ? "pb-5" : "mt-6")}>
+            <div ref={paginationRef} className={clsx("flex justify-center [overflow-anchor:none]", compactPagination ? "pb-5" : "mt-6")}>
               <button
                 type="button"
-                disabled={catalogMode && page.loading}
-                onClick={catalogMode ? page.loadMore : () => setVisibleCount(prev => prev + PAGE_SIZE)}
-                className="inline-flex items-center justify-center rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition-colors hover:bg-primary-700 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-wait"
+                disabled={loadingMore}
+                aria-busy={loadingMore}
+                aria-label={loadingMore ? 'Cargando más contenido' : undefined}
+                onClick={handleLoadMore}
+                className="inline-flex min-h-9 items-center justify-center rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition-colors hover:bg-primary-700 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-wait"
               >
-                {catalogMode && page.loading ? 'Cargando…' : 'Ver más contenido'}
+                {loadingMore ? <InlinePlaceholder size={14} width={116} /> : 'Ver más contenido'}
               </button>
             </div>
           )}
