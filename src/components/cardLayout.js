@@ -8,7 +8,7 @@ export const cardLayout = {
   title: 'flex h-7 min-w-0 items-center gap-1',
   author: 'flex h-5 min-w-0 items-center gap-1.5 md:h-6',
   metrics: 'flex h-4 w-full items-center',
-  downloads: 'relative h-9'
+  downloads: 'relative h-[42px] shrink-0 lg:h-9'
 };
 
 export const catalogCardGrid = ['grid gap-3 md:gap-4', ...catalogLayouts.map(({ gridClass }) => gridClass)].join(' ');

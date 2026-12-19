@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { Edit3, Trash2, Search, ChevronDown, X, Eye, Heart, MessageCircle, Layers, CheckCircle, XCircle, CheckSquare, Square, Download, Wrench, Map, Gamepad2, Boxes, Package, User, MoreVertical } from 'lucide-react';
-import { getCommentCountByContent, getUserPublicProfile, updateContent, deleteContent } from '../services/api';
+import { getUserPublicProfile, updateContent, deleteContent } from '../services/api';
 import { clsx } from 'clsx';
 import { PageSkeleton } from './LoadingSkeletons';
 import { InlinePlaceholder } from './Placeholder';
@@ -88,7 +88,6 @@ const ContentTable = ({
   const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
   const [isOrdenDropdownOpen, setIsOrdenDropdownOpen] = useState(false);
   const [isFiltersModalOpen, setIsFiltersModalOpen] = useState(false);
-  const [commentCounts, setCommentCounts] = useState({});
   const [usernames, setUsernames] = useState({});
   const [hasLoaded, setHasLoaded] = useState(false);
 
@@ -223,20 +222,10 @@ const ContentTable = ({
     if (selectedIds.length === 0) setIsMobileBulkMenuOpen(false);
   }, [selectedIds.length]);
 
-  // Cargar datos adicionales (comentarios y usernames)
+  // Cargar los nombres de los usuarios que aportaron contenido.
   useEffect(() => {
     if (data.length > 0 && !hasLoaded) {
       const loadAdditionalData = async () => {
-        // Cargar conteos de comentarios
-        const counts = {};
-        await Promise.all(
-          data.map(async (item) => {
-            const count = await getCommentCountByContent(item.id);
-            counts[item.id] = count;
-          })
-        );
-        setCommentCounts(counts);
-
         // Cargar usernames de los aportes
         const uniqueAporteIds = [...new Set(data.map(item => {
           if (item.creditos && item.creditos.length > 0 && item.creditos[0].uid) {
@@ -942,7 +931,7 @@ const ContentTable = ({
                       )}
                       {columns.views && <span className="inline-flex items-center gap-1"><Eye size={12} />{formatNumber(item.vistas || 0)}</span>}
                       {columns.likes && <span className="inline-flex items-center gap-1"><Heart size={12} />{formatNumber(item.likes_count || 0)}</span>}
-                      {columns.comments && <span className="inline-flex items-center gap-1"><MessageCircle size={12} />{formatNumber(commentCounts[item.id] || 0)}</span>}
+                      {columns.comments && <span className="inline-flex items-center gap-1"><MessageCircle size={12} />{formatNumber(item.comments_count || 0)}</span>}
                       {columns.downloads && <span className="inline-flex items-center gap-1"><Download size={12} />{formatNumber(totalDownloads)}</span>}
                     </div>
                   </article>
@@ -1139,7 +1128,7 @@ const ContentTable = ({
                       <td className="p-3 text-center text-gray-600 dark:text-gray-400">
                         <div className="flex items-center justify-center gap-1">
                           <MessageCircle size={12} />
-                          {formatNumber(commentCounts[item.id] || 0)}
+                          {formatNumber(item.comments_count || 0)}
                         </div>
                       </td>
                     )}

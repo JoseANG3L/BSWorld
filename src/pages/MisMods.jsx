@@ -3,7 +3,7 @@ import { catalogStamp, isCatalogCurrent } from '../services/catalog';
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { PackageOpen, Eye, Heart, Download, FileBox, Wrench, UserRound, Map, Gamepad2, Boxes, Package } from 'lucide-react';
-import { getUserContent, deleteContent, getCommentCountByContent } from '../services/api';
+import { getUserContent, deleteContent } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Modal from '../components/Modal';
 import ContentTable from '../components/ContentTable';
@@ -47,16 +47,7 @@ const MisMods = () => {
       const totalViews = modsData.reduce((acc, item) => acc + (item.vistas || 0), 0);
       const totalLikes = modsData.reduce((acc, item) => acc + (item.likes_count || 0), 0);
 
-      // Cargar conteos de comentarios para cada mod
-      const commentCounts = {};
-      await Promise.all(
-        modsData.map(async (item) => {
-          const count = await getCommentCountByContent(item.id);
-          commentCounts[item.id] = count;
-        })
-      );
-
-      const totalComments = Object.values(commentCounts).reduce((acc, count) => acc + count, 0);
+      const totalComments = modsData.reduce((acc, item) => acc + (item.comments_count || 0), 0);
 
       const totalDownloads = modsData.reduce((acc, item) => acc + getTotalDownloads(item.descargas), 0);
       const publishedStats = getPublishedContentStats(modsData);

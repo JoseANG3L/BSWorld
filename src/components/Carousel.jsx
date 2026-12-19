@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Info, Eye } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getPublicContent, getUserPublicProfile } from '../services/api';
+import { getUserPublicProfile } from '../services/api';
+import { getCatalogPage } from '../services/catalog';
 import { clsx } from 'clsx';
 import AvatarRenderer from './AvatarRenderer';
 import { PageSkeleton } from './LoadingSkeletons';
@@ -51,11 +52,8 @@ const Carousel = ({ limit = 6, tipo = null, autoPlayInterval = 5000 }) => {
   useEffect(() => {
     const fetchContent = async () => {
       try {
-        const data = await getPublicContent();
-        const filtered = tipo 
-          ? data.filter(item => item.tipo === tipo)
-          : data;
-        setItems(filtered.slice(0, limit));
+        const { items } = await getCatalogPage({ types: tipo ? [tipo] : [], pageSize: limit });
+        setItems(items);
       } catch (error) {
         console.error('Error fetching carousel items:', error);
         setItems([]);

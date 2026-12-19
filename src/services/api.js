@@ -18,6 +18,7 @@ const CACHE_TTL = 5 * 60 * 1000; // 5 minutos de TTL para cache
 // Caché en memoria con TTL: evita refetchear la tabla completa al navegar
 const contentCache = { data: null, timestamp: 0 };
 const statsCache = { data: null, timestamp: 0 };
+let statsRequest;
 const CONTENT_TTL = 2 * 60 * 1000; // 2 minutos
 export const getContentByType = async (tipo) => {
   const { data, error } = await supabase
@@ -63,9 +64,10 @@ export const invalidateContentCache = () => {
 export const getAdminContent = async () => {
   const { data, error } = await supabase
     .from('content')
-    .select('*')
+    .select('*, comment_totals:comments(count)')
     .order('creado', { ascending: false });
-  return error ? [] : data;
+  if (error) throw error;
+  return data.map(({ comment_totals, ...item }) => ({ ...item, comments_count: comment_totals?.[0]?.count ?? 0 }));
 };
 
 export const getContentById = async (id, userId = null, userRole = null) => {
@@ -114,10 +116,11 @@ export const getContentById = async (id, userId = null, userRole = null) => {
 export const getUserContent = async (uid) => {
   const { data, error } = await supabase
     .from('content')
-    .select('*')
+    .select('*, comment_totals:comments(count)')
     .eq('aporte', uid)
     .order('creado', { ascending: false });
-  return error ? [] : data;
+  if (error) throw error;
+  return data.map(({ comment_totals, ...item }) => ({ ...item, comments_count: comment_totals?.[0]?.count ?? 0 }));
 };
 
 // ---------------------------------------------------------
@@ -512,27 +515,13 @@ export const createContent = async (data, isUserSubmission = false) => {
 // 5. ESTADÍSTICAS (Vistas y Descargas)
 // ---------------------------------------------------------
 export const registerView = async (contentId) => {
-  // RPC con permisos elevados (funciona con RLS); fallback directo pre-migración
-  try {
-    const { error } = await supabase.rpc('register_view', { p_content_id: contentId });
-    if (error) throw error;
-    return;
-  } catch {
-    const { data } = await supabase.from('content').select('vistas').eq('id', contentId).single();
-    await supabase.from('content').update({ vistas: (data?.vistas || 0) + 1 }).eq('id', contentId);
-  }
+  const { error } = await supabase.rpc('register_view', { p_content_id: contentId });
+  if (error) throw error;
 };
 
 export const registerDownload = async (contentId, downloadUrl, userId = null) => {
-  try {
-    const { error } = await supabase.rpc('register_download_count', { p_content_id: contentId, p_url: downloadUrl });
-    if (error) throw error;
-  } catch {
-    // Fallback pre-migración
-    await updateDownloadsSafely(contentId, currentDownloads => ({
-      descargas: currentDownloads.map(d => d.url === downloadUrl ? { ...d, count: getDownloadCount(d.count) + 1 } : d)
-    }), 'id');
-  }
+  const { error } = await supabase.rpc('register_download_count', { p_content_id: contentId, p_url: downloadUrl });
+  if (error) throw error;
   
   invalidateContentCache();
 
@@ -565,11 +554,7 @@ const createDownloadNotificationForContent = async (actorId, contentId, content)
   }
 };
 
-export const getGlobalStats = async (forceRefresh = false) => {
-  if (!forceRefresh && statsCache.data && Date.now() - statsCache.timestamp < CONTENT_TTL) {
-    return statsCache.data;
-  }
-  const stamp = catalogStamp();
+async function readGlobalStats(stamp) {
   const { data, error } = await supabase.from('public_mod_stats').select('users,downloads,mods').single();
   let stats = data;
   if (isMissingView(error)) {
@@ -588,6 +573,21 @@ export const getGlobalStats = async (forceRefresh = false) => {
     statsCache.timestamp = Date.now();
   }
   return stats;
+}
+
+export const getGlobalStats = async (forceRefresh = false) => {
+  if (!forceRefresh && statsCache.data && Date.now() - statsCache.timestamp < CONTENT_TTL) {
+    return statsCache.data;
+  }
+  if (statsRequest && isCatalogVersionCurrent(statsRequest.stamp)) return statsRequest.promise;
+  const stamp = catalogStamp();
+  const request = { stamp, promise: readGlobalStats(stamp) };
+  statsRequest = request;
+  try {
+    return await request.promise;
+  } finally {
+    if (statsRequest === request) statsRequest = undefined;
+  }
 };
 
 // ---------------------------------------------------------
@@ -617,12 +617,8 @@ async function flushProfiles() {
     const batch = entries.slice(start, start + 50);
     const ids = batch.map(([id]) => id);
     try {
-      let response = await supabase.from('users').select(PUBLIC_USER_COLUMNS).in('id', ids);
-      // Algunas publicaciones antiguas guardan el nombre en lugar del UUID.
-      if (response.error?.code === '22P02') {
-        const valid = ids.filter(id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
-        if (valid.length && valid.length < ids.length) response = await supabase.from('users').select(PUBLIC_USER_COLUMNS).in('id', valid);
-      }
+      const response = await supabase.from('users').select(PUBLIC_USER_COLUMNS).in('id', ids);
+      if (response.error) throw response.error;
       response.data?.forEach(cacheProfile);
     } catch (error) {
       console.error('Error cargando perfiles:', error);
@@ -636,7 +632,8 @@ async function flushProfiles() {
 }
 
 export function getUserPublicProfile(uid) {
-  if (!uid || userCache[uid]) return Promise.resolve(userCache[uid] || null);
+  if (!uid || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uid)) return Promise.resolve(null);
+  if (userCache[uid]) return Promise.resolve(userCache[uid]);
   if (!pendingProfiles.has(uid)) {
     if (!queuedProfiles.size) queueMicrotask(flushProfiles);
     pendingProfiles.set(uid, new Promise(resolve => queuedProfiles.set(uid, resolve)));
@@ -960,9 +957,10 @@ export const getUnreadNotificationsCount = async (userId, forceRefresh = false) 
 
 // Invalidar cache de notificaciones para un usuario específico
 export const invalidateNotificationsCache = (userId) => {
+  notificationsCache.delete(`count_${userId}`);
   const keysToDelete = [];
   for (const key of notificationsCache.keys()) {
-    if (key.startsWith(userId)) {
+    if (key.startsWith(`${userId}_`)) {
       keysToDelete.push(key);
     }
   }
@@ -1343,7 +1341,7 @@ export const getCommentsByContent = async (contentId) => {
   try {
     const { data, error } = await supabase
       .from('comments')
-      .select('*, users(username, avatar), replies:comments(id)')
+      .select('*, users(username, avatar), reply_totals:comments(count)')
       .eq('content_id', contentId)
       .is('parent_id', null)
       .order('created_at', { ascending: false });
@@ -1351,9 +1349,9 @@ export const getCommentsByContent = async (contentId) => {
     if (error) throw error;
     
     // Agregar replies_count manualmente
-    const commentsWithCount = (data || []).map(comment => ({
+    const commentsWithCount = (data || []).map(({ reply_totals, ...comment }) => ({
       ...comment,
-      replies_count: comment.replies?.length || 0
+      replies_count: reply_totals?.[0]?.count ?? 0
     }));
     
     return commentsWithCount;
@@ -1541,16 +1539,17 @@ export const getForumPosts = async () => {
   try {
     const { data, error } = await supabase
       .from('forum_posts')
-      .select('*, users(username, avatar), replies:forum_posts(id)')
+      .select('*, users(username, avatar), reply_totals:forum_posts(count), like_totals:forum_likes(count)')
       .is('parent_id', null)
       .order('created_at', { ascending: false });
 
     if (error) throw error;
 
     // Agregar replies_count manualmente
-    const postsWithCount = (data || []).map(post => ({
+    const postsWithCount = (data || []).map(({ reply_totals, like_totals, ...post }) => ({
       ...post,
-      replies_count: post.replies?.length || 0
+      replies_count: reply_totals?.[0]?.count ?? 0,
+      likes_count: like_totals?.[0]?.count ?? 0
     }));
 
     return postsWithCount;
@@ -1564,12 +1563,16 @@ export const getForumReplies = async (postId) => {
   try {
     const { data, error } = await supabase
       .from('forum_posts')
-      .select('*, users(username, avatar)')
+      .select('*, users(username, avatar), reply_totals:forum_posts(count), like_totals:forum_likes(count)')
       .eq('parent_id', postId)
       .order('created_at', { ascending: true });
 
     if (error) throw error;
-    return data || [];
+    return (data || []).map(({ reply_totals, like_totals, ...post }) => ({
+      ...post,
+      replies_count: reply_totals?.[0]?.count ?? 0,
+      likes_count: like_totals?.[0]?.count ?? 0
+    }));
   } catch (error) {
     console.error("Error obteniendo respuestas del foro:", error);
     return [];
@@ -1728,7 +1731,8 @@ export const getRecommendedContent = async (currentId, limit = 5) => {
       .eq('visibilidad', 'publico')
       .is('parent_id', null)
       .neq('id', currentId)
-      .order('likes_count', { ascending: false })
+      .order('likes_count', { ascending: false, nullsFirst: false })
+      .order('id')
       .limit(limit);
     
     if (error) throw error;

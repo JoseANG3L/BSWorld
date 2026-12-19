@@ -14,7 +14,7 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
   const openLogin = useOpenLogin();
   const navigate = useNavigate();
   const [liked, setLiked] = useState(false);
-  const [likesCount, setLikesCount] = useState(0);
+  const [likesCount, setLikesCount] = useState(post.likes_count ?? 0);
   const [showReplies, setShowReplies] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [replyText, setReplyText] = useState('');
@@ -22,8 +22,11 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
 
   const isAuthor = user?.id === post.user_id;
 
-  // Cargar likes count inicial
   useEffect(() => {
+    if (post.likes_count != null) {
+      setLikesCount(post.likes_count);
+      return;
+    }
     const loadLikes = async () => {
       try {
         const count = await getForumPostLikes(post.id);
@@ -33,7 +36,7 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
       }
     };
     loadLikes();
-  }, [post.id]);
+  }, [post.id, post.likes_count]);
 
   const getRelativeTime = (dateString) => {
     const date = new Date(dateString);

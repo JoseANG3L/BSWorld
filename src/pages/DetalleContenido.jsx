@@ -798,7 +798,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                         onClick={() => handleDownload(d)}
                                         disabled={downloading === d.url}
                                         className={clsx(
-                                            "flex items-center justify-between px-3 py-2 rounded-lg transition-colors w-full text-left border",
+                                            "flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors w-full text-left border",
                                             downloading === d.url 
                                                 ? "bg-primary-600 dark:bg-primary-700 border-primary-600 dark:border-primary-700 cursor-not-allowed" 
                                                 : "bg-primary-600 dark:bg-primary-700 border-primary-600 dark:border-primary-700 hover:bg-primary-700 dark:hover:bg-primary-800"

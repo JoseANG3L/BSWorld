@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
-import { searchUsers } from '../services/api';
+import { getUserByUsername, searchUsers } from '../services/api';
 import AvatarRenderer from './AvatarRenderer';
 import { ListSkeleton } from './LoadingSkeletons';
 
@@ -18,8 +18,14 @@ const CreatorsInput = ({
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+  const [isAddingCreator, setIsAddingCreator] = useState(false);
   const searchRef = useRef(null);
   const suggestionsRef = useRef(null);
+  const creatorLookupRef = useRef(null);
+
+  useEffect(() => () => {
+    creatorLookupRef.current = null;
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -71,12 +77,46 @@ const CreatorsInput = ({
     setShowSuggestions(false);
   };
 
-  const addTextCreator = (e) => {
+  const addTextCreator = async (e) => {
     if (e.key === 'Enter' && input.trim()) {
       e.preventDefault();
-      onChange([...creators, { nombre: input.trim(), imagen: null, uid: null }]);
-      setInput('');
-      setShowSuggestions(false);
+      if (creatorLookupRef.current) return;
+
+      const name = input.trim();
+      const matchesName = creator => creator?.nombre?.toLowerCase() === name.toLowerCase();
+      const lookup = {};
+      creatorLookupRef.current = lookup;
+      setIsAddingCreator(true);
+
+      try {
+        const profile = suggestions.find(matchesName) || await getUserByUsername(name);
+        if (creatorLookupRef.current !== lookup) return;
+
+        const registeredCreator = matchesName(profile) ? {
+          nombre: profile.nombre,
+          imagen: profile.imagen,
+          uid: profile.uid
+        } : null;
+
+        if (!registeredCreator && !allowExternal) return;
+
+        const creator = registeredCreator || { nombre: name, imagen: null, uid: null };
+        const existingIndex = creators.findIndex(matchesName);
+        if (existingIndex === -1) {
+          onChange([...creators, creator]);
+        } else if (registeredCreator && !creators[existingIndex].uid) {
+          onChange(creators.map((item, index) => index === existingIndex ? registeredCreator : item));
+        }
+        setInput('');
+        setShowSuggestions(false);
+      } catch (error) {
+        console.error('Error buscando el perfil del creador:', error);
+      } finally {
+        if (creatorLookupRef.current === lookup) {
+          creatorLookupRef.current = null;
+          setIsAddingCreator(false);
+        }
+      }
     }
     if (e.key === 'Backspace' && !input && creators.length > 0) {
       e.preventDefault();
@@ -113,6 +153,7 @@ const CreatorsInput = ({
             </a>
             <button 
               type="button" 
+              disabled={isAddingCreator}
               onClick={(e) => { e.stopPropagation(); removeCreator(idx); }} 
               className="text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 p-0.5"
             >
@@ -125,6 +166,8 @@ const CreatorsInput = ({
           value={input} 
           aria-label={placeholder}
           aria-invalid={Boolean(error)}
+          aria-busy={isAddingCreator}
+          readOnly={isAddingCreator}
           onChange={handleSearch} 
           onKeyDown={addTextCreator} 
           placeholder={placeholder} 
@@ -135,7 +178,7 @@ const CreatorsInput = ({
 
       {showSuggestions && input.length > 1 && (
         <div ref={suggestionsRef} className={clsx('mt-2 max-h-48 overflow-y-auto overflow-x-hidden rounded-xl border border-gray-300 bg-white p-1 dark:border-0 dark:bg-[#1D1F23]', !inlineSuggestions && 'absolute left-0 right-0 top-full z-50 shadow-lg')}>
-          {isSearching ? (
+          {isSearching || isAddingCreator ? (
             <ListSkeleton label="Buscando creadores" count={2} className="p-2" />
           ) : suggestions.length > 0 ? (
             <ul className="divide-y divide-gray-100 dark:divide-gray-800">

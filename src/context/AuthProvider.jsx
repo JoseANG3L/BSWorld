@@ -28,6 +28,7 @@ export const AuthProvider = ({ children }) => {
   // Estado global de notificaciones para evitar duplicados
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
+  const refreshUnread = useRef(() => {});
 
   const signInWithProvider = async (provider, returnTo) => {
     const target = returnTo ? new URL(returnTo, window.location.origin) : null;
@@ -132,27 +133,45 @@ export const AuthProvider = ({ children }) => {
 
   // Funciones de notificaciones globales
   const userId = user?.id;
-  const fetchUnreadCount = useCallback(async () => {
-    if (!userId) {
-      setUnreadCount(0);
-      return;
-    }
-    try {
-      invalidateNotificationsCache(userId);
-      const count = await getUnreadNotificationsCount(userId, true);
-      setUnreadCount(count);
-    } catch (error) {
-      console.error("Error cargando conteo de notificaciones:", error);
-    }
-  }, [userId]);
-
   const refreshNotifications = useCallback(() => {
-    fetchUnreadCount();
-  }, [fetchUnreadCount]);
+    refreshUnread.current();
+  }, []);
 
   // Mantener el conteo global sincronizado con los cambios de la tabla.
   useEffect(() => {
     if (!userId) return undefined;
+
+    let active = true;
+    let timer;
+    let inFlight = false;
+    let needsRefresh = false;
+    const scheduleRefresh = () => {
+      if (!active) return;
+      invalidateNotificationsCache(userId);
+      if (timer) return;
+      timer = setTimeout(async () => {
+        timer = undefined;
+        if (inFlight) {
+          needsRefresh = true;
+          return;
+        }
+        inFlight = true;
+        try {
+          const count = await getUnreadNotificationsCount(userId, true);
+          if (active) setUnreadCount(count);
+        } catch (error) {
+          console.error('Error cargando conteo de notificaciones:', error);
+        } finally {
+          inFlight = false;
+          if (needsRefresh) {
+            needsRefresh = false;
+            scheduleRefresh();
+          }
+        }
+      }, 250);
+    };
+    refreshUnread.current = scheduleRefresh;
+    scheduleRefresh();
 
     const channel = supabase
       .channel(`notifications-count-${userId}`)
@@ -164,20 +183,24 @@ export const AuthProvider = ({ children }) => {
           table: "notifications",
           filter: `userid=eq.${userId}`
         },
-        fetchUnreadCount
+        scheduleRefresh
       )
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          fetchUnreadCount();
+          scheduleRefresh();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.error(`Error en la suscripción al conteo de notificaciones: ${status}`);
         }
       });
 
     return () => {
+      active = false;
+      clearTimeout(timer);
+      refreshUnread.current = () => {};
+      setUnreadCount(0);
       supabase.removeChannel(channel);
     };
-  }, [userId, fetchUnreadCount]);
+  }, [userId]);
 
   return (
     <AuthContext.Provider value={{ user, login, signup, logout, loading, signInWithProvider, updateUserProfile }}>

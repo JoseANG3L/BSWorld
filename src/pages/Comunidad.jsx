@@ -1,6 +1,7 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
-import React, { useState, useEffect, useRef } from 'react';
-import { getAllUsers, getForumPosts, createForumPost } from '../services/api';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { getForumPosts, createForumPost } from '../services/api';
+import { useCatalogPages } from '../hooks/useCatalogPages';
 import CreatorCard from '../components/CreatorCard';
 import ForumPost from '../components/ForumPost';
 import { MessageSquare, Plus, X, Image as ImageIcon, Tag, Vote, ChevronDown, Check, Trash2, Crown, Users, Search } from 'lucide-react';
@@ -12,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import Login from '../pages/Login';
 import { InlinePlaceholder, PlaceholderGroup } from '../components/Placeholder';
-import { CardGridSkeleton, PostSkeleton } from '../components/CardSkeleton';
+import { CardSkeletonItems, PostSkeleton } from '../components/CardSkeleton';
 
 const ForumSection = () => {
   const { user } = useAuth();
@@ -469,12 +470,17 @@ const ForumSection = () => {
   );
 };
 
-const UsersSection = ({ users }) => {
+const UsersSection = () => {
   const [busqueda, setBusqueda] = useState('');
-
-  const usuariosFiltrados = users.filter(user => 
-    user.username?.toLowerCase().includes(busqueda.toLowerCase())
-  );
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(busqueda.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [busqueda]);
+  const options = useMemo(() => ({ users: true, title: search }), [search]);
+  const pageSize = 12;
+  const { items, total, nextOffset, loading, error, placeholderCount, loadMore } = useCatalogPages(options, 'community-users', pageSize);
+  const skeletonCount = items.length ? Math.min(pageSize, Math.max(0, total - nextOffset)) : (placeholderCount ?? 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -497,9 +503,9 @@ const UsersSection = ({ users }) => {
       </div>
       
       {/* Grid de usuarios */}
-      {usuariosFiltrados.length > 0 ? (
+      {items.length > 0 || loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4">
-          {usuariosFiltrados.map((user) => (
+          {items.map((user) => (
             <CreatorCard
               key={user.id}
               username={user.username}
@@ -507,8 +513,9 @@ const UsersSection = ({ users }) => {
               role={user.role}
             />
           ))}
+          {loading && skeletonCount > 0 && <CardSkeletonItems users count={skeletonCount} />}
         </div>
-      ) : (
+      ) : !error && (
         <div className="flex flex-col items-center justify-center py-12 gap-3 text-center">
           <Users size={48} className="text-gray-300 dark:text-gray-600" />
           <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
@@ -519,38 +526,17 @@ const UsersSection = ({ users }) => {
           </p>
         </div>
       )}
+      {error || (!loading && nextOffset < total) ? (
+        <button onClick={loadMore} className="self-center rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
+          {error ? 'Reintentar' : 'Ver más usuarios'}
+        </button>
+      ) : null}
     </div>
   );
 };
 
 const Comunidad = () => {
   const [activeTab, setActiveTab] = useState('foro'); // 'usuarios' | 'foro'
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const data = await getAllUsers();
-        
-        // Normalizamos los datos inyectando la prop 'id' que DataContainer 
-        // necesita para el React.cloneElement interno.
-        const normalizedData = data.map(user => ({
-            ...user,
-            id: user.uid || user.id
-        }));
-
-        setUsers(normalizedData);
-      } catch (error) {
-        console.error("Error cargando comunidad:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchUsers();
-  }, []);
-
-  if (loading) return <CardGridSkeleton className="grid grid-cols-1 gap-3 p-2 sm:grid-cols-2 md:grid-cols-3 md:p-4 lg:grid-cols-4" users count={6} />;
 
   return (
     <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
@@ -594,7 +580,7 @@ const Comunidad = () => {
 
       {/* Contenido según tab activo */}
       {activeTab === 'usuarios' ? (
-        <UsersSection users={users} />
+        <UsersSection />
       ) : (
         <ForumSection />
       )}

@@ -45,7 +45,7 @@ The application expects its Supabase tables and authentication providers to be c
 
 Deploy the frontend with explicit profile-column selections before applying the last migration to an existing project. To verify it, use an anonymous or authenticated client to query `users(id, username, avatar)`, which should succeed, and `users(email)`, which should return a permission error. The email of a signed-in account remains available through Supabase Auth.
 
-Configure the Google, GitHub and Discord authentication providers in the Supabase dashboard. In Authentication > URL Configuration, allow `http://localhost:5173/**` for local development and the corresponding application URLs for production. OAuth returns users to the page they were visiting before signing in. The frontend uses Supabase's anon key; row-level security policies must remain enabled for protected data.
+Configure the Google, GitHub and Discord authentication providers in the Supabase dashboard. In Authentication > URL Configuration, set the Site URL to `https://bombsquadmods.netlify.app` and allow `https://bombsquadmods.netlify.app/**` for production and `http://localhost:5173/**` for local development. OAuth returns users to the page they were visiting before signing in. The frontend uses Supabase's anon key; row-level security policies must remain enabled for protected data.
 
 Each OAuth provider must register the callback URL supplied by Supabase, `https://<project-ref>.supabase.co/auth/v1/callback`. The Discord Developer Portal requires an exact match in OAuth2 > Redirects and the same application's client ID and secret in Supabase. Keep the client secret in Supabase's provider settings.
 

@@ -391,7 +391,14 @@ const Card = ({
     localStorage.setItem(storageKey, now.toString());
     const nuevosDatos = localDescargas.map(d => d.url === url ? { ...d, count: getDownloadCount(d.count) + 1 } : d);
     setLocalDescargas(nuevosDatos);
-    await registerDownload(id, url, user?.id);
+    try {
+      await registerDownload(id, url, user?.id);
+    } catch (error) {
+      setLocalDescargas(current => current.map(download => download.url === url
+        ? { ...download, count: Math.max(0, getDownloadCount(download.count) - 1) }
+        : download));
+      console.error('Error registrando descarga:', error);
+    }
   };
 
   const handleShare = async () => {

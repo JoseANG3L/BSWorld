@@ -5,6 +5,7 @@ export const PAGE_SIZE = 12;
 export const CARD_COLUMNS = 'id,titulo,imagen,descargas,creadores,tags,aporte,vistas,likes_count,tipo,creado,estado,visibilidad,parent_id';
 const TTL = 120_000;
 const pages = new Map();
+const totals = new Map();
 let generation = 0;
 export const catalogStamp = () => ({ version: generation, expires: Date.now() + TTL });
 export const isCatalogVersionCurrent = stamp => stamp?.version === generation;
@@ -15,6 +16,7 @@ let viewMissingUntil = 0;
 export function clearCatalogPages() {
   generation++;
   pages.clear();
+  totals.clear();
   legacyRows = undefined;
 }
 
@@ -61,7 +63,7 @@ function filteredCatalogQuery({ users, search, refine, title, types }, useView, 
     : useView ? supabase.from('public_mod_catalog').select(columns, options)
       : publicContentQuery(columns, options);
   if (types.length) query = query.in(users ? 'role' : 'tipo', types);
-  if (title) query = query.filter('titulo', 'imatch', literalPattern([title]));
+  if (title) query = query.filter(users ? 'username' : 'titulo', 'imatch', literalPattern([title]));
   for (const words of new Set([search, refine].filter(Boolean))) {
     const pattern = literalPattern(searchTerms(words));
     if (users) {
@@ -119,18 +121,26 @@ export async function getCatalogPage({ users = false, search = '', refine = '', 
   const cached = pages.get(key);
   if (cached && cached.expires > Date.now()) return cached.page;
   const version = generation;
-  const useView = !users && Boolean(search || sort === 'mas_descargas');
+  const useView = !users && Boolean(search || refine || sort === 'mas_descargas');
   let page;
   if (!useView || Date.now() >= viewMissingUntil) {
     const filters = { users, search, refine, title, types };
     const columns = users ? 'id,username,avatar,role,createdat' : CARD_COLUMNS;
-    let query = filteredCatalogQuery(filters, useView, columns, { count: 'exact' });
-    // El conteo puede dimensionar la cuadrícula mientras llegan las tarjetas.
-    if (onTotal && offset === 0) {
-      readCatalogCount(filters, useView, signal).then(total => {
+    const totalKey = JSON.stringify([users, search, refine, title, [...types].sort()]);
+    const savedTotal = totals.get(totalKey);
+    const knownTotal = savedTotal?.expires > Date.now() ? savedTotal.total : null;
+    // Solo se calcula un total exacto por filtro; se reutiliza al cambiar de página.
+    let countRequest;
+    if (knownTotal != null) {
+      if (!signal?.aborted) onTotal?.(knownTotal);
+    } else if (onTotal && offset === 0) {
+      countRequest = readCatalogCount(filters, useView, signal).then(total => {
         if (total != null && !signal?.aborted) onTotal(total);
-      }).catch(() => {}); // Si falla el conteo preliminar, la consulta de datos continúa.
+        return total;
+      }).catch(() => null);
     }
+    let query = filteredCatalogQuery(filters, useView, columns,
+      knownTotal == null && !countRequest ? { count: 'exact' } : undefined);
     const orderColumn = { az: users ? 'username' : 'titulo', za: users ? 'username' : 'titulo',
       mas_descargas: 'download_count', mas_vistas: 'vistas', mas_likes: 'likes_count' }[sort]
       || (users ? 'createdat' : 'creado');
@@ -138,7 +148,18 @@ export async function getCatalogPage({ users = false, search = '', refine = '', 
       .order('id').range(offset, offset + pageSize - 1);
     if (signal) query = query.abortSignal(signal);
     const { data, count, error } = await query;
-    if (!error) page = { items: data, total: count };
+    if (!error) {
+      let total = knownTotal ?? count ?? await countRequest;
+      if (total == null) total = await readCatalogCount(filters, useView, signal);
+      if (total == null) throw new Error('No se pudo obtener el total del catálogo.');
+      if (data.length < pageSize) total = offset + data.length;
+      else total = Math.max(total, offset + data.length);
+      if (version === generation && !signal?.aborted && (knownTotal == null || total !== knownTotal)) {
+        if (totals.size >= 40) totals.delete(totals.keys().next().value);
+        totals.set(totalKey, { total, expires: Date.now() + TTL });
+      }
+      page = { items: data, total };
+    }
     else if (offset && error.code === 'PGRST103') page = { items: [], total: offset };
     else if (useView && isMissingView(error)) viewMissingUntil = Date.now() + TTL;
     else throw error;
