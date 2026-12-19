@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AuthContext, NotificationsContext } from "./AuthContext";
 import { supabase } from "../services/supabaseClient";
 import { getUnreadNotificationsCount, invalidateNotificationsCache } from "../services/api";
+import { fetchUserProfile, registerUser } from '../services/authProfile';
 
 const oauthReturnKey = 'bsworld.oauthReturnTo';
 
@@ -11,71 +12,6 @@ function readOAuthReturn() {
   if (!saved) return null;
   const target = new URL(saved, window.location.origin);
   return target.origin === window.location.origin ? target : null;
-}
-
-async function fetchUserProfile(authUser) {
-  // Intentamos buscar si ya existe en la tabla pública 'users'
-  let { data, error } = await supabase.from("users").select("*").eq("id", authUser.id).single();
-
-  // Si no existe (Caso típico del primer login con OAuth), lo insertamos dinámicamente
-  if (error && error.code === 'PGRST116') {
-    const metadata = authUser.user_metadata || {};
-    const provider = authUser.app_metadata?.provider || 'oauth';
-
-    // 1. Extraer o generar el Username según el proveedor
-    let baseUsername = '';
-    if (provider === 'github') {
-      baseUsername = metadata.preferred_username || metadata.user_name || metadata.name;
-    } else if (provider === 'discord') {
-      baseUsername = metadata.custom_claims?.username || metadata.name || metadata.full_name;
-    } else {
-      // Fallback para Google u otros
-      baseUsername = metadata.full_name || metadata.name;
-    }
-
-    // Si no viene ningún nombre en la metadata, usamos la primera parte del correo
-    if (!baseUsername && authUser.email) {
-      baseUsername = authUser.email.split('@')[0];
-    }
-    if (!baseUsername) baseUsername = 'usuario';
-
-    // Normalizamos el username: minúsculas, sin espacios y agregamos un sufijo único de 4 caracteres
-    const cleanName = baseUsername.replace(/\s+/g, '').toLowerCase();
-    const uniqueUsername = `${cleanName}_${authUser.id.slice(0, 4)}`;
-
-    // 2. Extraer el Avatar según el proveedor
-    let userAvatar = metadata.avatar_url || metadata.picture;
-
-    // Fallback si el proveedor no retornó imagen
-    if (!userAvatar) {
-      userAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${uniqueUsername}`;
-    }
-
-    // 3. Estructura de datos final para insertar en la tabla pública 'users'
-    const newUserData = {
-      id: authUser.id,
-      username: uniqueUsername,
-      email: authUser.email || `${uniqueUsername}@cambiame.com`, // Fallback por si ocultaron el email en Github/Discord
-      avatar: userAvatar,
-      role: "user",
-      verificado: false,
-      createdat: new Date().toISOString(),
-      descripcion: null
-    };
-
-    const { data: insertedData, error: insertError } = await supabase
-      .from("users")
-      .insert([newUserData])
-      .select()
-      .single();
-
-    if (insertError) throw insertError;
-    data = insertedData;
-  } else if (error) {
-    throw error;
-  }
-
-  return { ...authUser, ...data, role: data?.role || 'user' };
 }
 
 const limpiarHashUrl = () => {
@@ -115,54 +51,7 @@ export const AuthProvider = ({ children }) => {
   // --- FUNCIÓN SIGNUP (Registro tradicional por Email/Password) ---
   const signup = async (email, password, username, avatarUrl) => {
     sessionStorage.removeItem(oauthReturnKey);
-    // Validar longitud del username
-    if (username.length > 20) {
-      throw { code: "custom/username-too-long" };
-    }
-
-    // 1. Verificar si el username ya existe en la tabla 'users'
-    const { data: existingUser } = await supabase
-      .from("users")
-      .select("username")
-      .ilike("username", username)
-      .maybeSingle();
-
-    if (existingUser) {
-      throw { code: "custom/username-taken" };
-    }
-
-    // 2. Registrar usuario en Auth
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { username, avatar: avatarUrl }
-      }
-    });
-    if (authError) throw authError;
-
-    // 3. Crear registro en la tabla 'users'
-    const finalAvatar = avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${username}`;
-    const { error: dbError } = await supabase.from("users").insert([
-      {
-        id: authData.user.id,
-        username: username,
-        email: email,
-        avatar: finalAvatar,
-        role: "user",
-        createdat: new Date().toISOString(),
-        descripcion: null
-      }
-    ]);
-    
-    if (dbError) {
-      if (dbError.code === '23505') {
-        throw { code: "custom/username-taken" };
-      }
-      throw dbError;
-    }
-
-    return authData;
+    return registerUser(email, password, username, avatarUrl);
   };
 
   // --- LOGIN / LOGOUT ---

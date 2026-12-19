@@ -100,7 +100,13 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
         }
         if (formData.password.length < 6) throw { code: 'weak-password' };
         if (formData.username.length > 20) throw { code: 'username-too-long' };
-        await signup(formData.email, formData.password, formData.username, formData.avatar);
+        const registration = await signup(formData.email, formData.password, formData.username, formData.avatar);
+        if (!registration.session) {
+          showToast('Revisa tu correo para confirmar la cuenta.');
+          setIsRegistering(false);
+          setFormData(previous => ({ ...previous, password: '', confirmPassword: '' }));
+          return;
+        }
         showToast('¡Cuenta creada! Bienvenido a BSWorld');
       } else {
         await login(formData.email, formData.password);
@@ -120,6 +126,8 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
       
       if (err.code === 'custom/username-taken') {
         msg = "Este nombre de usuario ya está ocupado.";
+      } else if (err.code === 'custom/username-required') {
+        msg = "Escribe un nombre de usuario.";
       } else if (err.code === 'custom/username-too-long' || err.code === 'username-too-long') {
         msg = "El nombre de usuario no puede tener más de 20 caracteres.";
       } else if (err.message === 'Invalid login credentials') {

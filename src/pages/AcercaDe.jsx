@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import InfoPage, { InfoHero } from '../components/InfoPage';
-import { Heart, Code, Globe, Shield, Zap, Coffee, Github, Twitter, Users, Download, FileCode, Server, Facebook, Instagram, Youtube, Twitch } from 'lucide-react';
+import InfoPage, { InfoHero, InfoLink } from '../components/InfoPage';
+import { Heart, Globe, Search, Upload, Bell, Coffee, Github, Twitter, Users, Download, FileCode, Facebook, Instagram, Youtube, Twitch } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from '../components/AvatarRenderer'; 
 // IMPORTAMOS LA FUNCIÓN DEL API
@@ -72,11 +72,11 @@ const AcercaDe = () => {
 
   return (
     <InfoPage wide>
-      <InfoHero icon={Globe} title="Construyendo el futuro de BSWorld"
-        desc="Somos una comunidad dedicada a recopilar, actualizar y compartir los mejores mods para BombSquad. Creemos un espacio abierto, seguro y lleno de creatividad." />
+      <InfoHero icon={Globe} title="Acerca de BSWorld"
+        desc="BSWorld es una plataforma comunitaria para descubrir, compartir y descargar contenido creado por jugadores de BombSquad. Conectamos a los autores con quienes disfrutan sus mods." />
 
       {/* --- BARRA DE ESTADÍSTICAS (CON DATOS REALES) --- */}
-      <div className="mb-6 grid grid-cols-2 gap-y-3 border-b border-gray-200 pb-5 dark:border-gray-800 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-3 gap-x-2 gap-y-3 border-b border-gray-200 pb-5 dark:border-gray-800">
         <StatCard 
             icon={Users} 
             value={formatNumber(stats.users)} 
@@ -94,16 +94,9 @@ const AcercaDe = () => {
         <StatCard 
             icon={FileCode} 
             value={formatNumber(stats.mods)}
-            label="Mods Publicados" 
+            label="Mods públicos"
             color={{ bg: 'bg-purple-500', text: 'text-purple-500' }} 
             loading={loadingStats}
-        />
-        <StatCard 
-            icon={Server} 
-            value="99.9%" 
-            label="Activo" 
-            color={{ bg: 'bg-orange-500', text: 'text-orange-500' }} 
-            loading={false} // Uptime suele ser estático o de otro servicio
         />
       </div>
 
@@ -117,42 +110,46 @@ const AcercaDe = () => {
           <div>
             <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
               <Globe className="text-primary-600" />
-              Nuestra Filosofía
+              Qué puedes hacer en BSWorld
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <FeatureItem 
-                icon={Shield} 
-                title="Seguridad Primero" 
-                desc="Analizamos cada archivo en busca de malware. Si no es seguro para nosotros, no lo es para ti." 
+                icon={Search}
+                title="Descubrir contenido"
+                desc="Explora complementos, mapas, minijuegos, modpacks, paquetes y personajes. Filtra por tipo, fecha o popularidad."
               />
               <FeatureItem 
-                icon={Zap} 
-                title="Sin Bloatware" 
-                desc="Descargas directas. Odiamos los acortadores con 50 pop-ups tanto como tú." 
+                icon={Upload}
+                title="Publicar tus mods"
+                desc="Crea publicaciones con créditos, portada, galería, etiquetas y enlaces de descarga. Gestiona borradores y publicaciones desde Mis Mods."
               />
               <FeatureItem 
-                icon={Code} 
-                title="Open Source" 
-                desc="Creemos en la transparencia. Parte de nuestro código está disponible para la comunidad." 
+                icon={Bell}
+                title="Seguir a tus creadores"
+                desc="Consulta perfiles, seguidores y publicaciones, y recibe avisos cuando los usuarios que sigues publiquen contenido público nuevo."
               />
               <FeatureItem 
                 icon={Heart} 
-                title="Comunidad" 
-                desc="Impulsado por creadores apasionados. Todo el contenido es mérito de sus autores." 
+                title="Participar"
+                desc="Comenta, responde, guarda tus mods favoritos con un Me gusta y reconoce a las personas que hicieron posible cada proyecto."
               />
             </div>
+            <p className="mt-4 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+              Las fichas enlazan a archivos de sus autores y servicios externos. Consulta la <InfoLink to="/ayuda">guía de uso</InfoLink> para publicar, descargar y comunicar problemas.
+            </p>
           </div>
 
           {/* Stack Tecnológico */}
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-transparent dark:bg-dark-surface md:p-6">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
-              Stack Tecnológico
+              Cómo funciona la plataforma
             </h3>
             <p className="text-gray-500 dark:text-gray-400 text-sm mb-4 md:mb-6">
-              BSWorld está construido con tecnologías modernas para garantizar velocidad, SEO y una experiencia de usuario fluida (SPA).
+              La web se adapta a móvil y escritorio, incluye modo oscuro, carga progresiva del catálogo, miniaturas optimizadas en WebP y gestión de contenido mediante DataTables.
+              Supabase proporciona la autenticación, la base de datos y las actualizaciones de notificaciones.
             </p>
             <div className="flex flex-wrap gap-2">
-              {['React 18', 'Vite', 'Tailwind CSS', 'Firebase', 'Firestore', 'React Router', 'Lucide Icons', 'Netlify'].map(tech => (
+              {['React 19', 'Vite 7', 'Tailwind CSS 3', 'Supabase', 'React Router 7', 'DataTables', 'Lucide Icons'].map(tech => (
                 <TechBadge key={tech} label={tech} />
               ))}
             </div>
@@ -180,8 +177,8 @@ const AcercaDe = () => {
               <h3 className="text-xl font-black text-gray-900 dark:text-white">Admin BSWorld</h3>
               <p className="text-primary-600 dark:text-primary-400 font-bold text-xs uppercase tracking-widest mb-4">Lead Developer</p>
               
-              <p className="text-gray-500 dark:text-gray-400 text-sm mb-6 italic px-4">
-                "Mi objetivo es crear la plataforma que siempre quise tener cuando empecé a jugar."
+              <p className="text-gray-500 dark:text-gray-400 text-sm mb-6 px-4">
+                Desarrollo y mantenimiento del proyecto BSWorld.
               </p>
 
               <div className="flex justify-center gap-2 flex-wrap">

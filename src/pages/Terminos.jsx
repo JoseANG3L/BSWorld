@@ -1,61 +1,82 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { FileText } from 'lucide-react';
-import InfoPage, { InfoHero, InfoSection } from '../components/InfoPage';
+import InfoPage, { InfoHero, InfoSection, InfoLink } from '../components/InfoPage';
 
 const Terminos = () => (
   <InfoPage>
     <InfoHero
       icon={FileText}
       title="Términos de uso"
-      desc="Condiciones para usar BSWorld. Última actualización: 2026."
+      desc="Condiciones de participación y uso de BSWorld. Actualizado en diciembre de 2026."
     />
     <InfoSection title="1. Qué es BSWorld">
       <p>
-        BSWorld es una plataforma comunitaria para descubrir, compartir y descargar modificaciones
-        (mods) para BombSquad. Al usar la plataforma aceptas estos términos.
+        BSWorld es una plataforma comunitaria para descubrir y compartir complementos, mapas,
+        minijuegos, modpacks, paquetes y personajes de BombSquad. Puedes consultar el catálogo,
+        visitar los perfiles públicos y acceder a sus enlaces de descarga. Al usar BSWorld aceptas estas condiciones.
       </p>
     </InfoSection>
-    <InfoSection title="2. Contenido de los usuarios">
+    <InfoSection title="2. Cuentas y participación">
       <p>
-        Al subir contenido declaras que tienes derecho a compartirlo (es de tu autoría o tienes
-        permiso del autor). El equipo puede poner en revisión, ocultar o eliminar contenido que
-        incumpla las normas, contenga malware, spam o material ilegal.
+        Necesitas una cuenta para publicar, comentar, reaccionar con Me gusta, seguir usuarios
+        y gestionar tus publicaciones. Puedes acceder con correo y contraseña o con los proveedores
+        de inicio de sesión disponibles. Mantén tus datos actualizados y tus credenciales a salvo.
       </p>
       <p>
-        Los mods pertenecen a sus autores. Descargar un mod te da derecho a usarlo, no a
-        redistribuirlo como propio sin permiso. Consulta la página de{' '}
-        <Link to="/licencias" className="text-primary-600 dark:text-primary-400 font-semibold hover:underline">
-          Licencias
-        </Link>
-        .
+        Respeta la identidad y la privacidad de los demás usuarios. La cuenta de BSWorld es independiente de la cuenta del juego.
+        Consulta cómo gestionamos tus datos en <InfoLink to="/privacidad">Privacidad</InfoLink>.
       </p>
     </InfoSection>
-    <InfoSection title="3. Cuentas">
+    <InfoSection title="3. Contenido, créditos y licencias">
       <p>
-        Eres responsable de tu cuenta y de mantener tus credenciales a salvo. No compartas cuentas
-        ni suplantes a otros usuarios. Podemos suspender cuentas que abusen de la plataforma.
+        Publica contenido propio o para el que tengas autorización. Proporciona un título, créditos correctos,
+        información de compatibilidad, imágenes y enlaces que identifiquen el contenido ofrecido.
+        Respeta los derechos de los autores de los archivos, imágenes, vídeos y otros materiales que compartas.
+      </p>
+      <p>
+        Los permisos para instalar, modificar o redistribuir un mod dependen de la licencia y de las condiciones
+        de su autor. Consulta <InfoLink to="/licencias">Licencias</InfoLink> antes de reutilizar contenido de terceros.
       </p>
     </InfoSection>
-    <InfoSection title="4. Uso aceptable">
+    <InfoSection title="4. Publicación, visibilidad y moderación">
       <p>
-        No está permitido subir malware, contenido ilegal, spam, ni acosar a otros usuarios. Los
-        enlaces de descarga deben apuntar al contenido descrito y no a publicidad engañosa.
+        Puedes guardar borradores, editar apartados desde Mis Mods y elegir entre visibilidad pública,
+        privada o no listada. El estado de la publicación y sus permisos determinan quién puede acceder a ella.
+        Las nuevas aportaciones públicas o no listadas de usuarios pasan por revisión.
+      </p>
+      <p>
+        El equipo de administración puede revisar, corregir, cambiar la visibilidad, rechazar o retirar
+        contenido que incumpla estas condiciones. Puedes consultar el estado de tus aportes y sus avisos desde tu cuenta.
       </p>
     </InfoSection>
-    <InfoSection title="5. Disponibilidad">
+    <InfoSection title="5. Uso aceptable">
+      <p>
+        Está prohibido compartir malware, contenido ilícito, enlaces engañosos, spam o material sin autorización,
+        acosar o suplantar a otros usuarios, o manipular los contadores y las funciones de la plataforma.
+        Los enlaces de descarga deben corresponder al contenido descrito.
+      </p>
+    </InfoSection>
+    <InfoSection title="6. Descargas y servicios externos">
+      <p>
+        Las publicaciones pueden incluir archivos, imágenes y vídeos de servicios externos. La disponibilidad de
+        los enlaces y la compatibilidad del contenido dependen de cada autor y proveedor. Comprueba la versión del juego
+        y las instrucciones de instalación antes de usar un mod.
+      </p>
+      <p>
+        La moderación de las fichas no constituye una certificación técnica de los archivos enlazados.
+        Puedes comunicar enlaces rotos, contenido sospechoso o infracciones de autoría desde Contacto.
+      </p>
+    </InfoSection>
+    <InfoSection title="7. Disponibilidad">
       <p>
         BSWorld se ofrece "tal cual", sin garantías de disponibilidad continua. Podemos modificar o
         interrumpir el servicio avisando con antelación razonable cuando sea posible.
       </p>
     </InfoSection>
-    <InfoSection title="6. Contacto">
+    <InfoSection title="8. Contacto">
       <p>
-        Para dudas sobre estos términos usa la página de{' '}
-        <Link to="/contacto" className="text-primary-600 dark:text-primary-400 font-semibold hover:underline">
-          Contacto
-        </Link>
-        .
+        Para dudas sobre estas condiciones, reportes o solicitudes relacionadas con tus publicaciones,
+        utiliza la página de <InfoLink to="/contacto">Contacto</InfoLink>.
       </p>
     </InfoSection>
   </InfoPage>

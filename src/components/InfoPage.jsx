@@ -1,4 +1,12 @@
 import PageHeader from './PageHeader';
+import { Link } from 'react-router-dom';
+
+const LINK_CLASS = 'font-semibold text-primary-600 hover:underline dark:text-primary-400';
+
+export function InfoLink({ to, href, children }) {
+  if (href) return <a href={href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>{children}</a>;
+  return <Link to={to} className={LINK_CLASS}>{children}</Link>;
+}
 
 /** Maquetación compartida para páginas informativas y legales. */
 export const InfoHero = ({ icon, title, desc }) => (

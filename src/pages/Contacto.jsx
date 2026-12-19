@@ -1,18 +1,28 @@
 import React, { useState } from 'react';
 import {
-  Mail, MessageSquare, Send, HelpCircle, CheckCircle,
+  Mail, MessageSquare, Send, HelpCircle,
   User, ChevronDown, ExternalLink
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import InfoPage, { InfoHero } from '../components/InfoPage';
-import { InlinePlaceholder } from '../components/Placeholder';
+import InfoPage, { InfoHero, InfoLink } from '../components/InfoPage';
+
+const CONTACT_EMAIL = 'bsworld.info1@gmail.com';
+const CONTACT_TOPICS = [
+  'Ayuda con mi cuenta',
+  'Error de la plataforma',
+  'Publicación o descarga de un mod',
+  'Reporte de contenido o usuario',
+  'Autoría, copyright o privacidad',
+  'Colaboración',
+  'Otro'
+];
 
 // --- COMPONENTE: TARJETA DE CONTACTO RÁPIDO ---
 const ContactOption = ({ icon: Icon, title, value, link, color, description }) => (
   <a 
     href={link}
-    target="_blank"
-    rel="noreferrer"
+    target={link.startsWith('mailto:') ? undefined : '_blank'}
+    rel="noopener noreferrer"
     className="group flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-transparent dark:bg-dark-surface md:p-6 hover:border-primary-400 dark:hover:bg-white/10"
   >
     <div className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white", color)}>
@@ -56,31 +66,43 @@ const FAQItem = ({ question, answer }) => {
 };
 
 // --- COMPONENTE: INPUT CON ICONO ---
-const InputGroup = ({ icon: Icon, ...props }) => (
-  <div className="relative group">
-    <div className="pointer-events-none absolute left-3 top-2.5 text-gray-400 group-focus-within:text-primary-500 transition-colors">
-      {React.createElement(Icon, { size: 20, "aria-hidden": true })}
+const InputGroup = ({ icon: Icon, label, ...props }) => (
+  <label className="block">
+    <span className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">{label}</span>
+    <div className="relative group">
+      <div className="pointer-events-none absolute left-3 top-2.5 text-gray-400 group-focus-within:text-primary-500 transition-colors">
+        {React.createElement(Icon, { size: 20, "aria-hidden": true })}
+      </div>
+      <input
+        {...props}
+        className="search-field w-full bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 dark:bg-dark-bg dark:text-white placeholder:text-gray-400"
+      />
     </div>
-    <input 
-      {...props}
-      className="search-field w-full bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 dark:bg-dark-bg dark:text-white placeholder:text-gray-400"
-    />
-  </div>
+  </label>
 );
 
 const Contacto = () => {
-  const [formStatus, setFormStatus] = useState('idle');
+  const [prepared, setPrepared] = useState(false);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setFormStatus('submitting');
-    setTimeout(() => setFormStatus('success'), 2000);
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const subject = 'BSWorld - ' + fields.get('topic');
+    const body = [
+      'Nombre: ' + String(fields.get('name')).trim(),
+      'Correo de contacto: ' + String(fields.get('email')).trim(),
+      '',
+      String(fields.get('message')).trim()
+    ].join('\n');
+
+    setPrepared(true);
+    window.location.href = 'mailto:' + CONTACT_EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
   };
 
   return (
     <InfoPage wide>
-      <InfoHero icon={Mail} title="Hablemos de Mods"
-        desc="¿Tienes una idea brillante, encontraste un bug o simplemente quieres saludar? Estamos aquí para escucharte." />
+      <InfoHero icon={Mail} title="Contacto"
+        desc="Contacta con BSWorld para resolver problemas de cuenta, publicaciones, enlaces de descarga, reportes de contenido o consultas sobre privacidad y autoría." />
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
         
@@ -88,76 +110,60 @@ const Contacto = () => {
         <div className="lg:col-span-7">
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-transparent dark:bg-dark-surface md:p-6">
             
-            {formStatus === 'success' ? (
-              <div className="h-96 flex flex-col items-center justify-center text-center animate-fade-in-up">
-                <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-green-500/20">
-                  <CheckCircle size={40} />
-                </div>
-                <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">¡Mensaje Enviado!</h3>
-                <p className="text-gray-500 dark:text-gray-400 mb-8 max-w-xs mx-auto">
-                  Gracias por contactarnos. Nuestro equipo revisará tu mensaje y te responderá en menos de 24 horas.
-                </p>
-                <button 
-                  onClick={() => setFormStatus('idle')}
-                  className="px-8 py-3 rounded-xl bg-gray-100 dark:bg-[#1D1F23] text-gray-700 dark:text-gray-300 font-bold hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Enviar otro mensaje
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3 md:gap-6 relative z-10">
+              <form onSubmit={handleSubmit} onChange={() => setPrepared(false)} className="flex flex-col gap-3 md:gap-4 relative z-10">
                 <div>
                     <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                        Envíanos un mensaje
+                        Prepara tu consulta
                     </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Completa el formulario y te responderemos pronto.</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Completa los datos para abrir un borrador en tu aplicación de correo y enviarlo a BSWorld.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-5">
-                  <InputGroup icon={User} type="text" required placeholder="Tu Nombre" />
-                  <InputGroup icon={Mail} type="email" required placeholder="tu@email.com" />
+                  <InputGroup icon={User} label="Nombre o usuario" name="name" type="text" required autoComplete="name" placeholder="Tu nombre" />
+                  <InputGroup icon={Mail} label="Correo de contacto" name="email" type="email" required autoComplete="email" placeholder="tu@email.com" />
                 </div>
 
-                <div className="relative group">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">Motivo de contacto</span>
+                  <div className="relative group">
                     <div className="pointer-events-none absolute left-3 top-2.5 text-gray-400">
                         <HelpCircle size={20} />
                     </div>
-                    <select aria-label="Motivo de contacto" className="search-field w-full cursor-pointer appearance-none bg-gray-50 px-10 py-2.5 text-sm text-gray-900 dark:bg-dark-bg dark:text-white">
-                        <option>Soporte Técnico</option>
-                        <option>Reportar un Bug</option>
-                        <option>Subir mi Mod</option>
-                        <option>Colaboración</option>
-                        <option>Otro</option>
+                    <select name="topic" required className="search-field w-full cursor-pointer appearance-none bg-gray-50 px-10 py-2.5 text-sm text-gray-900 dark:bg-dark-bg dark:text-white">
+                        {CONTACT_TOPICS.map(topic => <option key={topic}>{topic}</option>)}
                     </select>
                     <ChevronDown className="absolute right-3 top-3 text-gray-400 pointer-events-none" size={18} />
-                </div>
+                  </div>
+                </label>
 
-                <div className="relative group">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">Mensaje</span>
+                  <div className="relative group">
                     <div className="pointer-events-none absolute left-3 top-2.5 text-gray-400 group-focus-within:text-primary-500 transition-colors">
                         <MessageSquare size={20} />
                     </div>
                     <textarea 
-                        rows="5" required 
-                        placeholder="Cuéntanos los detalles..." 
+                        name="message" rows="5" required
+                        placeholder="Describe el problema e incluye el enlace del mod o la página, si corresponde."
                         className="search-field w-full bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 dark:bg-dark-bg resize-y dark:text-white placeholder:text-gray-400"
                     ></textarea>
-                </div>
+                  </div>
+                </label>
+
+                <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">Incluye los pasos para reproducir un error o el nombre del usuario afectado. Evita enviar contraseñas o códigos de acceso.</p>
 
                 <button 
                   type="submit"
-                  disabled={formStatus === 'submitting'}
-                  className={clsx(
-                    "min-h-10 rounded-xl px-5 text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors sm:self-start",
-                    formStatus === 'submitting' 
-                      ? "bg-gray-400 cursor-not-allowed" 
-                      : "bg-primary-600 hover:bg-primary-700"
-                  )}
+                  className="min-h-10 rounded-xl bg-primary-600 px-5 text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors hover:bg-primary-700 sm:self-start"
                 >
-                  {formStatus === 'submitting' ? <InlinePlaceholder size={20} /> : <Send size={20} />}
-                  {formStatus === 'submitting' ? 'Enviando...' : 'Enviar Mensaje'}
+                  <Send size={17} aria-hidden="true" /> Abrir borrador de correo
                 </button>
+                {prepared && (
+                  <p role="status" className="rounded-lg bg-primary-50 p-3 text-sm text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+                    Revisa el borrador en tu aplicación de correo y envíalo. Si tu navegador no abre el correo, puedes escribir directamente a {CONTACT_EMAIL}.
+                  </p>
+                )}
               </form>
-            )}
           </div>
         </div>
 
@@ -170,16 +176,16 @@ const Contacto = () => {
               icon={MessageSquare} 
               title="Discord" 
               value="Unirse a la Comunidad" 
-              description="Chat en vivo, soporte rápido y eventos comunitarios."
+              description="Comparte dudas, solicita ayuda y conversa con otros miembros de la comunidad."
               link="https://discord.com/invite/uvzub83GcP"
               color="bg-[#5865F2]"
             />
             <ContactOption 
               icon={Mail} 
               title="Correo Electrónico" 
-              value="bsworld.info1@gmail.com" 
-              description="Para temas de negocios, copyright o consultas formales."
-              link="mailto:bsworld.info1@gmail.com"
+              value={CONTACT_EMAIL}
+              description="Soporte de cuentas y publicaciones, reportes de autoría y consultas de privacidad."
+              link={'mailto:' + CONTACT_EMAIL}
               color="bg-gradient-to-br from-pink-500 to-rose-500"
             />
           </div>
@@ -194,21 +200,18 @@ const Contacto = () => {
             <div className="flex flex-col">
                 <FAQItem 
                   question="¿Cómo subo mis mods?"
-                  answer="Actualmente la subida es por revisión manual. Envíanos un correo o ticket en Discord con el link de descarga (Mediafire/Drive) y capturas."
+                  answer="Inicia sesión y pulsa Subir. Completa los datos de tu mod, añade las imágenes y los enlaces de descarga y elige su visibilidad. Puedes consultar el estado desde Mis Mods."
                 />
                 <FAQItem 
-                  question="¿Los mods tienen virus?"
-                  answer="Absolutamente no. Revisamos y escaneamos cada archivo manualmente antes de publicarlo en la plataforma para garantizar tu seguridad."
+                  question="¿Cómo reporto un enlace roto o archivo sospechoso?"
+                  answer="Envía el enlace de la ficha, la etiqueta de descarga y una descripción del problema. Los archivos proceden de servicios externos."
                 />
                 <FAQItem 
-                  question="¿Es gratis?"
-                  answer="Sí, BSWorld es un proyecto comunitario y siempre será 100% gratuito para descargar y compartir contenido."
+                  question="¿Dónde gestiono mi cuenta?"
+                  answer="Puedes editar tu perfil, avatar, redes sociales y contraseña desde Configuración. Contacta por correo si necesitas ayuda con el acceso o la eliminación de tus datos."
                 />
-                {/* <FAQItem 
-                  question="¿Puedo ser moderador?"
-                  answer="Abrimos convocatorias cada cierto tiempo en nuestro Discord. ¡Mantente atento a los anuncios!"
-                /> */}
             </div>
+            <div className="pt-3 text-sm"><InfoLink to="/ayuda">Ver más respuestas en Ayuda</InfoLink></div>
           </div>
 
         </div>

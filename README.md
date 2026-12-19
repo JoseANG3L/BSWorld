@@ -41,8 +41,13 @@ The application expects its Supabase tables and authentication providers to be c
 5. `migrations/public_catalog_performance.sql` adds the read-only catalog search and statistics views.
 6. `migrations/follow_publications.sql` enables notifications for followers when a mod becomes public for the first time.
 7. `migrations/download_count_concurrency.sql` keeps download counters consistent during concurrent content edits and downloads.
+8. `migrations/user_email_privacy.sql` restricts profile reads to public fields for anonymous and authenticated clients, keeping email addresses out of Data API queries.
 
-Configure the authentication providers and allowed redirect URLs in the Supabase dashboard. The frontend uses Supabase's anon key; row-level security policies must remain enabled for protected data.
+Deploy the frontend with explicit profile-column selections before applying the last migration to an existing project. To verify it, use an anonymous or authenticated client to query `users(id, username, avatar)`, which should succeed, and `users(email)`, which should return a permission error. The email of a signed-in account remains available through Supabase Auth.
+
+Configure the Google, GitHub and Discord authentication providers in the Supabase dashboard. In Authentication > URL Configuration, allow `http://localhost:5173/**` for local development and the corresponding application URLs for production. OAuth returns users to the page they were visiting before signing in. The frontend uses Supabase's anon key; row-level security policies must remain enabled for protected data.
+
+Each OAuth provider must register the callback URL supplied by Supabase, `https://<project-ref>.supabase.co/auth/v1/callback`. The Discord Developer Portal requires an exact match in OAuth2 > Redirects and the same application's client ID and secret in Supabase. Keep the client secret in Supabase's provider settings.
 
 ## Available commands
 

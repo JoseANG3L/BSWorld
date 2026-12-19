@@ -414,7 +414,7 @@ const CommentSection = ({ contentId }) => {
         {heading}
       </h3>
       {view === 'inline' ? thread : (
-        <div className="relative flex min-h-11 flex-row-reverse items-center gap-2 rounded-xl bg-white px-3 py-2 dark:bg-[#1e1e1e]">
+        <div className="relative flex min-h-11 flex-row-reverse items-center gap-2 rounded-xl bg-white px-3 py-2 dark:bg-[#1e1e1e] border border-gray-300 dark:border-transparent">
           <button ref={triggerRef} type="button" aria-haspopup="dialog" aria-expanded={isOpen}
             aria-label={loading ? 'Abrir comentarios' : `Abrir comentarios (${comments.length})`}
             onClick={() => setView('dialog')}

@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { CARD_COLUMNS, catalogStamp, isCatalogVersionCurrent, clearCatalogPages, isMissingView, literalPattern, readPublicRows } from './catalog';
 import { withDownloadId } from '../utils/downloadId';
 import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
+import { PUBLIC_USER_COLUMNS } from '../config/publicUserFields';
 
 // --- SISTEMA DE CACHÉ ---
 const userCache = Object.create(null);
@@ -616,11 +617,11 @@ async function flushProfiles() {
     const batch = entries.slice(start, start + 50);
     const ids = batch.map(([id]) => id);
     try {
-      let response = await supabase.from('users').select('*').in('id', ids);
+      let response = await supabase.from('users').select(PUBLIC_USER_COLUMNS).in('id', ids);
       // Algunas publicaciones antiguas guardan el nombre en lugar del UUID.
       if (response.error?.code === '22P02') {
         const valid = ids.filter(id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
-        if (valid.length && valid.length < ids.length) response = await supabase.from('users').select('*').in('id', valid);
+        if (valid.length && valid.length < ids.length) response = await supabase.from('users').select(PUBLIC_USER_COLUMNS).in('id', valid);
       }
       response.data?.forEach(cacheProfile);
     } catch (error) {
@@ -651,7 +652,7 @@ export const getUserByUsername = async (username) => {
 
   const { data, error } = await supabase.
     from('users')
-    .select('*')
+    .select(PUBLIC_USER_COLUMNS)
     .ilike('username', username)
     .maybeSingle();
 
@@ -663,7 +664,7 @@ export const getUserByUsername = async (username) => {
 };
 
 export const getAllUsers = async () => {
-  const { data, error } = await supabase.from('users').select('*').order('createdat', { ascending: false });
+  const { data, error } = await supabase.from('users').select('id,username,avatar,role,createdat').order('createdat', { ascending: false });
   return error ? [] : data;
 };
 

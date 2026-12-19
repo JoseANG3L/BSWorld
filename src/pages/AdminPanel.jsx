@@ -20,7 +20,7 @@ const AdminPanel = () => {
     try {
       const [contentData, users, likes, comments] = await Promise.all([
         getAdminContent(),
-        supabase.from('users').select('*', { count: 'exact', head: true }),
+        supabase.from('users').select('id', { count: 'exact', head: true }),
         supabase.from('likes').select('*', { count: 'exact', head: true }),
         supabase.from('comments').select('*', { count: 'exact', head: true })
       ]);

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HelpCircle, ChevronDown, Download, Upload, User, ShieldCheck, MessageSquare } from 'lucide-react';
+import { HelpCircle, ChevronDown, Download, Upload, User, ShieldCheck, MessageSquare, Search, Edit, Eye, Bell, Users, Settings } from 'lucide-react';
 import { clsx } from 'clsx';
 import InfoPage, { InfoHero, InfoSection } from '../components/InfoPage';
 import { FEATURES } from '../config/features';
@@ -9,32 +9,67 @@ const FAQS = [
   {
     icon: Download,
     q: '¿Cómo descargo un mod?',
-    a: 'Entra a la página del contenido y pulsa el botón Descargar. Si hay varias versiones (por API de BombSquad), elige la que coincida con tu versión del juego. Las descargas son gratuitas y no requieren cuenta.',
+    a: 'Abre la ficha del mod, consulta su descripción y elige un enlace de la sección Descargas. Se abrirá el servicio donde el autor aloja el archivo. Puedes descargar contenido público sin iniciar sesión.',
+  },
+  {
+    icon: Search,
+    q: '¿Cómo encuentro un mod o un creador?',
+    a: 'Explora las categorías desde Mods o usa la búsqueda general para encontrar contenido y usuarios. Puedes filtrar por tipo y ordenar por fecha, nombre, vistas o descargas. Pulsa Ver más contenido para continuar explorando el catálogo.',
+  },
+  {
+    icon: Download,
+    q: '¿Qué significan las etiquetas de descarga?',
+    a: 'Las etiquetas API identifican la compatibilidad indicada por el creador. Por ejemplo, hay etiquetas API 9 para 1.7.44+ y 1.7.37+, API 8 para 1.7.20+, API 7 para 1.7.5+, y opciones para versiones anteriores. También existen etiquetas por plataforma y nombres personalizados. Consulta siempre las indicaciones de instalación del autor.',
   },
   {
     icon: Upload,
     q: '¿Cómo subo mi mod?',
-    a: 'Pulsa Subir en la barra superior e inicia sesión si no lo has hecho. Completa título, imagen, creadores y al menos un enlace de descarga. Si el contenido ya está publicado, tu edición pasará por revisión antes de verse reflejada.',
+    a: 'Inicia sesión y pulsa Subir en la barra superior o en el menú inferior móvil. Completa los pasos de nombre, tipo, créditos, descripción, multimedia, descargas, etiquetas y visibilidad. El título, la portada y al menos un creador son obligatorios. Revisa el resumen y publica o guarda un borrador.',
   },
   {
     icon: User,
     q: '¿Necesito una cuenta?',
-    a: 'Para descargar no. Para subir contenido, comentar, dar likes o seguir usuarios sí necesitas registrarte. Puedes hacerlo con correo o con Google, GitHub o Discord.',
+    a: 'Puedes consultar y descargar contenido público como visitante. Para publicar, comentar, dar Me gusta, seguir usuarios o consultar tus notificaciones necesitas una cuenta. Puedes registrarte con correo y contraseña o iniciar sesión con Google, GitHub o Discord.',
   },
   {
     icon: ShieldCheck,
-    q: '¿Por qué mi contenido está "en revisión"?',
-    a: 'Todo contenido nuevo o editado pasa por revisión del equipo para verificar que cumple las normas (sin malware, contenido propio o con permiso, descripción clara). Normalmente se resuelve en poco tiempo y recibes una notificación con el resultado.',
+    q: '¿Qué significan los estados de mis publicaciones?',
+    a: 'Un borrador está pendiente de publicación. Un mod público o no listado nuevo de un usuario pasa a revisión antes de ser aceptado. El contenido privado puede guardarse directamente. Los administradores gestionan las revisiones y los cambios de estado. Consulta el resultado en Mis Mods y tus notificaciones.',
+  },
+  {
+    icon: Eye,
+    q: '¿Cuál es la diferencia entre Público, Privado y No listado?',
+    a: 'El contenido público aceptado aparece en el catálogo. El privado se reserva al usuario que lo publicó y a los administradores. No listado excluye el contenido del catálogo y está pensado para compartirlo mediante su enlace, sujeto a los permisos y al estado de la publicación.',
+  },
+  {
+    icon: Edit,
+    q: '¿Cómo edito un mod publicado?',
+    a: 'Entra en Mis Mods, pulsa Editar y usa Cambiar en el apartado que quieras modificar. Guarda cada apartado por separado. La fecha de creación se conserva y se registra la última modificación. Las publicaciones aceptadas conservan su estado al editarse; el contenido pendiente sigue el flujo de revisión.',
+  },
+  {
+    icon: Download,
+    q: '¿Qué pasa si cambio un enlace de descarga?',
+    a: 'Puedes editar la etiqueta o la URL de una descarga existente y conservar su contador. Al eliminar una descarga y añadir otra, el nuevo elemento tiene su propio contador. El total del mod se calcula a partir de sus descargas vigentes.',
+  },
+  {
+    icon: Users,
+    q: '¿Cómo sigo a un creador?',
+    a: 'Abre su perfil y pulsa Seguir. Desde Seguidores o Seguidos puedes buscar usuarios por su nombre y gestionar a quién sigues. Recibirás notificaciones cuando una persona a la que sigues publique por primera vez un mod público.',
+  },
+  {
+    icon: Bell,
+    q: '¿Cómo funcionan las notificaciones?',
+    a: 'La campana muestra tus avisos de publicaciones, actividad de tus mods y cambios de estado. En Notificaciones puedes buscar, filtrar por fecha o lectura, marcar avisos como leídos y eliminarlos.',
+  },
+  {
+    icon: Settings,
+    q: '¿Dónde cambio mi avatar o los datos de mi perfil?',
+    a: 'Abre el menú de tu cuenta y selecciona Configuración. Allí puedes cambiar tu nombre de usuario, descripción, avatar, redes sociales y contraseña. Para consultas sobre la eliminación completa de cuenta o datos, utiliza Contacto.',
   },
   {
     icon: MessageSquare,
     q: '¿Cómo reporto un problema con un mod o un usuario?',
-    a: 'Usa la página de Contacto describiendo el problema e indicando el enlace del contenido o el nombre del usuario. Revisamos todos los reportes.',
-  },
-  {
-    icon: Download,
-    q: '¿Qué significan las etiquetas API 9, API 8...?',
-    a: 'Indican la versión de la API de BombSquad con la que funciona cada descarga. Usa la que coincida con tu juego: por ejemplo API 9 para 1.7.44+. Si no estás seguro, prueba con la más reciente.',
+    a: 'Usa Contacto o el Discord de BSWorld. Indica el enlace de la ficha, el nombre del usuario y los detalles del problema. Para errores de la web, incluye el dispositivo, el navegador y los pasos para reproducir el fallo.',
   },
 ];
 
@@ -66,7 +101,7 @@ const Ayuda = () => {
       <InfoHero
         icon={HelpCircle}
         title="Ayuda"
-        desc="Respuestas a las preguntas más frecuentes sobre BSWorld."
+        desc="Guía para descubrir mods, publicar contenido, gestionar tu cuenta y participar en BSWorld."
       />
       <div className="mb-6 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-transparent dark:bg-dark-surface">
         {FAQS.map((f, i) => (
@@ -95,7 +130,7 @@ const Ayuda = () => {
               , donde otros usuarios y el equipo pueden ayudarte.
             </>
           ) : (
-            ' y el equipo te responderá lo antes posible.'
+            ' para recibir ayuda.'
           )}
         </p>
       </InfoSection>
