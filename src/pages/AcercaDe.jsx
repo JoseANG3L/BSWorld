@@ -145,11 +145,11 @@ const AcercaDe = () => {
               Cómo funciona la plataforma
             </h3>
             <p className="text-gray-500 dark:text-gray-400 text-sm mb-4 md:mb-6">
-              La web se adapta a móvil y escritorio, incluye modo oscuro, carga progresiva del catálogo, miniaturas optimizadas en WebP y gestión de contenido mediante DataTables.
+              La web se adapta a móvil y escritorio, incluye modo oscuro, carga progresiva del catálogo, miniaturas optimizadas en WebP y gestión de contenido con filtros y acciones en tablas.
               Supabase proporciona la autenticación, la base de datos y las actualizaciones de notificaciones.
             </p>
             <div className="flex flex-wrap gap-2">
-              {['React 19', 'Vite 7', 'Tailwind CSS 3', 'Supabase', 'React Router 7', 'DataTables', 'Lucide Icons'].map(tech => (
+              {['React 19', 'Vite 7', 'Tailwind CSS 3', 'Supabase', 'React Router 7', 'Lucide Icons'].map(tech => (
                 <TechBadge key={tech} label={tech} />
               ))}
             </div>

@@ -8,7 +8,6 @@ const LIBRARIES = [
   { name: 'Vite', license: 'MIT', href: 'https://github.com/vitejs/vite' },
   { name: 'Tailwind CSS', license: 'MIT', href: 'https://github.com/tailwindlabs/tailwindcss' },
   { name: 'Supabase JavaScript', license: 'MIT', href: 'https://github.com/supabase/supabase-js' },
-  { name: 'DataTables y DataTables React', license: 'MIT', href: 'https://datatables.net/license/mit' },
   { name: 'Lucide React', license: 'ISC', href: 'https://github.com/lucide-icons/lucide' },
   { name: 'React Icons', license: 'MIT (biblioteca)', href: 'https://react-icons.github.io/react-icons/' },
   { name: 'React Markdown', license: 'MIT', href: 'https://github.com/remarkjs/react-markdown' },

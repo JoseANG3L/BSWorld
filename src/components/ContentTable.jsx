@@ -14,8 +14,6 @@ import PlaceholderImage from './PlaceholderImage';
 import PageHeader from './PageHeader';
 import { formatContentDate } from '../utils/contentDate';
 import { getTotalDownloads } from '../utils/downloadCount';
-import ContentDataTable from './ContentDataTable';
-import { getTableOrder } from '../utils/contentTableOrder';
 import FilterOptionButton, { FilterLeadingIcon } from './FilterOptionButton';
 import { getSortFilterIcon, getTypeFilterProps, getVisibilityFilterProps, getStatusFilterProps } from '../config/filterIcons';
 
@@ -337,32 +335,11 @@ const ContentTable = ({
       if (orden === 'mas_descargas') {
         return getTotalDownloads(b.descargas) - getTotalDownloads(a.descargas);
       }
-      if (orden.startsWith('columna:')) {
-        const [column, direction] = getTableOrder(orden);
-        const value = item => {
-          switch (column) {
-            case 'category': return item.tipo || '';
-            case 'creator': return item.creadores?.[0]?.nombre || item.creadores?.[0]?.username || 'N/A';
-            case 'aporte': return usernames[item.creditos?.[0]?.uid || item.aporte?.uid || item.aporte] || 'N/A';
-            case 'visibility': return item.visibilidad || 'publico';
-            case 'views': return Number(item.vistas) || 0;
-            case 'likes': return Number(item.likes_count) || 0;
-            case 'comments': return Number(commentCounts[item.id]) || 0;
-            case 'downloads': return getTotalDownloads(item.descargas);
-            case 'status': return item.estado || item.status || 'borrador';
-            default: return '';
-          }
-        };
-        const first = value(a);
-        const second = value(b);
-        const comparison = typeof first === 'number' ? first - second : String(first).localeCompare(String(second));
-        return direction === 'asc' ? comparison : -comparison;
-      }
       return 0;
     });
 
     return resultado;
-  }, [data, busqueda, selectedTypes, selectedVisibilidad, selectedStatus, orden, commentCounts, usernames]);
+  }, [data, busqueda, selectedTypes, selectedVisibilidad, selectedStatus, orden]);
 
   // Funciones para selección múltiple
   const toggleSelect = (id) => {
@@ -1089,28 +1066,271 @@ const ContentTable = ({
             </div>
           </div>
         )}
-        <div className={clsx(mobileCardLayout && "hidden lg:block")}>
-          <ContentDataTable
-            items={filteredData}
-            columns={columns}
-            actions={actions}
-            selection={selectedIds}
-            onSelect={toggleSelect}
-            onSelectAll={toggleSelectAll}
-            isAllSelected={isAllSelected}
-            isSomeSelected={isSomeSelected}
-            onEditCreator={openEditModal}
-            onDelete={onDelete}
-            updatingId={updatingId}
-            comments={commentCounts}
-            usernames={usernames}
-            categories={CATEGORIAS}
-            visibilityConfig={getVisibilityConfig}
-            statusConfig={getStatusConfig}
-            formatNumber={formatNumber}
-            orderMode={orden}
-            onOrderChange={setOrden}
-          />
+        <div className={clsx("overflow-x-auto", mobileCardLayout && "hidden lg:block")}>
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="text-gray-500 dark:text-gray-500 text-[10px] font-bold uppercase tracking-wider border-b border-gray-300 dark:border-gray-800">
+                <th className="p-3 text-center w-10">
+                  <button
+                    type="button"
+                    onClick={toggleSelectAll}
+                    aria-label={isAllSelected ? 'Quitar selección de todos los mods' : 'Seleccionar todos los mods'}
+                    className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
+                  >
+                    {isAllSelected ? (
+                      <CheckSquare size={16} className="text-primary-600 dark:text-primary-400" />
+                    ) : isSomeSelected ? (
+                      <div className="w-4 h-4 border-2 border-primary-600 dark:border-primary-400 rounded bg-primary-200 dark:bg-primary-800 flex items-center justify-center">
+                        <div className="w-2 h-2 bg-primary-600 dark:bg-primary-400 rounded-sm"></div>
+                      </div>
+                    ) : (
+                      <Square size={16} className="text-gray-400" />
+                    )}
+                  </button>
+                </th>
+                {columns.image && <th className="p-3 text-center">Imagen</th>}
+                {columns.title && <th className="p-3">Título</th>}
+                {columns.category && <th className="p-3 text-center">Categoría</th>}
+                {columns.creator && <th className="p-3 text-center">Creador</th>}
+                {columns.aporte && <th className="p-3 text-center">Aporte</th>}
+                {columns.visibility && <th className="p-3 text-center">Visibilidad</th>}
+                {columns.date && <th className="p-3 text-center">Fecha</th>}
+                {columns.views && <th className="p-3 text-center">Visualizaciones</th>}
+                {columns.likes && <th className="p-3 text-center">Likes</th>}
+                {columns.comments && <th className="p-3 text-center">Comentarios</th>}
+                {columns.downloads && <th className="p-3 text-center">Descargas</th>}
+                {columns.status && <th className="p-3 text-center">Estado</th>}
+                {columns.actions && <th className="p-3 text-center">Acciones</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs">
+              {filteredData.map((item) => {
+                const estado = item.estado || item.status || 'borrador';
+                const visibilidad = item.visibilidad || 'publico';
+                const statusConfig = getStatusConfig(estado);
+                const visibilityConfig = getVisibilityConfig(visibilidad);
+                const totalDownloads = getTotalDownloads(item.descargas);
+                const mainImage = item.imagen || (item.imagenes && item.imagenes[0]) || null;
+                return (
+                  <tr key={item.id} className={`hover:bg-gray-50 dark:hover:bg-gray-900/30 transition-colors ${selectedIds.includes(item.id) ? 'bg-primary-50 dark:bg-primary-900/10' : ''}`}>
+                    {/* Checkbox de selección */}
+                    <td className="p-3 text-center w-10">
+                      <button
+                        type="button"
+                        onClick={() => toggleSelect(item.id)}
+                        aria-label={selectedIds.includes(item.id) ? 'Deseleccionar mod' : 'Seleccionar mod'}
+                        aria-pressed={selectedIds.includes(item.id)}
+                        className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
+                      >
+                        {selectedIds.includes(item.id) ? (
+                          <CheckSquare size={16} className="text-primary-600 dark:text-primary-400" />
+                        ) : (
+                          <Square size={16} className="text-gray-400" />
+                        )}
+                      </button>
+                    </td>
+                    {/* Imagen principal */}
+                    {columns.image && (
+                      <td className="p-3 w-20">
+                        <Link to={`/view/${item.id}`}>
+                          <div
+                            className="relative w-16 h-10 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900 flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-primary-500 transition-all"
+                          >
+                          {mainImage ? (
+                            <PlaceholderImage
+                              src={mainImage}
+                              alt={item.titulo}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-gray-400">
+                              <Layers size={16} />
+                            </div>
+                          )}
+                        </div>
+                        </Link>
+                      </td>
+                    )}
+
+                    {/* Título */}
+                    {columns.title && (
+                      <td className="p-3">
+                        <Link to={`/view/${item.id}`}>
+                          <div
+                            className="font-semibold text-gray-900 dark:text-white truncate max-w-[200px] cursor-pointer hover:text-primary-600 dark:hover:text-primary-400 hover:underline"
+                          >
+                            {item.titulo || 'Sin título'}
+                          </div>
+                        </Link>
+                      </td>
+                    )}
+
+                    {/* Categoría */}
+                    {columns.category && (
+                      <td className="p-3 text-center">
+                        {(() => {
+                          const categoriaInfo = CATEGORIAS[item.tipo] || { nombre: item.tipo || 'Complemento', icon: null, color: 'text-gray-500', borderColor: 'border-gray-300' };
+                          const CategoriaIcon = categoriaInfo.icon;
+                          return (
+                            <div className="flex items-center justify-center gap-1.5">
+                              {CategoriaIcon && <CategoriaIcon size={14} className={categoriaInfo.color} />}
+                              <span className={`text-xs font-semibold capitalize ${categoriaInfo.color}`}>
+                                {categoriaInfo.nombre}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                      </td>
+                    )}
+
+                    {/* Creador */}
+                    {columns.creator && (
+                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
+                        <button
+                          type="button"
+                          className="truncate max-w-[120px] hover:text-primary-600 dark:hover:text-primary-400"
+                          onClick={() => openEditModal(item, 'creador')}
+                          title="Clic para editar creador"
+                        >
+                          {item.creadores?.[0]?.nombre || item.creadores?.[0]?.username || 'N/A'}
+                        </button>
+                      </td>
+                    )}
+
+                    {/* Aporte */}
+                    {columns.aporte && (
+                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
+                        <div className="truncate max-w-[120px]">
+                          {(() => {
+                            const userId = item.creditos?.[0]?.uid || item.aporte?.uid || item.aporte;
+                            return usernames[userId] || 'N/A';
+                          })()}
+                        </div>
+                      </td>
+                    )}
+
+                    {/* Visibilidad */}
+                    {columns.visibility && (
+                      <td className="p-3 text-center">
+                        <span
+                          className={`text-xs font-medium ${visibilityConfig.style}`}
+                        >
+                          {visibilityConfig.label}
+                        </span>
+                      </td>
+                    )}
+
+                    {/* Fecha */}
+                    {columns.date && (
+                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
+                        {formatContentDate(item.creado)}
+                      </td>
+                    )}
+
+                    {/* Visualizaciones */}
+                    {columns.views && (
+                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
+                        <div className="flex items-center justify-center gap-1">
+                          <Eye size={12} />
+                          {formatNumber(item.vistas || 0)}
+                        </div>
+                      </td>
+                    )}
+
+                    {/* Likes */}
+                    {columns.likes && (
+                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
+                        <div className="flex items-center justify-center gap-1">
+                          <Heart size={12} />
+                          {formatNumber(item.likes_count || 0)}
+                        </div>
+                      </td>
+                    )}
+
+                    {/* Comentarios */}
+                    {columns.comments && (
+                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
+                        <div className="flex items-center justify-center gap-1">
+                          <MessageCircle size={12} />
+                          {formatNumber(commentCounts[item.id] || 0)}
+                        </div>
+                      </td>
+                    )}
+
+                    {/* Descargas */}
+                    {columns.downloads && (
+                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
+                        <div className="flex items-center justify-center gap-1">
+                          <Download size={12} />
+                          {formatNumber(totalDownloads)}
+                        </div>
+                      </td>
+                    )}
+
+                    {/* Estado */}
+                    {columns.status && (
+                      <td className="p-3 text-center">
+                        {updatingId === item.id ? (
+                          <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-gray-400 py-1">
+                            <InlinePlaceholder size={12} /> Procesando...
+                          </div>
+                        ) : (
+                          <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${statusConfig.style}`}>
+                            {statusConfig.label}
+                          </span>
+                        )}
+                      </td>
+                    )}
+
+                    {/* Acciones */}
+                    {columns.actions && (
+                      <td className="p-3 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          {actions.view && (
+                            <Link
+                              to={`/view/${item.id}`}
+                              className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-lg transition-colors"
+                              title="Ver"
+                              aria-label={`Ver ${item.titulo || 'mod'}`}
+                            >
+                              <Eye size={18} strokeWidth={2} />
+                            </Link>
+                          )}
+                          {actions.edit && (
+                            <Link
+                              to={`/edit/${item.id}`}
+                              className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
+                              title="Editar"
+                              aria-label={`Editar ${item.titulo || 'mod'}`}
+                            >
+                              <Edit3 size={18} strokeWidth={2} />
+                            </Link>
+                          )}
+                          {actions.delete && (
+                            <button
+                              type="button"
+                              onClick={() => onDelete && onDelete(item.id, item.titulo)}
+                              disabled={updatingId === item.id}
+                              className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors disabled:opacity-50"
+                              title="Eliminar"
+                              aria-label={`Eliminar ${item.titulo || 'mod'}`}
+                            >
+                              {updatingId === item.id ? (
+                                <InlinePlaceholder size={18} />
+                              ) : (
+                                <Trash2 size={18} strokeWidth={2} />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
         </>
       )}
