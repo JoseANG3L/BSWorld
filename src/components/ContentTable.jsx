@@ -6,11 +6,12 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { Edit3, Trash2, Search, ChevronDown, X, Eye, Heart, MessageCircle, Layers, CheckCircle, XCircle, CheckSquare, Square, Download, Wrench, Map, Gamepad2, Boxes, Package, User, MoreVertical } from 'lucide-react';
-import { getCommentCountByContent, getUserPublicProfile, updateContent, searchUsers, deleteContent } from '../services/api';
+import { getCommentCountByContent, getUserPublicProfile, updateContent, deleteContent } from '../services/api';
 import { clsx } from 'clsx';
-import { ListSkeleton, PageSkeleton } from './LoadingSkeletons';
+import { PageSkeleton } from './LoadingSkeletons';
 import { InlinePlaceholder } from './Placeholder';
 import PlaceholderImage from './PlaceholderImage';
+import CreatorsInput from './CreatorsInput';
 import PageHeader from './PageHeader';
 import { formatContentDate } from '../utils/contentDate';
 import { getTotalDownloads } from '../utils/downloadCount';
@@ -28,6 +29,17 @@ const CATEGORIAS = {
 
 const TABLE_FILTER_TRIGGER_CLASS = 'w-full min-h-10 rounded-xl border border-gray-300 bg-white py-2 pl-9 pr-9 text-left text-sm font-medium text-gray-700 outline-none transition-colors focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200';
 const TABLE_FILTER_MENU_CLASS = 'absolute top-full z-50 mt-2 w-full min-w-[13rem] rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]';
+const CATEGORY_IDS = Object.keys(CATEGORIAS);
+const VISIBILITY_ALIASES = { public: 'publico', private: 'privado', unlisted: 'no-listado' };
+const STATUS_ALIASES = { published: 'aceptado', pending: 'revision', en_revision: 'revision', rejected: 'rechazado', draft: 'borrador' };
+
+function normalizeCreators(creators) {
+  if (!Array.isArray(creators)) return [];
+  return creators.filter(Boolean).map(creator => typeof creator === 'string'
+    ? { nombre: creator, uid: null, imagen: null }
+    : { nombre: creator.nombre || creator.username, uid: creator.uid || null, imagen: creator.imagen || null })
+    .filter(creator => creator.nombre);
+}
 
 const ContentTable = ({
   data,
@@ -84,21 +96,13 @@ const ContentTable = ({
   const [selectedIds, setSelectedIds] = useState([]);
   const [isMobileBulkMenuOpen, setIsMobileBulkMenuOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
-  const [bulkActionType, setBulkActionType] = useState(null); // 'titulo', 'categoria', 'creador', 'visibilidad', 'estado'
+  const [bulkActionType, setBulkActionType] = useState(null);
   const [bulkValue, setBulkValue] = useState('');
+  const [bulkUpdating, setBulkUpdating] = useState(false);
 
-  // Estados para modal de edición individual por campo
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [editingField, setEditingField] = useState(null); // 'imagen', 'titulo', 'categoria', 'creador', 'visibilidad'
-  const [editingValue, setEditingValue] = useState('');
-
-  // Estados para búsqueda de usuarios (modal creador)
-  const [creatorInput, setCreatorInput] = useState('');
-  const [userSuggestions, setUserSuggestions] = useState([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [isSearching, setIsSearching] = useState(false);
-  const creatorSearchRef = useRef(null);
+  const [editingCreators, setEditingCreators] = useState([]);
+  const [savingCreators, setSavingCreators] = useState(false);
 
   // Estados temporales para el modal en móvil
   const [tempOrden, setTempOrden] = useState('recientes');
@@ -146,6 +150,7 @@ const ContentTable = ({
         };
       case 'revision':
       case 'pending':
+      case 'en_revision':
         return { 
           label: 'En Revisión', 
           style: 'bg-amber-50 text-orange-700 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-900/30'
@@ -217,15 +222,6 @@ const ContentTable = ({
   useEffect(() => {
     if (selectedIds.length === 0) setIsMobileBulkMenuOpen(false);
   }, [selectedIds.length]);
-
-  useEffect(() => {
-    const availableIds = new Set(data.map(item => item.id));
-    setSelectedIds(previous => {
-      const remaining = previous.filter(id => availableIds.has(id));
-      return remaining.length === previous.length ? previous : remaining;
-    });
-  }, [data]);
-
 
   // Cargar datos adicionales (comentarios y usernames)
   useEffect(() => {
@@ -304,23 +300,22 @@ const ContentTable = ({
 
   // Filtrar y ordenar datos
   const filteredData = useMemo(() => {
-    let resultado = data.filter(item => {
+    const search = busqueda.trim().toLowerCase();
+    const resultado = data.filter(item => {
       // Filtro por búsqueda
-      const searchMatch = !busqueda || 
-        item.titulo?.toLowerCase().includes(busqueda.toLowerCase()) ||
-        item.descripcion?.toLowerCase().includes(busqueda.toLowerCase()) ||
-        item.tags?.some(tag => tag.toLowerCase().includes(busqueda.toLowerCase()));
+      const searchMatch = !search || [item.titulo, item.descripcion, ...(Array.isArray(item.tags) ? item.tags : [])]
+        .some(value => typeof value === 'string' && value.toLowerCase().includes(search));
 
       // Filtro por tipo
       const tipoMatch = selectedTypes.length === 0 || selectedTypes.includes(item.tipo);
 
       // Filtro por visibilidad
       const visibilidad = item.visibilidad || 'publico';
-      const visibilidadMatch = selectedVisibilidad.length === 0 || selectedVisibilidad.includes(visibilidad);
+      const visibilidadMatch = selectedVisibilidad.length === 0 || selectedVisibilidad.includes(VISIBILITY_ALIASES[visibilidad] || visibilidad);
 
       // Filtro por estado
       const estado = item.estado || item.status || 'borrador';
-      const statusMatch = selectedStatus.length === 0 || selectedStatus.includes(estado);
+      const statusMatch = selectedStatus.length === 0 || selectedStatus.includes(STATUS_ALIASES[estado] || estado);
 
       return searchMatch && tipoMatch && visibilidadMatch && statusMatch;
     });
@@ -340,6 +335,14 @@ const ContentTable = ({
 
     return resultado;
   }, [data, busqueda, selectedTypes, selectedVisibilidad, selectedStatus, orden]);
+
+  useEffect(() => {
+    const visibleIds = new Set(filteredData.map(item => item.id));
+    setSelectedIds(previous => {
+      const remaining = previous.filter(id => visibleIds.has(id));
+      return remaining.length === previous.length ? previous : remaining;
+    });
+  }, [filteredData]);
 
   // Funciones para selección múltiple
   const toggleSelect = (id) => {
@@ -373,198 +376,79 @@ const ContentTable = ({
     setIsBulkModalOpen(true);
   };
 
-  // Ejecutar edición en masa
+  const closeBulkModal = () => {
+    if (!bulkUpdating) setIsBulkModalOpen(false);
+  };
+
   const handleBulkUpdate = async () => {
-    if (!bulkActionType || selectedIds.length === 0) return;
-    if (bulkActionType === 'creador' && !bulkValue.trim()) return;
-
-    // Caso especial para eliminación masiva
-    if (bulkActionType === 'eliminar') {
-      try {
-        await Promise.all(selectedIds.map(id => deleteContent(id)));
-        
-        if (onDelete) {
-          selectedIds.forEach(id => onDelete(id));
-        }
-
-        if (onBulkUpdate) {
-          onBulkUpdate(selectedIds, 'eliminar', null);
-        }
-
-        clearSelection();
-        setIsBulkModalOpen(false);
-      } catch (error) {
-        console.error('Error al eliminar elementos:', error);
-        alert('Error al eliminar los elementos');
-      }
-      return;
-    }
+    if (bulkUpdating || !bulkActionType || (bulkActionType !== 'eliminar' && !bulkValue.trim())) return;
+    const targets = filteredData.filter(item => selectedIds.includes(item.id));
+    if (!targets.length) return;
+    setBulkUpdating(true);
 
     try {
-      const updateData = {};
-      switch (bulkActionType) {
-        case 'titulo':
-          updateData.titulo = bulkValue;
-          break;
-        case 'categoria':
-          updateData.tipo = bulkValue;
-          break;
-        case 'visibilidad':
-          updateData.visibilidad = bulkValue;
-          break;
-        case 'estado':
-          updateData.estado = bulkValue;
-          break;
-        case 'creador':
-          updateData.aporte = bulkValue.trim();
-          break;
-      }
-
-      await Promise.all(
-        selectedIds.map(id => updateContent(id, updateData))
-      );
-
-      if (onBulkUpdate) {
-        onBulkUpdate(selectedIds, bulkActionType, bulkValue);
-      }
-
-      clearSelection();
+      const results = await Promise.allSettled(targets.map(item => {
+        switch (bulkActionType) {
+          case 'eliminar':
+            return deleteContent(item.id);
+          case 'titulo':
+            return updateContent(item.id, { titulo: bulkValue.trim() });
+          case 'categoria': {
+            const tags = Array.isArray(item.tags) ? item.tags : [];
+            const updatedTags = [...new Set([bulkValue, ...tags.filter(tag => typeof tag === 'string' && !CATEGORY_IDS.includes(tag))])];
+            return updateContent(item.id, { tipo: bulkValue, tags: updatedTags });
+          }
+          case 'visibilidad':
+            return updateContent(item.id, { visibilidad: bulkValue });
+          case 'estado':
+            return updateContent(item.id, { estado: bulkValue });
+        }
+      }));
+      const failed = targets.filter((item, index) => results[index].status === 'rejected');
+      setSelectedIds(failed.map(item => item.id));
       setIsBulkModalOpen(false);
-    } catch (error) {
-      console.error('Error en edición en masa:', error);
-      alert('Error al actualizar los elementos seleccionados');
+      // Cada elemento se guarda o elimina una sola vez, y la tabla se refresca incluso si falla alguno.
+      await onBulkUpdate?.();
+      if (failed.length) {
+        console.error('Error en las acciones en masa:', results.filter(result => result.status === 'rejected'));
+        alert('No se pudieron procesar ' + failed.length + ' elementos. Los demás cambios se guardaron.');
+      }
+    } finally {
+      setBulkUpdating(false);
     }
   };
 
-  // Funciones para modal de edición individual por campo
-  const openEditModal = (item, field) => {
+  const openCreatorModal = (item) => {
     setEditingItem(item);
-    setEditingField(field);
-    
-    let currentValue = '';
-    switch (field) {
-      case 'imagen':
-        currentValue = item.imagen || (item.imagenes && item.imagenes[0]) || '';
-        break;
-      case 'titulo':
-        currentValue = item.titulo || '';
-        break;
-      case 'categoria':
-        currentValue = item.tipo || '';
-        break;
-      case 'creador':
-        currentValue = item.aporte?.uid || item.aporte || '';
-        break;
-      case 'visibilidad':
-        currentValue = item.visibilidad || 'publico';
-        break;
-    }
-    
-    setEditingValue(currentValue);
-    setIsEditModalOpen(true);
+    setEditingCreators(normalizeCreators(item.creadores));
   };
 
-  const saveEditModal = async () => {
-    if (!editingItem || !editingField) return;
-
-    try {
-      const updateData = {};
-      switch (editingField) {
-        case 'imagen':
-          updateData.imagen = editingValue;
-          break;
-        case 'titulo':
-          updateData.titulo = editingValue;
-          break;
-        case 'categoria':
-          updateData.tipo = editingValue;
-          break;
-        case 'creador':
-          updateData.aporte = editingValue;
-          break;
-        case 'visibilidad':
-          updateData.visibilidad = editingValue;
-          break;
-      }
-
-      await updateContent(editingItem.id, updateData);
-      if (onBulkUpdate) {
-        onBulkUpdate([editingItem.id], editingField, editingValue);
-      }
-
-      setIsEditModalOpen(false);
-      setEditingItem(null);
-      setEditingField(null);
-      setEditingValue('');
-    } catch (error) {
-      console.error('Error al guardar cambios:', error);
-      alert('Error al guardar los cambios');
-    }
-  };
-
-  const closeEditModal = () => {
-    setIsEditModalOpen(false);
+  const closeCreatorModal = () => {
+    if (savingCreators) return;
     setEditingItem(null);
-    setEditingField(null);
-    setEditingValue('');
-    setCreatorInput('');
-    setUserSuggestions([]);
-    setShowSuggestions(false);
+    setEditingCreators([]);
   };
 
-  // Búsqueda de usuarios para el modal de creador
-  useEffect(() => {
-    if (creatorInput.length < 2) {
-      setUserSuggestions([]);
-      setShowSuggestions(false);
-      return;
-    }
-    const timerId = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const results = await searchUsers(creatorInput);
-        setUserSuggestions(results);
-        setShowSuggestions(true);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 500);
-    return () => clearTimeout(timerId);
-  }, [creatorInput]);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (creatorSearchRef.current && !creatorSearchRef.current.contains(event.target)) {
-        setShowSuggestions(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const handleCreatorSearch = (e) => {
-    setCreatorInput(e.target.value);
-    setEditingValue(e.target.value);
-  };
-
-  const selectUser = (user) => {
-    setEditingValue(user.uid);
-    setCreatorInput(user.nombre);
-    setShowSuggestions(false);
-  };
-
-  const handleCreatorKeyDown = (e) => {
-    if (e.key === 'Enter' && creatorInput.trim()) {
-      e.preventDefault();
-      setEditingValue(creatorInput.trim());
-      setShowSuggestions(false);
+  const saveCreatorModal = async () => {
+    if (savingCreators || !editingItem || !editingCreators.length) return;
+    setSavingCreators(true);
+    try {
+      await updateContent(editingItem.id, {
+        creadores: editingCreators.map(creator => ({ nombre: creator.nombre, uid: creator.uid || null, imagen: creator.imagen || null }))
+      });
+      await onBulkUpdate?.();
+      setEditingItem(null);
+      setEditingCreators([]);
+    } catch (error) {
+      console.error('Error al guardar creadores:', error);
+      alert('Error al guardar los créditos');
+    } finally {
+      setSavingCreators(false);
     }
   };
 
-  useOverlayBack(isBulkModalOpen, () => setIsBulkModalOpen(false));
-  useOverlayBack(isEditModalOpen, closeEditModal);
+  useOverlayBack(isBulkModalOpen, closeBulkModal);
+  useOverlayBack(Boolean(editingItem), closeCreatorModal);
 
   if (loading) return <PageSkeleton variant="table" />;
 
@@ -943,6 +827,7 @@ const ContentTable = ({
                         type="button"
                         onClick={() => toggleSelect(item.id)}
                         aria-label={selectedIds.includes(item.id) ? 'Deseleccionar mod' : 'Seleccionar mod'}
+                        aria-pressed={selectedIds.includes(item.id)}
                         className="mt-1 shrink-0 rounded-lg p-1 text-gray-400 transition-colors hover:bg-gray-100 dark:hover:bg-gray-800"
                       >
                         {selectedIds.includes(item.id)
@@ -971,10 +856,10 @@ const ContentTable = ({
                           </Link>
                         )}
                         {columns.creator && (
-                          <div className="mt-0.5 truncate text-[11px] text-gray-500 dark:text-gray-400">
+                          <button type="button" onClick={() => openCreatorModal(item)} aria-label={`Editar creadores de ${item.titulo || 'mod'}`} className="mt-0.5 block max-w-full truncate text-left text-[11px] text-gray-500 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400">
                             <span className="font-semibold text-gray-600 dark:text-gray-300">Creador:</span>{' '}
-                            {item.creadores?.map(creator => creator?.nombre || creator?.username).filter(Boolean).join(', ') || 'No disponible'}
-                          </div>
+                            {normalizeCreators(item.creadores).map(creator => creator.nombre).join(', ') || 'No disponible'}
+                          </button>
                         )}
                         {columns.aporte && (
                           <div className="truncate text-[11px] text-gray-500 dark:text-gray-400">
@@ -1190,10 +1075,11 @@ const ContentTable = ({
                         <button
                           type="button"
                           className="truncate max-w-[120px] hover:text-primary-600 dark:hover:text-primary-400"
-                          onClick={() => openEditModal(item, 'creador')}
-                          title="Clic para editar creador"
+                          onClick={() => openCreatorModal(item)}
+                          title="Editar creadores"
+                          aria-label={`Editar creadores de ${item.titulo || 'mod'}`}
                         >
-                          {item.creadores?.[0]?.nombre || item.creadores?.[0]?.username || 'N/A'}
+                          {normalizeCreators(item.creadores).map(creator => creator.nombre).join(', ') || 'N/A'}
                         </button>
                       </td>
                     )}
@@ -1483,26 +1369,30 @@ const ContentTable = ({
       {isBulkModalOpen && createPortal(
         <div
           className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setIsBulkModalOpen(false)}
+          onClick={closeBulkModal}
         >
           <div
-            className="bg-white dark:bg-[#1e1e1e] rounded-2xl p-5 max-w-md w-full border border-gray-200 dark:border-transparent shadow-2xl relative animate-fade-in-up"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bulk-action-title"
+            className="bg-white dark:bg-[#1e1e1e] rounded-2xl p-5 max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto w-full border border-gray-200 dark:border-transparent shadow-2xl relative animate-fade-in-up"
             onClick={(e) => e.stopPropagation()}
             style={{ animationDuration: '200ms' }}
           >
             {/* Cabecera */}
             <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-gray-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
+              <h3 id="bulk-action-title" className="text-base font-bold text-gray-900 dark:text-white">
                 {bulkActionType === 'titulo' && 'Cambiar Título'}
                 {bulkActionType === 'categoria' && 'Cambiar Categoría'}
                 {bulkActionType === 'visibilidad' && 'Cambiar Visibilidad'}
                 {bulkActionType === 'estado' && 'Cambiar Estado'}
-                {bulkActionType === 'creador' && 'Cambiar Creador'}
                 {bulkActionType === 'eliminar' && 'Eliminar Elementos'}
               </h3>
               <button
                 type="button"
-                onClick={() => setIsBulkModalOpen(false)}
+                aria-label="Cerrar"
+                onClick={closeBulkModal}
+                disabled={bulkUpdating}
                 className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
               >
                 <X size={20} />
@@ -1543,8 +1433,8 @@ const ContentTable = ({
                       className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
                     >
                       <option value="">Seleccionar categoría...</option>
-                      {availableTypes.map((type) => {
-                        const categoriaInfo = CATEGORIAS[type] || { nombre: type.charAt(0).toUpperCase() + type.slice(1).toLowerCase() };
+                      {CATEGORY_IDS.map((type) => {
+                        const categoriaInfo = CATEGORIAS[type];
                         return (
                           <option key={type} value={type}>
                             {categoriaInfo.nombre}
@@ -1581,15 +1471,6 @@ const ContentTable = ({
                     </select>
                   )}
 
-                  {bulkActionType === 'creador' && (
-                    <input
-                      type="text"
-                      value={bulkValue}
-                      onChange={(e) => setBulkValue(e.target.value)}
-                      placeholder="ID o UUID del creador..."
-                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
-                    />
-                  )}
                 </>
               )}
             </div>
@@ -1598,7 +1479,8 @@ const ContentTable = ({
             <div className="pt-3 border-t border-gray-200 dark:border-gray-800 flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setIsBulkModalOpen(false)}
+                onClick={closeBulkModal}
+                disabled={bulkUpdating}
                 className="flex-1 py-2.5 px-4 rounded-xl border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold text-sm hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               >
                 Cancelar
@@ -1606,13 +1488,13 @@ const ContentTable = ({
               <button
                 type="button"
                 onClick={handleBulkUpdate}
-                disabled={bulkActionType !== 'eliminar' && !bulkValue.trim()}
+                disabled={bulkUpdating || (bulkActionType !== 'eliminar' && !bulkValue.trim())}
                 className={clsx(
-                  "flex-1 py-2.5 px-4 rounded-xl text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed",
+                  "flex flex-1 items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed",
                   bulkActionType === 'eliminar' ? "bg-red-600 hover:bg-red-700" : "bg-primary-600 hover:bg-primary-700"
                 )}
               >
-                {bulkActionType === 'eliminar' ? 'Eliminar' : 'Actualizar'}
+                {bulkUpdating && <InlinePlaceholder size={14} />} {bulkActionType === 'eliminar' ? 'Eliminar' : 'Actualizar'}
               </button>
             </div>
           </div>
@@ -1620,202 +1502,27 @@ const ContentTable = ({
         document.body
       )}
 
-      {/* MODAL DE EDICIÓN INDIVIDUAL POR CAMPO */}
-      {isEditModalOpen && createPortal(
-        <div
-          className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={closeEditModal}
-        >
-          <div
-            className="bg-white dark:bg-[#1e1e1e] rounded-2xl p-5 max-w-md w-full border border-gray-200 dark:border-transparent shadow-2xl relative animate-fade-in-up"
-            onClick={(e) => e.stopPropagation()}
-            style={{ animationDuration: '200ms' }}
-          >
-            {/* Cabecera */}
-            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-gray-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                {editingField === 'imagen' && 'Editar Imagen'}
-                {editingField === 'titulo' && 'Editar Título'}
-                {editingField === 'categoria' && 'Editar Categoría'}
-                {editingField === 'creador' && 'Editar Creador'}
-                {editingField === 'visibilidad' && 'Editar Visibilidad'}
-              </h3>
-              <button
-                type="button"
-                onClick={closeEditModal}
-                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-              >
-                <X size={20} />
-              </button>
+      {/* MODAL DE CRÉDITOS */}
+      {editingItem && createPortal(
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={closeCreatorModal}>
+          <div role="dialog" aria-modal="true" aria-label="Editar creadores" className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-transparent dark:bg-[#1e1e1e]" onClick={event => event.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-gray-200 pb-3 dark:border-gray-800">
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">Editar creadores</h3>
+              <button type="button" aria-label="Cerrar" disabled={savingCreators} onClick={closeCreatorModal} className="rounded-lg p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><X size={20} /></button>
             </div>
-
-            {/* Contenido dinámico según el campo */}
             <div className="py-4">
-              {editingField === 'imagen' && (
-                <div className="space-y-3">
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                    URL de Imagen
-                  </label>
-                  <input
-                    type="text"
-                    value={editingValue}
-                    onChange={(e) => setEditingValue(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
-                    autoFocus
-                  />
-                  {(editingValue || (editingItem?.imagen || (editingItem?.imagenes && editingItem.imagenes[0]))) && (
-                    <div className="mt-3">
-                      <div className="w-full aspect-video rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm relative">
-                        <PlaceholderImage
-                          src={editingValue || (editingItem?.imagen || (editingItem?.imagenes && editingItem.imagenes[0]))}
-                          alt="Previsualización"
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                          onError={(e) => {
-                            e.target.style.display = 'none';
-                            e.target.parentElement.innerHTML = '<div class="w-full h-full flex items-center justify-center text-gray-400 dark:text-gray-500 text-xs font-medium">No se pudo cargar la imagen</div>';
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {editingField === 'titulo' && (
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                    Título
-                  </label>
-                  <input
-                    type="text"
-                    value={editingValue}
-                    onChange={(e) => setEditingValue(e.target.value)}
-                    placeholder="Título del contenido"
-                    className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
-                    autoFocus
-                  />
-                </div>
-              )}
-
-              {editingField === 'categoria' && (
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                    Categoría
-                  </label>
-                  <select
-                    value={editingValue}
-                    onChange={(e) => setEditingValue(e.target.value)}
-                    className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
-                    autoFocus
-                  >
-                    <option value="">Seleccionar categoría...</option>
-                    {availableTypes.map((type) => {
-                      const categoriaInfo = CATEGORIAS[type] || { nombre: type.charAt(0).toUpperCase() + type.slice(1).toLowerCase() };
-                      return (
-                        <option key={type} value={type}>
-                          {categoriaInfo.nombre}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              )}
-
-              {editingField === 'creador' && (
-                <div className="relative" ref={creatorSearchRef}>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                    Buscar Creador
-                  </label>
-                  <input
-                    type="text"
-                    value={creatorInput}
-                    onChange={handleCreatorSearch}
-                    onKeyDown={handleCreatorKeyDown}
-                    placeholder="Escribe para buscar usuarios..."
-                    className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
-                    autoFocus
-                  />
-                  {showSuggestions && creatorInput.length > 1 && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#252525] rounded-2xl shadow-xl border border-gray-200 dark:border-0 z-50 overflow-hidden max-h-48 overflow-y-auto">
-                      {userSuggestions.length > 0 ? (
-                        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-                          {userSuggestions.map((u) => (
-                            <li key={u.uid}>
-                              <button
-                                type="button"
-                                onClick={() => selectUser(u)}
-                                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-primary-50 dark:hover:bg-primary-950/30 text-left transition-colors"
-                              >
-                                <div className="relative w-7 h-7 rounded-full overflow-hidden bg-gray-200 shrink-0">
-                                  {u.imagen ? (
-                                    <PlaceholderImage src={u.imagen} alt={u.nombre} className="w-full h-full object-cover" />
-                                  ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">
-                                      {u.nombre?.charAt(0) || '?'}
-                                    </div>
-                                  )}
-                                </div>
-                                <span className="text-xs font-bold text-gray-800 dark:text-gray-200">{u.nombre}</span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        !isSearching && (
-                          <div className="p-3 text-center text-xs text-gray-400">
-                            No se encontraron usuarios. Presiona <b>Enter</b> para usar el ID manualmente.
-                          </div>
-                        )
-                      )}
-                      {isSearching && <ListSkeleton label="Buscando usuarios" count={2} className="p-2" />}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {editingField === 'visibilidad' && (
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                    Visibilidad
-                  </label>
-                  <select
-                    value={editingValue}
-                    onChange={(e) => setEditingValue(e.target.value)}
-                    className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
-                    autoFocus
-                  >
-                    <option value="publico">Público</option>
-                    <option value="privado">Privado</option>
-                    <option value="no-listado">No listado</option>
-                  </select>
-                </div>
-              )}
+              <CreatorsInput creators={editingCreators} onChange={setEditingCreators} placeholder="Buscar creador..." inlineSuggestions />
             </div>
-
-            {/* Pie de página con acciones */}
-            <div className="pt-3 border-t border-gray-200 dark:border-gray-800 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={closeEditModal}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold text-sm hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={saveEditModal}
-                disabled={!editingValue}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Guardar
+            <div className="flex items-center gap-3 border-t border-gray-200 pt-3 dark:border-gray-800">
+              <button type="button" onClick={closeCreatorModal} disabled={savingCreators} className="flex-1 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold dark:border-gray-700 dark:text-gray-300">Cancelar</button>
+              <button type="button" onClick={saveCreatorModal} disabled={savingCreators || !editingCreators.length} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
+                {savingCreators && <InlinePlaceholder size={14} />} Guardar
               </button>
             </div>
           </div>
-        </div>,
-        document.body
+        </div>, document.body
       )}
+
     </div>
   );
 };

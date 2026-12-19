@@ -32,7 +32,9 @@ const MisMods = () => {
     confirmText: 'Aceptar',
     onConfirm: null
   });
-  const closeModal = () => setModal({ ...modal, isOpen: false });
+  const closeModal = () => {
+    if (!deletingId) setModal(previous => ({ ...previous, isOpen: false }));
+  };
 
   const fetchMyMods = useCallback(async () => {
     const version = catalogStamp();
@@ -81,10 +83,7 @@ const MisMods = () => {
     if (userId && !restored) fetchMyMods();
   }, [userId, restored, fetchMyMods]);
 
-  const handleBulkUpdate = () => {
-    setLoading(true);
-    fetchMyMods();
-  };
+  const handleBulkUpdate = fetchMyMods;
 
   // --- ELIMINAR CONTENIDO ---
   const handleDeleteClick = (id, titulo) => {
@@ -103,45 +102,7 @@ const MisMods = () => {
     setDeletingId(id);
     try {
       await deleteContent(id);
-      setMods(prev => {
-        const newMods = prev.filter(mod => mod.id !== id);
-
-        // Recalcular estadísticas después de eliminar
-        const totalViews = newMods.reduce((acc, item) => acc + (item.vistas || 0), 0);
-        const totalLikes = newMods.reduce((acc, item) => acc + (item.likes_count || 0), 0);
-
-        // Recargar conteos de comentarios para los mods restantes
-        const recalculateComments = async () => {
-          const commentCounts = {};
-          await Promise.all(
-            newMods.map(async (item) => {
-              const count = await getCommentCountByContent(item.id);
-              commentCounts[item.id] = count;
-            })
-          );
-          return Object.values(commentCounts).reduce((acc, count) => acc + count, 0);
-        };
-
-        const totalDownloads = newMods.reduce((acc, item) => acc + getTotalDownloads(item.descargas), 0);
-        const publishedStats = getPublishedContentStats(newMods);
-
-        // Actualizar stats inmediatamente con lo que podemos calcular sin async
-        setStats({
-          published: publishedStats.total,
-          publishedTypes: publishedStats.byType,
-          views: totalViews,
-          likes: totalLikes,
-          comments: 0, // Se actualizará después
-          downloads: totalDownloads
-        });
-
-        // Luego actualizar comentarios de forma asíncrona
-        recalculateComments().then(totalComments => {
-          setStats(prev => ({ ...prev, comments: totalComments }));
-        });
-
-        return newMods;
-      });
+      await fetchMyMods();
       setModal({
         isOpen: true,
         type: 'success',
@@ -236,6 +197,7 @@ const MisMods = () => {
         isOpen={modal.isOpen}
         onClose={closeModal}
         onConfirm={modal.onConfirm}
+        confirming={Boolean(deletingId)}
         title={modal.title}
         message={modal.message}
         type={modal.type}

@@ -54,10 +54,7 @@ const AdminPanel = () => {
     if (window.confirm("¿Estás seguro de eliminar este contenido? Esta acción no se puede deshacer.")) {
       try {
         await deleteContent(id);
-        const updatedContent = content.filter(item => item.id !== id);
-        setContent(updatedContent);
-        const publishedStats = getPublishedContentStats(updatedContent);
-        setStats(prev => ({ ...prev, published: publishedStats.total, publishedTypes: publishedStats.byType }));
+        await loadDashboard();
       } catch {
         alert("Error al eliminar el contenido.");
       }
