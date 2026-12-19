@@ -91,11 +91,6 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
       isHidden && 'max-lg:-translate-y-full max-lg:opacity-0 max-lg:pointer-events-none max-lg:has-[:focus-visible]:translate-y-0 max-lg:has-[:focus-visible]:opacity-100 max-lg:has-[:focus-visible]:pointer-events-auto'
     )}>
 
-      {/* ICONO BÚSQUEDA (Solo móvil, izquierda) */}
-      <button className="w-9 h-9 flex items-center justify-center md:hidden p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" onClick={() => setIsFocused(true)}>
-        <Search size={22} className="text-gray-600 dark:text-gray-400" />
-      </button>
-
       {/* SEARCH EXPANDIDO (Solo móvil cuando está enfocado) */}
       {isFocused && (
         <div className="absolute inset-0 left-0 right-0 top-0 bottom-0 bg-white dark:bg-dark-bg z-50 flex items-center gap-2 pl-2 pr-3 md:hidden animate-fade-in-up" style={{ animationDuration: '200ms' }}>
@@ -117,12 +112,12 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
       )}
 
       {/* LOGO BSWorld */}
-      <ContentListLink to="/" className="absolute left-1/2 -translate-x-1/2 flex items-center pb-1 shrink-0 group md:static md:translate-x-0">
+      <ContentListLink to="/" className="flex items-center pb-1 shrink-0 group">
         <img 
           src={isDarkMode ? logoDark : logoLight}
           width={2161} height={555}
           alt="BombSquad World" 
-          className="h-6 w-auto opacity-90 dark:opacity-100"
+          className="h-6 w-auto ps-0.5 md:ps-0 opacity-90 dark:opacity-100"
         />
       </ContentListLink>
 
@@ -202,6 +197,16 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
           aria-label={isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
         >
           {isDarkMode ? <Sun size={22} strokeWidth={2} /> : <Moon size={22} strokeWidth={2} />}
+        </button>
+
+        {/* BÚSQUEDA (Móvil) */}
+        <button
+          type="button"
+          onClick={() => setIsFocused(true)}
+          aria-label="Buscar contenido"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 md:hidden"
+        >
+          <Search size={22} strokeWidth={2} />
         </button>
 
         {/* En móvil, las notificaciones están en la navegación inferior. */}

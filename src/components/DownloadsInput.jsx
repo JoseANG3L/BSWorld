@@ -1,8 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useId, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { DOWNLOAD_LABELS, DEFAULT_DOWNLOAD_LABEL, CUSTOM_DOWNLOAD_LABEL } from '../config/downloadLabels';
+
+function revealOption(menu, option) {
+  if (!option) return;
+  const { top, bottom } = option.getBoundingClientRect();
+  const menuBounds = menu.getBoundingClientRect();
+  if (top < menuBounds.top) menu.scrollTop += top - menuBounds.top;
+  else if (bottom > menuBounds.bottom) menu.scrollTop += bottom - menuBounds.bottom;
+}
 
 const DownloadsInput = ({ 
   downloads,
@@ -11,15 +20,17 @@ const DownloadsInput = ({
   defaultPreset = DEFAULT_DOWNLOAD_LABEL,
   customLabel = CUSTOM_DOWNLOAD_LABEL,
   customPlaceholder = 'Mi URL personalizada',
+  inlineOptions = false,
   withBorder = true
 }) => {
   const [internalDownloads, setInternalDownloads] = useState([
     { presetLabel: defaultPreset, label: defaultPreset, url: '' }
   ]);
 
-  const [openDropdowns, setOpenDropdowns] = useState({});
+  const [openDropdown, setOpenDropdown] = useState(null);
   const [urlErrors, setUrlErrors] = useState({});
-  const versionDropdownRefs = useRef([]);
+  const menuRef = useRef(null);
+  const menuId = useId();
 
   const activeDownloads = Array.isArray(downloads) ? downloads : internalDownloads;
 
@@ -81,28 +92,100 @@ const DownloadsInput = ({
   };
 
   const handleRemoveDownload = (index) => {
+    setOpenDropdown(null);
     const filtered = activeDownloads.filter((_, i) => i !== index);
     updateDownloads(filtered);
   };
 
-  const toggleDropdown = (index) => {
-    setOpenDropdowns(prev => ({
-      ...prev,
-      [`version-${index}`]: !prev[`version-${index}`]
-    }));
+  const toggleDropdown = (index, anchor) => {
+    setOpenDropdown(previous => previous?.index === index ? null : { index, anchor });
   };
 
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      versionDropdownRefs.current.forEach((ref, index) => {
-        if (ref && !ref.contains(event.target)) {
-          setOpenDropdowns(prev => ({ ...prev, [`version-${index}`]: false }));
-        }
-      });
+  useLayoutEffect(() => {
+    if (!openDropdown) return;
+    const { anchor } = openDropdown;
+    const menu = menuRef.current;
+    const viewport = window.visualViewport;
+    const scrollContainer = anchor.closest('.overflow-y-auto');
+    const positionMenu = () => {
+      const rect = anchor.getBoundingClientRect();
+      const visibleTop = viewport?.offsetTop ?? 0;
+      const visibleBottom = visibleTop + (viewport?.height ?? window.innerHeight);
+      const visibleLeft = viewport?.offsetLeft ?? 0;
+      const visibleRight = visibleLeft + (viewport?.width ?? window.innerWidth);
+      const scrollBounds = scrollContainer?.getBoundingClientRect();
+      if (!anchor.isConnected || rect.bottom <= Math.max(visibleTop, scrollBounds?.top ?? visibleTop)
+        || rect.top >= Math.min(visibleBottom, scrollBounds?.bottom ?? visibleBottom)) {
+        setOpenDropdown(null);
+        return;
+      }
+
+      const gap = 4;
+      const maxHeight = 224;
+      const desiredHeight = Math.min(maxHeight, menu.scrollHeight + 2);
+      const below = visibleBottom - rect.bottom - gap * 2;
+      const above = rect.top - visibleTop - gap * 2;
+      const opensBelow = below >= desiredHeight || below >= above;
+      const width = Math.min(rect.width, visibleRight - visibleLeft - gap * 2);
+
+      menu.style.width = `${width}px`;
+      menu.style.maxHeight = `${Math.max(0, Math.min(maxHeight, opensBelow ? below : above))}px`;
+      menu.style.left = `${Math.max(visibleLeft + gap, Math.min(rect.left, visibleRight - gap - width))}px`;
+      menu.style.top = `${opensBelow ? rect.bottom + gap : rect.top - gap - menu.offsetHeight}px`;
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+
+    const closeOutside = event => {
+      if (!anchor.contains(event.target) && !menu.contains(event.target)) setOpenDropdown(null);
+    };
+    const repositionOnScroll = event => {
+      if (!menu.contains(event.target)) positionMenu();
+    };
+
+    positionMenu();
+    const selected = menu.querySelector('[aria-selected="true"]') ?? menu.querySelector('[role="option"]');
+    selected?.focus({ preventScroll: true });
+    revealOption(menu, selected);
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('scroll', repositionOnScroll, true);
+    window.addEventListener('resize', positionMenu);
+    viewport?.addEventListener('resize', positionMenu);
+    viewport?.addEventListener('scroll', positionMenu);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+      document.removeEventListener('scroll', repositionOnScroll, true);
+      window.removeEventListener('resize', positionMenu);
+      viewport?.removeEventListener('resize', positionMenu);
+      viewport?.removeEventListener('scroll', positionMenu);
+    };
+  }, [openDropdown]);
+
+  const closeDropdown = () => {
+    openDropdown?.anchor.focus({ preventScroll: true });
+    setOpenDropdown(null);
+  };
+
+  const handleMenuKey = event => {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      closeDropdown();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const options = Array.from(menuRef.current.querySelectorAll('[role="option"]'));
+    const current = options.indexOf(event.target);
+    const step = event.key === 'ArrowUp' ? -1 : 1;
+    let next = (current + step + options.length) % options.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = options.length - 1;
+    options[next].focus({ preventScroll: true });
+    revealOption(menuRef.current, options[next]);
+  };
 
   return (
     <div className="space-y-3">
@@ -117,38 +200,47 @@ const DownloadsInput = ({
         </button>
       </div>
       
-      <div className="space-y-3 md:space-y-2">
+      <div className={inlineOptions ? 'divide-y divide-gray-300 dark:divide-gray-700' : 'space-y-3 md:space-y-2'}>
         {activeDownloads.map((download, index) => {
           const currentLabel = download.label ?? download.nombre ?? '';
           const currentPreset = download.presetLabel === customLabel || presets.includes(download.presetLabel)
             ? download.presetLabel
             : presets.includes(currentLabel) ? currentLabel : customLabel;
           const isCustom = currentPreset === customLabel;
+          const isOpen = openDropdown?.index === index;
           
           return (
-            <div key={`download-item-${index}`} className="flex flex-col md:flex-row items-center gap-1">
+            <div key={`download-item-${index}`} className={clsx(
+              inlineOptions ? 'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-1.5 py-3 first:pt-0 last:pb-0' : 'flex flex-col items-center gap-1 md:flex-row',
+              inlineOptions && (isCustom ? 'md:grid-cols-[10rem_10rem_minmax(0,1fr)_auto]' : 'md:grid-cols-[10rem_minmax(0,1fr)_auto]')
+            )}>
               {/* Selector de preset */}
-              <div className="relative w-full md:min-w-40 md:max-w-40" ref={(el) => versionDropdownRefs.current[index] = el}>
+              <div className={clsx('relative w-full md:min-w-40 md:max-w-40', inlineOptions && 'col-span-2 md:col-span-1')}>
                 <button
                   type="button"
-                  onClick={() => toggleDropdown(index)}
-                  aria-expanded={Boolean(openDropdowns[`version-${index}`])}
-                  className={clsx("w-full pl-3 pr-8 py-2 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left", withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
+                  aria-label={`Etiqueta de descarga ${index + 1}: ${currentPreset}`}
+                  onClick={event => toggleDropdown(index, event.currentTarget)}
+                  aria-haspopup="listbox"
+                  aria-expanded={isOpen}
+                  aria-controls={isOpen ? menuId : undefined}
+                  className={clsx("relative w-full pl-3 pr-8 py-2 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left", withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
                 >
                   <span className="truncate block">
                     {currentPreset}
                   </span>
+                  <ChevronDown
+                    size={14}
+                    className={clsx(
+                      'pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 transition-transform duration-200',
+                      isOpen && 'rotate-180'
+                    )}
+                  />
                 </button>
-                <ChevronDown 
-                  size={14} 
-                  className={clsx(
-                    "absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200",
-                    openDropdowns[`version-${index}`] && "rotate-180"
-                  )} 
-                />
                 
-                {openDropdowns[`version-${index}`] && (
-                  <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
+                {isOpen && createPortal(
+                  <div ref={menuRef} id={menuId} role="listbox" aria-label={`Etiqueta de descarga ${index + 1}`}
+                    onKeyDown={handleMenuKey}
+                    className="fixed z-[100000] max-h-56 overflow-y-auto overscroll-contain rounded-xl border border-gray-300 bg-white p-1 shadow-xl dark:border-0 dark:bg-[#1D1F23]">
                     <div className="flex flex-col gap-0.5">
                       {[...presets, customLabel].map((preset) => {
                         const isSelected = preset === customLabel ? isCustom : (currentPreset === preset && !isCustom);
@@ -156,12 +248,15 @@ const DownloadsInput = ({
                           <button
                             key={preset}
                             type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            tabIndex={-1}
                             onClick={() => {
                               handleDownloadChange(index, 'presetLabel', preset);
-                              setOpenDropdowns(prev => ({ ...prev, [`version-${index}`]: false }));
+                              closeDropdown();
                             }}
                             className={clsx(
-                              "w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                              "w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-primary-500",
                               isSelected
                                 ? "text-gray-800 dark:text-white bg-gray-200 dark:bg-gray-700 font-semibold"
                                 : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
@@ -172,7 +267,8 @@ const DownloadsInput = ({
                         );
                       })}
                     </div>
-                  </div>
+                  </div>,
+                  openDropdown.anchor.closest('dialog') || document.body
                 )}
               </div>
 
@@ -181,9 +277,10 @@ const DownloadsInput = ({
                 <input
                   type="text"
                   value={currentLabel}
+                  aria-label={`Etiqueta personalizada ${index + 1}`}
                   onChange={(e) => handleDownloadChange(index, 'label', e.target.value)}
                   placeholder={customPlaceholder}
-                  className={clsx("w-full md:min-w-42 md:max-w-42 px-3 py-2 text-sm bg-white dark:bg-[#1D1F23] transition-all duration-300 border border-gray-300 rounded-xl outline-none dark:text-white shadow-sm", withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
+                  className={clsx("w-full px-3 py-2 text-sm bg-white dark:bg-[#1D1F23] transition-all duration-300 border border-gray-300 rounded-xl outline-none dark:text-white shadow-sm", inlineOptions ? 'col-span-2 min-w-0 md:col-span-1' : 'md:w-48 md:shrink-0', withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
                 />
               )}
 
@@ -197,6 +294,7 @@ const DownloadsInput = ({
                 aria-invalid={Boolean(urlErrors[index])}
                 className={clsx(
                   "w-full px-4 py-2 text-sm bg-white dark:bg-[#1D1F23] transition-all duration-300 border rounded-xl outline-none dark:text-white shadow-sm",
+                  inlineOptions && 'min-w-0',
                   urlErrors[index] ? "border-red-500 dark:border-red-500" : withBorder ? "border-gray-300 dark:border-gray-700" : "border-gray-300 dark:border-transparent"
                 )}
               />
@@ -206,7 +304,7 @@ const DownloadsInput = ({
                 type="button"
                 onClick={() => handleRemoveDownload(index)}
                 aria-label={`Eliminar descarga ${index + 1}`}
-                className="w-full md:w-auto flex items-center justify-center p-2.5 text-red-600 bg-red-50 hover:bg-red-100 dark:text-red-700 dark:bg-red-900/20 dark:hover:bg-red-900/40 border border-red-200 dark:border-red-900 rounded-lg shadow-sm transition-colors"
+                className={clsx('flex items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 shadow-sm transition-colors hover:bg-red-100 dark:border-red-900 dark:bg-red-900/20 dark:text-red-700 dark:hover:bg-red-900/40', inlineOptions ? 'h-10 w-10 shrink-0' : 'w-full p-2.5 md:w-auto')}
               >
                 <Trash2 size={16} />
               </button>

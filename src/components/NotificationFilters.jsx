@@ -1,41 +1,23 @@
 import MobileFilterButton from './MobileFilterButton';
 import MobileFilterSheet from './MobileFilterSheet';
 import React, { useState } from 'react';
-import { CalendarDays, ChevronDown, Filter, Search, X } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarDays, CalendarRange, Inbox, Mail, MailOpen, Search, X } from 'lucide-react';
 import { clsx } from 'clsx';
+import FilterDropdown from './FilterDropdown';
+import FilterOptionButton from './FilterOptionButton';
 
 const NOTIFICATION_TABS = [
-  { id: 'all', label: 'Todas' },
-  { id: 'unread', label: 'No leídas' },
-  { id: 'read', label: 'Leídas' }
+  { id: 'all', label: 'Todas', icon: Inbox },
+  { id: 'unread', label: 'No leídas', icon: Mail },
+  { id: 'read', label: 'Leídas', icon: MailOpen }
 ];
 
 const NOTIFICATION_DATE_FILTERS = [
-  { id: 'all', label: 'Todas las fechas' },
-  { id: 'today', label: 'Hoy' },
-  { id: '7days', label: 'Últimos 7 días' },
-  { id: '30days', label: 'Últimos 30 días' }
+  { id: 'all', label: 'Todas las fechas', icon: CalendarDays },
+  { id: 'today', label: 'Hoy', icon: CalendarCheck },
+  { id: '7days', label: 'Últimos 7 días', icon: CalendarRange },
+  { id: '30days', label: 'Últimos 30 días', icon: CalendarClock }
 ];
-
-const FilterSelect = ({ id, label, value, options, onChange, icon }) => (
-  <div className="relative min-w-0">
-    {React.createElement(icon, { size: 16, className: 'pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400' })}
-    <label className="sr-only" htmlFor={id}>{label}</label>
-    <select
-      id={id}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-10 w-full appearance-none rounded-xl border border-gray-300 bg-white pl-9 pr-9 text-sm font-medium text-gray-700 outline-none transition-all dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200"
-    >
-      {options.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-    <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
-  </div>
-);
 
 const NotificationFilters = ({
   filter,
@@ -54,20 +36,18 @@ const NotificationFilters = ({
   const hasActiveFilter = filter !== 'all' || dateFilter !== 'all';
 
 
-  const statusSelect = (id) => (
-    <FilterSelect
-      id={id}
+  const statusSelect = () => (
+    <FilterDropdown
       label="Filtrar notificaciones"
       value={filter}
       options={NOTIFICATION_TABS}
       onChange={onFilterChange}
-      icon={Filter}
+      icon={Inbox}
     />
   );
 
-  const dateSelect = (id) => (
-    <FilterSelect
-      id={id}
+  const dateSelect = () => (
+    <FilterDropdown
       label="Filtrar por fecha"
       value={dateFilter}
       options={NOTIFICATION_DATE_FILTERS}
@@ -122,10 +102,10 @@ const NotificationFilters = ({
                 <legend className="mb-2 text-sm font-semibold">{label}</legend>
                 <div className="flex flex-wrap gap-2">
                   {options.map(option => (
-                    <button key={option.id} type="button" aria-pressed={value === option.id} onClick={() => select(option.id)}
-                      className="min-h-10 rounded-full border border-gray-200 px-4 text-sm font-medium aria-pressed:border-primary-400 aria-pressed:bg-primary-50 aria-pressed:text-primary-700 dark:border-gray-700 dark:aria-pressed:bg-primary-500/15 dark:aria-pressed:text-primary-300">
+                    <FilterOptionButton key={option.id} variant="pill" icon={option.icon}
+                      selected={value === option.id} onClick={() => select(option.id)}>
                       {option.label}
-                    </button>
+                    </FilterOptionButton>
                   ))}
                 </div>
               </fieldset>
@@ -135,10 +115,10 @@ const NotificationFilters = ({
       </div>
 
       <div className="hidden w-40 shrink-0 lg:block">
-        {statusSelect('notification-filter-desktop')}
+        {statusSelect()}
       </div>
       <div className="hidden w-48 shrink-0 lg:block">
-        {dateSelect('notification-date-filter-desktop')}
+        {dateSelect()}
       </div>
     </div>
   );

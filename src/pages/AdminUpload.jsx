@@ -9,7 +9,7 @@ import { createContent, getContentById, updateContent } from '../services/api';
 import { PageSkeleton } from '../components/LoadingSkeletons';
 import { InlinePlaceholder } from '../components/Placeholder';
 import { useAuth } from '../context/AuthContext';
-import { toLocalDateTimeInput } from '../utils/contentDate';
+import { toLocalDateInput, toLocalDateTimeInput } from '../utils/contentDate';
 import { withDownloadId } from '../utils/downloadId';
 import { v4 as uuidv4 } from 'uuid';
 import Card from '../components/Card';
@@ -33,7 +33,7 @@ const AdminUpload = () => {
     creadores: '', 
     tags: '',
     uploader: { uid: user?.uid || '', nombre: user?.displayName || user?.username || '', imagen: user?.avatar || user?.photoURL || '' },
-    creado: toLocalDateTimeInput()
+    creado: toLocalDateInput()
   });
 
   const [descargas, setDescargas] = useState([
@@ -55,7 +55,7 @@ const AdminUpload = () => {
             ? data.tags.filter(t => t !== data.tipo).join(', ') 
             : '';
 
-          const fechaInput = toLocalDateTimeInput(data.creado || new Date());
+          const fechaInput = toLocalDateInput(data.creado || new Date());
 
           setFormData({
             titulo: data.titulo || '',
@@ -164,7 +164,7 @@ const AdminUpload = () => {
         tags: finalTags,
         descargas: descargas.filter(d => d.url !== ''),
         uploader: formData.uploader,
-        ...(!isEditing && creationDateEdited ? { creado: new Date(formData.creado).toISOString() } : {})
+        ...(!isEditing && creationDateEdited ? { creado: new Date(`${formData.creado}T${toLocalDateTimeInput().slice(11)}`).toISOString() } : {})
       };
 
       if (isEditing) {
@@ -176,7 +176,7 @@ const AdminUpload = () => {
         alert("¡Contenido creado con éxito!");
         setFormData({
             titulo: '', tipo: 'mod', imagen: '', creadores: '', tags: '', 
-            creado: toLocalDateTimeInput()
+            creado: toLocalDateInput()
         });
         setCreationDateEdited(false);
         setDescargas([{ label: 'Descarga Principal', url: '' }]);
@@ -258,11 +258,11 @@ const AdminUpload = () => {
 
                 {/* Fecha */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Fecha y hora de creación</label>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Fecha de creación</label>
                   <div className="relative">
                     <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                     <input 
-                      type="datetime-local" name="creado" step="1" required
+                      type="date" name="creado" required
                       readOnly={isEditing}
                       value={formData.creado} onChange={handleChange}
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white appearance-none"

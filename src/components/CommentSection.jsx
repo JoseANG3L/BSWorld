@@ -22,12 +22,15 @@ import { ListSkeleton } from './LoadingSkeletons';
 import { InlinePlaceholder } from './Placeholder';
 
 const commentInputStyle = "block h-10 w-full min-w-0 rounded-xl border border-gray-300 bg-white pl-3 text-sm text-gray-700 placeholder:text-gray-400 shadow-sm outline-none dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200";
+const commentActionStyle = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full";
+const primaryCommentActionStyle = clsx(commentActionStyle, 'bg-primary-600 text-white shadow-sm');
+const submitCommentActionStyle = clsx(primaryCommentActionStyle, 'transition-colors enabled:hover:bg-primary-700 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:shadow-none dark:disabled:bg-gray-700 dark:disabled:text-gray-400');
 const desktopCommentsQuery = '(min-width: 1024px)';
 
 const SendCommentButton = ({ label, disabled, loading = false }) => (
   <button type="submit" aria-label={label} aria-busy={loading} disabled={disabled}
-    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-lg bg-transparent text-primary-600 hover:text-primary-700 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:text-gray-400 dark:text-primary-400 dark:hover:text-primary-300 dark:disabled:text-gray-500">
-    {loading ? <InlinePlaceholder size={18} /> : <SendHorizontal size={20} strokeWidth={2} aria-hidden="true" />}
+    className={clsx(submitCommentActionStyle, 'absolute right-1 top-1/2 -translate-y-1/2')}>
+    {loading ? <InlinePlaceholder size={16} /> : <SendHorizontal size={16} strokeWidth={2} aria-hidden="true" />}
   </button>
 );
 
@@ -177,14 +180,14 @@ const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) 
               required
               autoFocus
             />
-            <div className="absolute inset-y-0 right-1 flex items-center">
+            <div className="absolute inset-y-0 right-1 flex items-center gap-1">
               <button type="submit" aria-label="Guardar cambios" title="Guardar cambios" disabled={!editText.trim()}
-                className="grid h-9 w-9 place-items-center rounded-lg bg-transparent text-primary-600 hover:text-primary-700 focus-visible:outline-primary-500 disabled:text-gray-400 dark:text-primary-400 dark:hover:text-primary-300">
-                <Check size={18} aria-hidden="true" />
+                className={submitCommentActionStyle}>
+                <Check size={16} aria-hidden="true" />
               </button>
               <button type="button" aria-label="Cancelar edición" title="Cancelar edición" onClick={() => { setIsEditing(false); setEditText(comment.text); }}
-                className="grid h-9 w-9 place-items-center rounded-lg bg-transparent text-gray-500 hover:text-gray-800 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:text-white">
-                <X size={18} aria-hidden="true" />
+                className={clsx(commentActionStyle, 'bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-800 focus-visible:outline-primary-500 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white')}>
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
           </form>
@@ -375,9 +378,8 @@ const CommentSection = ({ contentId }) => {
             className={clsx(commentInputStyle, "flex flex-1 items-center justify-between gap-2 pr-1 text-left focus-visible:ring-2 focus-visible:ring-primary-500")}
           >
             <span className="min-w-0 truncate text-gray-400">Inicia sesión para comentar</span>
-            <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-primary-600 px-2 py-1.5 text-sm font-bold text-white shadow-sm">
+            <span className={primaryCommentActionStyle}>
               <LogIn size={16} aria-hidden="true" />
-              <span className="hidden md:block">Iniciar sesión</span>
             </span>
           </button>
         </div>
@@ -417,7 +419,7 @@ const CommentSection = ({ contentId }) => {
             aria-label={loading ? 'Abrir comentarios' : `Abrir comentarios (${comments.length})`}
             onClick={() => setView('dialog')}
             className="group flex shrink-0 items-center gap-1.5 after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-primary-500">
-            <ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-gray-500 group-hover:text-primary-600 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 dark:text-gray-400 dark:group-hover:text-primary-400" />
+            <ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-gray-500 group-hover:text-primary-600 motion-safe:transition-transform dark:text-gray-400 dark:group-hover:text-primary-400" />
           </button>
           {loading ? (
             <ListSkeleton label="Cargando comentarios" count={1} className="min-w-0 flex-1" />

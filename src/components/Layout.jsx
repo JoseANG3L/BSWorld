@@ -33,7 +33,7 @@ const Layout = ({ toggleTheme, isDarkMode }) => {
     }));
   };
   return (
-    <div className="flex flex-col min-h-screen transition-colors duration-300 relative">
+    <div className="relative flex min-h-screen flex-col transition-colors duration-300">
       <Header 
         toggleTheme={toggleTheme} 
         isDarkMode={isDarkMode} 
@@ -42,13 +42,12 @@ const Layout = ({ toggleTheme, isDarkMode }) => {
         onOpenLogin={openLogin}
       />
       
-      <main className="relative z-0 flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] transition-colors duration-300 lg:pb-0">
+      <main className="relative z-0 flex-1 transition-colors duration-300">
         <LoginDialogContext.Provider value={openLogin}>
           <VisitContext.Provider key={formRoute ? location.key : key} value={visit}><Outlet /></VisitContext.Provider>
         </LoginDialogContext.Provider>
-        
-        <Footer />
       </main>
+      <Footer />
       
       <MobileBottomNav isHidden={hideNavigation} onPinnedChange={setBottomNavPinned} onOpenLogin={openLogin} />
       {loginMode !== null && (

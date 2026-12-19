@@ -1,292 +1,344 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Save, AlertTriangle, Edit, ChevronDown } from 'lucide-react';
+import { AlertTriangle, Edit } from 'lucide-react';
+import { clsx } from 'clsx';
 import { getContentById, updateContent, getUserPublicProfile, getUserByUsername } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { canManageContent } from '../utils/contentPermissions';
-import { formatContentDateTime } from '../utils/contentDate';
+import { formatContentDate } from '../utils/contentDate';
 import { useToast } from '../hooks/useToast';
-import SimpleEditor from "../components/SimpleEditor";
+import { getDownloadCount } from '../utils/downloadCount';
+import { withDownloadId } from '../utils/downloadId';
+import { DOWNLOAD_LABELS, CUSTOM_DOWNLOAD_LABEL } from '../config/downloadLabels';
+import { MOD_TYPES } from '../config/modTypes';
+import { VISIBILITY_OPTIONS } from '../config/visibilityOptions';
+import { getContentStatusOption } from '../config/contentStatusOptions';
+import SimpleEditor from '../components/SimpleEditor';
 import CreatorsInput from '../components/CreatorsInput';
 import TagsInput from '../components/TagsInput';
 import DownloadsInput from '../components/DownloadsInput';
-import GalleryInput from '../components/GalleryInput';
+import { CoverImageInput, GallerySummary, SecondaryGalleryInput } from '../components/GalleryInput';
+import AvatarRenderer from '../components/AvatarRenderer';
+import MarkdownRenderer from '../components/MarkdownRenderer';
 import PageHeader from '../components/PageHeader';
-import { clsx } from 'clsx';
-import { PageSkeleton } from '../components/LoadingSkeletons';
-import { InlinePlaceholder } from '../components/Placeholder';
-import { DOWNLOAD_LABELS, CUSTOM_DOWNLOAD_LABEL } from '../config/downloadLabels';
-import { withDownloadId } from '../utils/downloadId';
+import { Placeholder, PlaceholderGroup } from '../components/Placeholder';
+import { SummaryPanel, SummaryRow, EditSectionDialog } from '../components/SectionEditor';
+import ModTypeSelector from '../components/ModTypeSelector';
+import VisibilitySelector from '../components/VisibilitySelector';
+import ContentStatusSelector from '../components/ContentStatusSelector';
 
-function getEditableValues(form, creators) {
-  return {
-    titulo: form.titulo.trim(),
-    descripcion: form.descripcion,
-    tipo: form.tipo,
-    imagen: form.imagen.trim(),
-    galeria: form.galeria.filter(url => url.trim() !== ''),
-    creadores: creators.map(c => ({ nombre: c.nombre, uid: c.uid || null, imagen: c.imagen || null })),
-    tags: [...new Set([form.tipo, ...form.tags].filter(tag => typeof tag === 'string').map(tag => tag.trim()).filter(Boolean))],
-    descargas: form.descargas.filter(d => d.url.trim()).map(({ presetLabel: _presetLabel, ...download }) => ({
+const FIELD_LABELS = {
+  titulo: 'Título',
+  descripcion: 'Descripción',
+  tipo: 'Tipo',
+  visibilidad: 'Visibilidad',
+  estado: 'Estado',
+  creadores: 'Créditos',
+  tags: 'Etiquetas',
+  imagen: 'Imagen de portada',
+  galeria: 'Galería secundaria',
+  descargas: 'Descargas'
+};
+
+const CATEGORY_TAGS = new Set(MOD_TYPES.map(type => type.id));
+
+const PAGE_CLASS = 'mx-auto w-full max-w-5xl p-2 md:p-3';
+const PANEL_CLASS = 'overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-white/10 dark:bg-[#1e1e1e]';
+const ROW_DIVIDERS = 'divide-y divide-gray-100 dark:divide-white/10';
+
+function optionLabel(field, value) {
+  if (field === 'tipo') return MOD_TYPES.find(type => type.id === value)?.title || value;
+  if (field === 'visibilidad') return VISIBILITY_OPTIONS.find(option => option.id === value)?.title || value;
+  if (field === 'estado') return getContentStatusOption(value)?.title || value;
+  return value;
+}
+
+function normalizeTags(tipo, tags) {
+  return [...new Set([tipo, ...tags]
+    .filter(tag => typeof tag === 'string')
+    .map(tag => tag.trim())
+    .filter(Boolean))];
+}
+
+function normalizeDownloads(downloads) {
+  if (!Array.isArray(downloads)) return [];
+
+  return downloads.map(withDownloadId).map(({ nombre, ...download }) => {
+    const label = download.label || nombre || '';
+    return {
       ...download,
-      label: download.label?.trim() || '',
-      url: download.url.trim()
-    })),
-    visibilidad: form.visibilidad,
-    estado: form.estado
-  };
+      presetLabel: DOWNLOAD_LABELS.includes(label) ? label : CUSTOM_DOWNLOAD_LABEL,
+      label,
+      url: download.url || ''
+    };
+  });
 }
 
-function editableSnapshot(values) {
-  // Los contadores y metadatos de descarga no son campos del formulario.
-  return JSON.stringify({ ...values, descargas: values.descargas.map(({ id, label, url }) => [id, label, url]) });
+function sectionChanges(content, field, value) {
+  switch (field) {
+    case 'titulo':
+    case 'imagen':
+      return { [field]: value.trim() };
+    case 'creadores':
+      return {
+        creadores: value.map(creator => ({
+          nombre: creator.nombre,
+          uid: creator.uid || null,
+          imagen: creator.imagen || null
+        }))
+      };
+    case 'tipo':
+      return {
+        tipo: value,
+        tags: normalizeTags(value, content.tags.filter(tag => !CATEGORY_TAGS.has(tag)))
+      };
+    case 'tags':
+      return { tags: normalizeTags(content.tipo, value) };
+    case 'galeria':
+      return { galeria: value.filter(url => url.trim()) };
+    case 'descargas':
+      return {
+        descargas: value.filter(download => download.url.trim()).map(({ presetLabel: _presetLabel, ...download }) => ({
+          ...download,
+          label: download.label?.trim() || '',
+          url: download.url.trim()
+        }))
+      };
+    default:
+      return { [field]: value };
+  }
 }
 
-const EditContent = () => {
-  const { id } = useParams();
+function editableSnapshot(changes) {
+  // Los contadores se concilian con la base de datos al guardar descargas.
+  if (!Array.isArray(changes.descargas)) return JSON.stringify(changes);
+  return JSON.stringify(changes.descargas.map(({ id, label, url }) => [id, label, url]));
+}
+
+function nextStatus(content, changes, role) {
+  if (role === 'admin') return changes.estado || content.estado;
+  if (['aceptado', 'published'].includes(content.estado)) return 'aceptado';
+  if (['borrador', 'draft'].includes(content.estado)) return 'borrador';
+  if ((changes.visibilidad || content.visibilidad) === 'privado') return 'aceptado';
+  return 'revision';
+}
+
+function requiredFieldError(field, changes) {
+  if (field === 'titulo' && !changes.titulo) return 'El título es obligatorio.';
+  if (field === 'imagen' && !changes.imagen) return 'La imagen de portada es obligatoria.';
+  if (field === 'creadores' && !changes.creadores.length) return 'Debes agregar al menos un creador.';
+  return '';
+}
+
+async function enrichCreators(creators) {
+  if (!Array.isArray(creators)) return [];
+
+  return Promise.all(creators.filter(Boolean).map(async entry => {
+    const creator = typeof entry === 'string' ? { nombre: entry } : entry;
+    let profile = null;
+    try {
+      if (creator.uid) profile = await getUserPublicProfile(creator.uid);
+      else if (creator.nombre) profile = await getUserByUsername(creator.nombre);
+    } catch {
+      // Los créditos externos conservan sus datos guardados.
+    }
+
+    return {
+      nombre: profile?.nombre || creator.nombre || 'Desconocido',
+      imagen: profile ? profile.imagen || null : creator.imagen || null,
+      uid: profile?.uid || creator.uid || null
+    };
+  }));
+}
+
+function EmptyValue({ children }) {
+  return <p className="text-sm text-gray-500 dark:text-gray-400">{children}</p>;
+}
+
+function DownloadSummary({ downloads }) {
+  if (!downloads.length) return <EmptyValue>No hay enlaces de descarga.</EmptyValue>;
+
+  return (
+    <ul className={ROW_DIVIDERS}>
+      {downloads.map(download => (
+        <li key={download.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="font-semibold text-gray-800 dark:text-gray-200">{download.label || 'Descarga'}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{getDownloadCount(download.count).toLocaleString('es-ES')} descargas</span>
+          </div>
+          <p className="select-text text-xs leading-relaxed [overflow-wrap:anywhere]">{download.url || 'Sin enlace'}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function EditContentSkeleton() {
+  return (
+    <PlaceholderGroup label="Cargando contenido" className={clsx(PAGE_CLASS, 'space-y-3 md:space-y-4')}>
+      <div className="flex items-center gap-3">
+        <Placeholder className="h-9 w-9 rounded-xl" />
+        <Placeholder className="h-5 w-40 rounded" />
+        <Placeholder className="ml-auto hidden h-3 w-36 rounded sm:inline-block" />
+      </div>
+      {[4, 3, 2, 1].map((count, groupIndex) => (
+        <div key={groupIndex} className={clsx(PANEL_CLASS, ROW_DIVIDERS)}>
+          <div className="px-3 py-2.5 sm:px-4"><Placeholder className="h-3.5 w-32 rounded" /></div>
+          {Array.from({ length: count }, (_, index) => (
+            <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:px-4">
+              <div className="grid items-center gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                <Placeholder className="h-3.5 w-24 rounded" />
+                <Placeholder className="h-3.5 w-4/5 max-w-sm rounded" />
+              </div>
+              <Placeholder className="h-9 w-20 rounded-lg" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </PlaceholderGroup>
+  );
+}
+
+function ContentEditor({ id, user }) {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { showToast } = useToast();
   const userId = user?.id;
   const userRole = user?.role;
-  const { showToast } = useToast();
-  
-  // Refs para dropdowns
-  const tipoDropdownRef = useRef(null);
-  const visibilidadDropdownRef = useRef(null);
-  const estadoDropdownRef = useRef(null);
-  const loadedContentRef = useRef(null);
-  
+  const loadedRef = useRef(false);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [content, setContent] = useState(null);
-  
-  const [errors, setErrors] = useState({
-    titulo: false,
-    imagen: false,
-    creadores: false
-  });
+  const [editing, setEditing] = useState(null);
+  const [editError, setEditError] = useState(null);
+  const [saving, setSaving] = useState(false);
 
-  const [formData, setFormData] = useState({
-    titulo: '',
-    descripcion: '',
-    tipo: 'complemento',
-    imagen: '',
-    visibilidad: 'publico',
-    estado: 'borrador',
-    tags: ['complemento'],
-    galeria: [],
-    descargas: []
-  });
-
-  const [selectedCreators, setSelectedCreators] = useState([]);
-  const [savedSnapshot, setSavedSnapshot] = useState(null);
-  const editableValues = getEditableValues(formData, selectedCreators);
-  const hasChanges = savedSnapshot !== null && editableSnapshot(editableValues) !== savedSnapshot;
-  
-  // Estados para dropdowns personalizados
-  const [openDropdowns, setOpenDropdowns] = useState({});
-
-  // Cierre de dropdowns al dar clic afuera
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (tipoDropdownRef.current && !tipoDropdownRef.current.contains(event.target)) {
-        setOpenDropdowns(prev => ({ ...prev, tipo: false }));
-      }
-      if (visibilidadDropdownRef.current && !visibilidadDropdownRef.current.contains(event.target)) {
-        setOpenDropdowns(prev => ({ ...prev, visibilidad: false }));
-      }
-      if (estadoDropdownRef.current && !estadoDropdownRef.current.contains(event.target)) {
-        setOpenDropdowns(prev => ({ ...prev, estado: false }));
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Cargar datos para edición (esperamos a que el perfil tenga rol para no recargar y perder cambios)
-  useEffect(() => {
-    if (!id || !userId || !userRole) return undefined;
-
-    // La renovación de sesión puede retirar/restaurar el rol temporalmente.
-    // No volver a cargar el mismo contenido sobre los cambios sin guardar.
-    const loadKey = `${id}:${userId}`;
-    if (loadedContentRef.current === loadKey) return undefined;
-
+    // Una renovación de sesión puede retirar temporalmente el rol.
+    if (!id || !userId || !userRole || loadedRef.current) return;
     let active = true;
 
-    const loadDataForEdit = async () => {
+    const loadData = async () => {
       try {
-        setError(null);
+        setLoadError(null);
         const data = await getContentById(id, userId, userRole);
         if (!active) return;
-
-        if (!data) {
-          setError('No se encontró el contenido o no tienes permisos para editarlo');
+        if (!data || !canManageContent({ id: userId, role: userRole }, data.aporte)) {
+          setLoadError('No se encontró el contenido o no tienes permisos para editarlo');
           return;
         }
 
-        // Solo el dueño o un admin pueden editar (el id de la URL no es prueba)
-        if (!canManageContent({ id: userId, role: userRole }, data.aporte)) {
-          setError('No tienes permiso para editar este contenido');
-          return;
-        }
-
-        // Enriquecer creadores
-        let creators = [];
-        if (data.creadores && Array.isArray(data.creadores)) {
-          const enrichedCreators = await Promise.all(data.creadores.map(async (creator) => {
-            let profile = null;
-            // Si tiene uid, buscar perfil por uid para obtener avatar actualizado
-            if (creator.uid) {
-              try { profile = await getUserPublicProfile(creator.uid); } catch { /* sin perfil */ }
-            }
-            // Si no tiene uid pero tiene nombre, buscar por nombre
-            else if (creator.nombre) {
-              try { profile = await getUserByUsername(creator.nombre); } catch { /* sin perfil */ }
-            }
-            // Si se encontró perfil, usar sus datos; si no, usar datos existentes
-            return profile
-              ? { nombre: profile.nombre, imagen: profile.imagen, uid: profile.uid }
-              : { nombre: creator.nombre || "Desconocido", imagen: creator.imagen || null, uid: creator.uid || null };
-          }));
-          if (!active) return;
-          creators = enrichedCreators.filter(c => c && c.nombre);
-        }
-
-        const initialForm = {
+        const creadores = await enrichCreators(data.creadores);
+        if (!active) return;
+        const tipo = data.tipo || 'complemento';
+        setContent({
+          ...data,
           titulo: data.titulo || '',
           descripcion: data.descripcion || '',
-          tipo: data.tipo || 'complemento',
+          tipo,
           imagen: data.imagen || '',
           visibilidad: data.visibilidad || 'publico',
           estado: data.estado || data.status || 'borrador',
-          tags: data.tags && Array.isArray(data.tags)
-            ? [...new Set(data.tags)] // Remove duplicates
-            : [data.tipo || 'complemento'],
-          galeria: data.galeria && Array.isArray(data.galeria) ? data.galeria : [],
-          descargas: data.descargas && Array.isArray(data.descargas) && data.descargas.length > 0
-            ? data.descargas.map(withDownloadId).map(({ nombre, ...download }) => {
-                const label = download.label || nombre || '';
-                return {
-                  ...download,
-                  presetLabel: DOWNLOAD_LABELS.includes(label) ? label : CUSTOM_DOWNLOAD_LABEL,
-                  label,
-                  url: download.url || ''
-                };
-              })
-            : []
-        };
-        setContent(data);
-        setFormData(initialForm);
-        setSelectedCreators(creators);
-        setSavedSnapshot(editableSnapshot(getEditableValues(initialForm, creators)));
-        loadedContentRef.current = loadKey;
-      } catch (err) {
+          creadores,
+          tags: normalizeTags(tipo, Array.isArray(data.tags) ? data.tags : []),
+          galeria: Array.isArray(data.galeria) ? data.galeria.filter(url => typeof url === 'string') : [],
+          descargas: normalizeDownloads(data.descargas)
+        });
+        loadedRef.current = true;
+      } catch (error) {
         if (!active) return;
-        setError('Error al cargar el contenido');
-        console.error('Error:', err);
+        console.error('Error al cargar el contenido:', error);
+        setLoadError('Error al cargar el contenido');
       } finally {
         if (active) setLoading(false);
       }
     };
 
-    loadDataForEdit();
+    loadData();
     return () => { active = false; };
   }, [id, userId, userRole]);
 
-  // Handlers
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    if (name === 'tipo') {
-      setFormData(prev => {
-        const currentTags = prev.tags.filter(t => !['complemento', 'mapa', 'personaje', 'minijuego', 'modpack', 'paquete'].includes(t));
-        return { ...prev, [name]: value, tags: [value, ...currentTags] };
-      });
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
+  const openEditor = (field) => {
+    setEditError(null);
+    setEditing({ field, value: content[field] });
   };
 
-  const handleDescriptionChange = (htmlContent) => setFormData(prev => ({ ...prev, descripcion: htmlContent }));
+  const changeValue = (value) => {
+    setEditing(previous => ({ ...previous, value }));
+    setEditError(null);
+  };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const closeEditor = () => {
+    if (saving) return;
+    setEditing(null);
+    setEditError(null);
+  };
+
+  const changes = editing ? sectionChanges(content, editing.field, editing.value) : null;
+  const hasChanges = editing && editableSnapshot(changes) !== editableSnapshot(sectionChanges(content, editing.field, content[editing.field]));
+
+  const saveSection = async (event) => {
+    event.preventDefault();
     if (saving || !hasChanges) return;
+
+    const { field } = editing;
+    if (!canManageContent(user, content.aporte) || (field === 'estado' && userRole !== 'admin')) {
+      setEditError({ message: 'No tienes permiso para editar este apartado.' });
+      return;
+    }
+
+    const requiredError = requiredFieldError(field, changes);
+    if (requiredError) {
+      setEditError({ message: requiredError, validation: true });
+      return;
+    }
+
+    const nextContent = { ...content, ...changes };
+    const complete = !['titulo', 'imagen', 'creadores'].some(required => requiredFieldError(required, nextContent));
+    if (!complete && (field === 'estado' || field === 'visibilidad')) {
+      setEditError({ message: 'Completa el título, la imagen de portada y los créditos antes de cambiar este apartado.' });
+      return;
+    }
+
     setSaving(true);
-    setError(null);
-    setErrors({ titulo: false, imagen: false, creadores: false });
-
-    // Defensa en profundidad: revalidar dueño/admin al guardar
-    if (!content || !canManageContent(user, content.aporte)) {
-      showToast('No tienes permiso para editar este contenido', 'error');
-      setSaving(false);
-      return;
-    }
-
-    // Validaciones
-    const hasTituloError = !formData.titulo.trim();
-    const hasImagenError = !formData.imagen.trim();
-    const hasCreadoresError = selectedCreators.length === 0;
-
-    if (hasTituloError || hasImagenError || hasCreadoresError) {
-      setErrors({ titulo: hasTituloError, imagen: hasImagenError, creadores: hasCreadoresError });
-      showToast('Asegúrate de haber ingresado un nombre, al menos un creador y la imagen principal.', 'error');
-      setSaving(false);
-      return;
-    }
-
+    setEditError(null);
     try {
-      const currentEstado = content?.estado || content?.status || 'borrador';
-      let finalEstado;
+      // Los contenidos antiguos incompletos pueden corregirse campo por campo.
+      const estado = complete ? nextStatus(content, changes, userRole) : content.estado;
+      const payload = { ...changes };
+      if (estado !== content.estado) payload.estado = estado;
 
-      if (user.role === 'admin') {
-        finalEstado = formData.estado || currentEstado;
-      } else if (currentEstado === 'aceptado' || currentEstado === 'published') {
-        // Los cambios del dueño se aplican directamente sin sacar el contenido del catálogo.
-        finalEstado = 'aceptado';
-      } else if (currentEstado === 'borrador' || currentEstado === 'draft') {
-        finalEstado = 'borrador';
-      } else if (formData.visibilidad === 'privado') {
-        finalEstado = 'aceptado';
-      } else {
-        finalEstado = 'revision';
+      const saved = await updateContent(id, payload);
+      const updated = { ...payload, ...saved };
+      if (Array.isArray(payload.descargas)) {
+        updated.descargas = normalizeDownloads(saved.descargas ?? payload.descargas);
       }
 
-      const payload = { ...editableValues, estado: finalEstado };
-      const saved = await updateContent(id, payload);
+      setContent(previous => ({ ...previous, ...updated }));
+      setEditing(null);
 
-      setSavedSnapshot(editableSnapshot(payload));
-      setContent(prev => ({ ...prev, ...payload, ...saved }));
-      setFormData(prev => prev.estado === formData.estado ? { ...prev, estado: finalEstado } : prev);
-      const successMessage = finalEstado === 'revision'
+      const message = estado === 'revision'
         ? 'Tus cambios se guardaron y quedaron en revisión.'
-        : finalEstado === 'borrador'
+        : estado === 'borrador'
           ? 'Tu borrador se actualizó correctamente.'
           : 'Cambios guardados correctamente.';
-      showToast(successMessage, 'success');
-    } catch (err) {
-      console.error('Error guardando cambios:', err);
-      showToast(err?.message || 'Error al guardar los cambios', 'error');
+      showToast(message, 'success');
+    } catch (error) {
+      console.error('Error guardando cambios:', error);
+      setEditError({ message: error?.message || 'Error al guardar los cambios.' });
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading || (!content && !error)) {
-    return <PageSkeleton variant="form" label="Cargando editor" />;
-  }
+  if (loading || (!content && !loadError)) return <EditContentSkeleton />;
 
-  if (error && !content) {
+  if (!content || (userRole && !canManageContent(user, content.aporte))) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center">
         <div className="text-center">
-          <AlertTriangle className="mx-auto text-red-500 mb-4" size={48} />
-          <p className="text-gray-600 dark:text-gray-400">{error}</p>
-          <button
-            onClick={() => navigate(-1)}
-            className="mt-4 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
-          >
+          <AlertTriangle className="mx-auto mb-4 text-red-500" size={48} />
+          <p className="text-gray-600 dark:text-gray-400">{loadError || 'No tienes permiso para editar este contenido'}</p>
+          <button type="button" onClick={() => navigate(-1)} className="mt-4 rounded-lg bg-primary-600 px-4 py-2 text-white hover:bg-primary-700">
             Volver
           </button>
         </div>
@@ -294,281 +346,131 @@ const EditContent = () => {
     );
   }
 
+  const renderEditor = () => {
+    const { field, value } = editing;
+    const invalid = Boolean(editError?.validation);
+
+    switch (field) {
+      case 'titulo':
+        return (
+          <div className="space-y-1.5">
+            <label htmlFor="edit-content-title" className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Título *</label>
+            <input
+              id="edit-content-title"
+              type="text"
+              name="titulo"
+              value={value}
+              onChange={event => changeValue(event.target.value)}
+              aria-invalid={invalid}
+              required
+              className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none dark:bg-[#1D1F23] dark:text-white"
+            />
+          </div>
+        );
+      case 'descripcion':
+        return <SimpleEditor autoGrow value={value} onChange={changeValue} placeholder="Describe tu contenido..." label="Descripción" />;
+      case 'tipo':
+        return <ModTypeSelector value={value} onChange={changeValue} showHeading={false} />;
+      case 'visibilidad':
+        return <VisibilitySelector value={value} onChange={changeValue} showHeading={false} />;
+      case 'estado':
+        return <ContentStatusSelector value={value} onChange={changeValue} />;
+      case 'creadores':
+        return <CreatorsInput creators={value} onChange={changeValue} error={invalid} placeholder="Buscar usuario..." inlineSuggestions />;
+      case 'tags':
+        return <TagsInput tags={value} onChange={changeValue} fixedTags={[content.tipo]} />;
+      case 'descargas':
+        return <DownloadsInput downloads={value} onChange={changeValue} inlineOptions />;
+      case 'imagen':
+        return <CoverImageInput mainImage={value} mainImageError={invalid} onMainImageChange={event => changeValue(event.target.value)} />;
+      case 'galeria':
+        return <SecondaryGalleryInput gallery={value} onChange={changeValue} />;
+      default:
+        return null;
+    }
+  };
+
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col p-2 md:p-3 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
-        {/* Header */}
-      <header className="mb-3 md:mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className={clsx(PAGE_CLASS, 'space-y-3 pb-5 animate-fade-in-up md:space-y-4')} style={{ animationDuration: '200ms' }}>
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader title="Editar Contenido" icon={Edit} gradientClass="from-primary-500 to-primary-600" />
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-          <span>Creado el <time dateTime={content.creado}>{formatContentDateTime(content.creado)}</time></span>
-          {content.actualizado && <span>Modificado el <time dateTime={content.actualizado}>{formatContentDateTime(content.actualizado)}</time></span>}
+          <span>Creado el <time dateTime={content.creado}>{formatContentDate(content.creado)}</time></span>
+          {content.actualizado && <span>Modificado el <time dateTime={content.actualizado}>{formatContentDate(content.actualizado)}</time></span>}
         </div>
       </header>
 
-      {/* Form */}
-      {/* noValidate: los valores heredados (URLs cifradas, rutas relativas) no son
-          URLs válidas para el navegador y bloqueaban el guardado sin avisar. */}
-      <form onSubmit={handleSubmit} noValidate className="edit-content-form space-y-5 pb-3">
-        {/* Grid de dos columnas */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
-          {/* Columna Izquierda */}
-          <div className="w-full space-y-3 md:space-y-4 rounded-xl">
-            {/* Título */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Título *</label>
-              <input
-                type="text"
-                name="titulo"
-                aria-invalid={errors.titulo}
-                value={formData.titulo}
-                onChange={handleChange}
-                className={clsx(
-                  "w-full rounded-xl border bg-white px-3 py-2 text-sm shadow-sm outline-none transition-all duration-300 dark:bg-[#1D1F23] dark:text-white",
-                  errors.titulo ? "border-red-500" : "border-gray-300 dark:border-transparent"
-                )}
-                required
-              />
-              {errors.titulo && <p className="text-xs text-red-500 font-semibold">El título es obligatorio.</p>}
-            </div>
+      <SummaryPanel title="Información general">
+        <SummaryRow field="titulo" label={FIELD_LABELS.titulo} onEdit={openEditor}>
+          <span className="font-medium text-gray-900 dark:text-white">{content.titulo || 'Sin título'}</span>
+        </SummaryRow>
+        <SummaryRow field="tipo" label={FIELD_LABELS.tipo} onEdit={openEditor}>{optionLabel('tipo', content.tipo)}</SummaryRow>
+        <SummaryRow field="visibilidad" label={FIELD_LABELS.visibilidad} onEdit={openEditor}>{optionLabel('visibilidad', content.visibilidad)}</SummaryRow>
+        <SummaryRow field="estado" label={FIELD_LABELS.estado} onEdit={userRole === 'admin' ? openEditor : undefined}>{optionLabel('estado', content.estado)}</SummaryRow>
+      </SummaryPanel>
 
-            {/* Descripción */}
-            <SimpleEditor
-              autoGrow
-              value={formData.descripcion}
-              onChange={handleDescriptionChange}
-              placeholder="Describe tu contenido..."
-              label="Descripción"
-            />
+      <SummaryPanel title="Detalles del contenido">
+        <SummaryRow field="descripcion" label={FIELD_LABELS.descripcion} onEdit={openEditor} wide>
+          {content.descripcion.trim()
+            ? <MarkdownRenderer content={content.descripcion} compact className="min-w-0" />
+            : <EmptyValue>Sin descripción.</EmptyValue>}
+        </SummaryRow>
+        <SummaryRow field="creadores" label={FIELD_LABELS.creadores} onEdit={openEditor} wide>
+          {content.creadores.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {content.creadores.map((creator, index) => (
+                <li key={index} className="flex max-w-full items-center gap-1.5 rounded-full bg-gray-100 py-1 pl-1 pr-2.5 text-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
+                  <span className="h-6 w-6 shrink-0 overflow-hidden rounded-full"><AvatarRenderer avatar={creator.imagen} name={creator.nombre} /></span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{creator.nombre}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyValue>No hay creadores.</EmptyValue>}
+        </SummaryRow>
+        <SummaryRow field="tags" label={FIELD_LABELS.tags} onEdit={openEditor} wide>
+          <ul className="flex flex-wrap gap-1.5">
+            {content.tags.map(tag => (
+              <li key={tag} className="max-w-full rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-700 [overflow-wrap:anywhere] dark:bg-white/5 dark:text-gray-300">{tag}</li>
+            ))}
+          </ul>
+        </SummaryRow>
+      </SummaryPanel>
 
-            {/* Creadores */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Créditos *
-              </label>
-              <CreatorsInput
-                creators={selectedCreators}
-                onChange={setSelectedCreators}
-                error={errors.creadores}
-                placeholder="Buscar usuario..."
-                withBorder={false}
-              />
-              {errors.creadores && <p className="text-xs text-red-500 font-semibold">Debes agregar al menos un creador.</p>}
-            </div>
+      <SummaryPanel title="Multimedia">
+        <SummaryRow field="imagen" label={FIELD_LABELS.imagen} onEdit={openEditor} wide>
+          {content.imagen ? <GallerySummary urls={[content.imagen]} cover /> : <EmptyValue>Sin imagen de portada.</EmptyValue>}
+        </SummaryRow>
+        <SummaryRow field="galeria" label={FIELD_LABELS.galeria} onEdit={openEditor} wide>
+          {content.galeria.length ? <GallerySummary urls={content.galeria} /> : <EmptyValue>No hay elementos en la galería.</EmptyValue>}
+        </SummaryRow>
+      </SummaryPanel>
 
-            {/* Tags */}
-            <TagsInput
-              tags={formData.tags}
-              onChange={(tags) => setFormData(prev => ({ ...prev, tags }))}
-              fixedTags={[formData.tipo]}
-              withBorder={false}
-            />
+      <SummaryPanel>
+        <SummaryRow field="descargas" label={FIELD_LABELS.descargas} onEdit={openEditor} wide>
+          <DownloadSummary downloads={content.descargas} />
+        </SummaryRow>
+      </SummaryPanel>
 
-            {/* Descargas */}
-            <DownloadsInput
-              downloads={formData.descargas}
-              onChange={(descargas) => setFormData(prev => ({ ...prev, descargas }))}
-              withBorder={false}
-            />
-          </div>
-
-          {/* Divisor vertical */}
-          <div className="hidden lg:block w-px bg-gray-300 dark:bg-gray-700"></div>
-
-          {/* Columna Derecha */}
-          <div className="w-full flex-shrink-0 space-y-3 md:space-y-4 rounded-xl lg:w-[390px] xl:w-[440px] 2xl:w-[480px]">
-            
-            {/* Imagen Principal y Galería Unificadas */}
-            <GalleryInput
-              showMainImage={true}
-              mainImage={formData.imagen}
-              onMainImageChange={handleChange}
-              mainImageError={errors.imagen}
-              gallery={formData.galeria}
-              onChange={(galeria) => setFormData(prev => ({ ...prev, galeria }))}
-              withBorder={false}
-            />
-            {errors.imagen && <p className="text-xs text-red-500 font-semibold -mt-3">La imagen es obligatoria.</p>}
-
-            {/* Tipo/Categoría */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Tipo</label>
-              <div className="relative" ref={tipoDropdownRef}>
-                <button
-                  type="button"
-                  aria-expanded={Boolean(openDropdowns.tipo)}
-                  onClick={() => {
-                    setOpenDropdowns(prev => ({
-                      ...prev,
-                      tipo: !prev.tipo,
-                      visibilidad: false,
-                      estado: false
-                    }));
-                  }}
-                  className="w-full pl-3 pr-8 py-2.5 h-10 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left"
-                >
-                  <span className="truncate block capitalize">{formData.tipo}</span>
-                </button>
-                <ChevronDown size={16} className={clsx("absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200", openDropdowns.tipo && "rotate-180")} />
-                
-                {openDropdowns.tipo && (
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
-                    <div className="flex flex-col gap-0.5">
-                      {['complemento', 'mapa', 'personaje', 'minijuego', 'modpack', 'paquete'].map((tipo) => (
-                        <button
-                          key={tipo}
-                          type="button"
-                          onClick={() => {
-                            handleChange({ target: { name: 'tipo', value: tipo } });
-                            setOpenDropdowns(prev => ({ ...prev, tipo: false }));
-                          }}
-                          className={clsx(
-                            "w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors capitalize",
-                            formData.tipo === tipo
-                              ? "text-gray-800 dark:text-white bg-gray-200 dark:bg-gray-700 font-semibold"
-                              : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-                          )}
-                        >
-                          {tipo}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Visibilidad */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Visibilidad</label>
-              <div className="relative" ref={visibilidadDropdownRef}>
-                <button
-                  type="button"
-                  aria-expanded={Boolean(openDropdowns.visibilidad)}
-                  onClick={() => {
-                    setOpenDropdowns(prev => ({
-                      ...prev,
-                      visibilidad: !prev.visibilidad,
-                      tipo: false,
-                      estado: false
-                    }));
-                  }}
-                  className="w-full pl-3 pr-8 py-2.5 h-10 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left"
-                >
-                  <span className="truncate block capitalize">{formData.visibilidad === 'no-listado' ? 'No listado' : formData.visibilidad}</span>
-                </button>
-                <ChevronDown size={16} className={clsx("absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200", openDropdowns.visibilidad && "rotate-180")} />
-                
-                {openDropdowns.visibilidad && (
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
-                    <div className="flex flex-col gap-0.5">
-                      {['publico', 'privado', 'no-listado'].map((vis) => (
-                        <button
-                          key={vis}
-                          type="button"
-                          onClick={() => {
-                            handleChange({ target: { name: 'visibilidad', value: vis } });
-                            setOpenDropdowns(prev => ({ ...prev, visibilidad: false }));
-                          }}
-                          className={clsx(
-                            "w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors capitalize",
-                            formData.visibilidad === vis
-                              ? "text-gray-800 dark:text-white bg-gray-200 dark:bg-gray-700 font-semibold"
-                              : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-                          )}
-                        >
-                          {vis === 'no-listado' ? 'No listado' : vis}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Estado (solo para admins) */}
-            {user?.role === 'admin' && (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Estado</label>
-                <div className="relative" ref={estadoDropdownRef}>
-                  <button
-                    type="button"
-                    aria-expanded={Boolean(openDropdowns.estado)}
-                    onClick={() => {
-                      setOpenDropdowns(prev => ({
-                        ...prev,
-                        estado: !prev.estado,
-                        tipo: false,
-                        visibilidad: false
-                      }));
-                    }}
-                    className="w-full pl-3 pr-8 py-2.5 h-10 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left"
-                  >
-                    <span className="truncate block capitalize">{formData.estado === 'borrador' ? 'Borrador' : formData.estado === 'revision' ? 'En Revisión' : formData.estado === 'aceptado' ? 'Aceptado' : formData.estado === 'rechazado' ? 'Rechazado' : formData.estado}</span>
-                  </button>
-                  <ChevronDown size={16} className={clsx("absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200", openDropdowns.estado && "rotate-180")} />
-                  
-                  {openDropdowns.estado && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
-                      <div className="flex flex-col gap-0.5">
-                        {[
-                          { val: 'borrador', label: 'Borrador' },
-                          { val: 'revision', label: 'En Revisión' },
-                          { val: 'aceptado_con_edicion', label: 'Aceptado con Edición' },
-                          { val: 'aceptado', label: 'Aceptado' },
-                          { val: 'rechazado', label: 'Rechazado' }
-                        ].map((estado) => (
-                          <button
-                            key={estado.val}
-                            type="button"
-                            onClick={() => {
-                              handleChange({ target: { name: 'estado', value: estado.val } });
-                              setOpenDropdowns(prev => ({ ...prev, estado: false }));
-                            }}
-                            className={clsx(
-                              "w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-                              formData.estado === estado.val
-                                ? "text-gray-800 dark:text-white bg-gray-200 dark:bg-gray-700 font-semibold"
-                                : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-                            )}
-                          >
-                            {estado.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="sticky bottom-16 z-30 flex items-center justify-between gap-2 rounded-xl border border-gray-300 bg-white p-2 shadow-md dark:border-transparent dark:bg-[#1c1d20] sm:px-3 lg:bottom-6">
-          <span className="hidden text-xs font-medium text-gray-500 dark:text-gray-400 sm:block">
-            Guarda los cambios para actualizar.
-          </span>
-          <div className="flex w-full gap-2 sm:w-auto">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="inline-flex flex-1 items-center justify-center rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5 sm:flex-none"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={saving || !hasChanges}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-xs font-bold text-white shadow-sm shadow-primary-600/25 transition-all enabled:hover:bg-primary-700 enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-            >
-              {saving ? <InlinePlaceholder size={14} /> : <Save size={14} />}
-              {saving ? 'Guardando...' : 'Guardar cambios'}
-            </button>
-          </div>
-        </div>
-      </form>
-
+      {editing && (
+        <EditSectionDialog
+          key={editing.field}
+          title={'Cambiar ' + FIELD_LABELS[editing.field].toLowerCase()}
+          wide={['descripcion', 'tipo', 'visibilidad', 'creadores', 'galeria', 'descargas'].includes(editing.field)}
+          saving={saving}
+          hasChanges={hasChanges}
+          error={editing.field === 'creadores' && editError?.validation ? null : editError?.message}
+          onClose={closeEditor}
+          onSubmit={saveSection}
+        >
+          {renderEditor()}
+        </EditSectionDialog>
+      )}
     </div>
   );
-};
+}
 
-export default EditContent;
+export default function EditContent() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  return <ContentEditor key={[id, user?.id].join(':')} id={id} user={user} />;
+}

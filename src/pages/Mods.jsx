@@ -10,6 +10,7 @@ const Mods = () => {
       icon={Gamepad2} 
       gradientClass="from-purple-500 to-pink-500"
       catalogMode="category"
+      mobilePageSize={10}
       searchKey="titulo"
       searchPlaceholder="Buscar mods"
       enableTypeFilter={true}
@@ -17,8 +18,8 @@ const Mods = () => {
       customTypes={['complemento', 'mapa', 'personaje', 'minijuego', 'modpack', 'paquete']}
       hideHeaderTitleOnMobile
       compactPagination
-      renderItem={(item) => (
-        <Card {...item} />
+      renderItem={(item, index) => (
+        <Card {...item} priority={index === 0} />
       )}
     />
   );

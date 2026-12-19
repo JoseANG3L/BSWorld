@@ -5,7 +5,7 @@ import AvatarRenderer from './AvatarRenderer';
 import CardActionsMenu from './CardActionsMenu';
 import PlaceholderImage from './PlaceholderImage';
 import { getNotificationView, getTimeAgo } from '../utils/notifications';
-import { thumbUrl } from '../utils/image';
+import { fallbackToOriginalImage, thumbUrl } from '../utils/image';
 
 /**
  * Tarjeta única de notificación.
@@ -131,7 +131,7 @@ const NotificationCard = ({
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full object-cover"
-                    onError={(event) => { event.currentTarget.src = '/default.jpg'; }}
+                    onError={(event) => fallbackToOriginalImage(event, notification.modimage, 80)}
                   />
                 </span>
               ) : (

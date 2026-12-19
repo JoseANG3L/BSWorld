@@ -2,6 +2,7 @@ import { useState, useEffect, lazy, Suspense } from 'react';
 import { Upload, Gamepad2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getGlobalStats } from '../services/api';
+import { useVisitState } from '../hooks/useVisitState';
 import { InlinePlaceholder } from './Placeholder';
 import { ModalSkeleton } from './LoadingSkeletons';
 
@@ -20,25 +21,27 @@ const metrics = [
 
 const Banner = () => {
   const navigate = useNavigate();
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useVisitState('homeBannerStats', null);
+  const [loading, setLoading] = useState(stats == null);
   const [isSubirModOpen, setIsSubirModOpen] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const fetchStats = async () => {
       try {
         // Usar getGlobalStats para obtener estadísticas reales como en AcercaDe
         const data = await getGlobalStats();
-        setStats(data);
+        if (active) setStats(data);
       } catch (error) {
         console.error('Error fetching stats:', error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchStats();
-  }, []);
+    return () => { active = false; };
+  }, [setStats]);
 
   const formatNumber = (num) => {
     if (num == null) return '—';

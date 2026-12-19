@@ -13,13 +13,14 @@ import { useAuth } from '../context/AuthContext';
 import { useOpenLogin } from '../context/LoginDialogContext';
 import { useToast } from '../hooks/useToast';
 import { canManageContent } from '../utils/contentPermissions';
-import { formatContentDateTime } from '../utils/contentDate';
+import { formatContentDate } from '../utils/contentDate';
 import { lockPageScroll } from '../utils/lockPageScroll';
 import CardActionsMenu from '../components/CardActionsMenu';
 import Modal from '../components/Modal';
+import CreatorsModal from '../components/CreatorsModal';
 import ContentDescription from '../components/ContentDescription';
 import CommentSection from '../components/CommentSection';
-import { thumbnailImageSrc, thumbUrl } from '../utils/image';
+import { fallbackToOriginalImage, imageSources, thumbSrcSet, thumbUrl } from '../utils/image';
 import YouTubePreview from '../components/YouTubePreview';
 import { createPortal } from 'react-dom';
 import { ListSkeleton, PageSkeleton } from '../components/LoadingSkeletons';
@@ -113,11 +114,12 @@ const RecommendedItem = ({ content }) => {
             {/* Imagen a la izquierda */}
             <div className="relative h-16 aspect-video shrink-0 rounded-lg overflow-hidden bg-gray-200 dark:bg-[#1D1F23] sm:h-[72px]">
                 <PlaceholderImage
-                    src={content.imagen || '/default.jpg'}
+                    src={thumbUrl(content.imagen, 320) || '/default.jpg'}
                     alt={content.titulo}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                    className="w-full h-full object-cover transition-transform duration-200"
                     loading="lazy"
-                    onError={(e) => { e.target.src = '/default.jpg'; }}
+                    decoding="async"
+                    onError={(event) => fallbackToOriginalImage(event, content.imagen, 320)}
                 />
             </div>
 
@@ -151,7 +153,7 @@ const RecommendedItem = ({ content }) => {
                     •
                     <div className="flex items-center gap-1">
                         <span>
-                            {formatContentDateTime(content.creado)}
+                            {formatContentDate(content.creado)}
                         </span>
                     </div>
                 </div>
@@ -309,8 +311,8 @@ const DetalleMod = ({ id, user, authLoading }) => {
     const [loading, setLoading] = useState(!restored);
     const [downloading, setDownloading] = useState(null);
     const [selectedIndex, setSelectedIndex] = useState(restored?.selectedIndex ?? 0);
-    const [mainImgStage, setMainImgStage] = useState(0); // 0 miniatura, 1 original, 2 default
-    const [thumbStage, setThumbStage] = useState({}); // por miniatura: 0 miniatura, 1 original, 2 default
+    const [mainImgStage, setMainImgStage] = useState(0);
+    const [thumbStage, setThumbStage] = useState({});
     const [copied, setCopied] = useState(false);
     const [isLiked, setIsLiked] = useState(restored?.liked ?? false);
     const [likeLoading, setLikeLoading] = useState(Boolean(user) && (!fresh || restored?.liked == null));
@@ -320,7 +322,6 @@ const DetalleMod = ({ id, user, authLoading }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [recommendedContent, setRecommendedContent] = useState(restored?.recommended ?? []);
     const [loadingRecommended, setLoadingRecommended] = useState(restored?.recommended == null);
-    useOverlayBack(showCreatorsModal, () => setShowCreatorsModal(false));
     useOverlayBack(showShareModal, () => setShowShareModal(false));
 
     const activeThumbRef = useRef(null);
@@ -341,8 +342,8 @@ const DetalleMod = ({ id, user, authLoading }) => {
     }, [missing, authLoading, navigate]);
 
     useEffect(() => {
-        if (showCreatorsModal || showShareModal) return lockPageScroll();
-    }, [showCreatorsModal, showShareModal]);
+        if (showShareModal) return lockPageScroll();
+    }, [showShareModal]);
 
     useEffect(() => {
         let active = true;
@@ -407,6 +408,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
     ].filter(Boolean) : [];
 
     const currentMedia = galleryItems[selectedIndex] || '/default.jpg';
+    const mainSources = imageSources(currentMedia, 1280);
     const youtubeId = getYouTubeId(currentMedia);
 
     // Lista normalizada de creadores
@@ -591,17 +593,19 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                 />
                             ) : (
                                 <PlaceholderImage
-                                    src={mainImgStage === 0 ? (thumbUrl(currentMedia, 1280) || '/default.jpg') : (mainImgStage === 1 ? thumbnailImageSrc(currentMedia) : '/default.jpg')}
+                                    src={mainSources[Math.min(mainImgStage, mainSources.length - 1)]}
+                                    srcSet={mainImgStage === 0 ? thumbSrcSet(currentMedia, [480, 640, 960, 1280]) : undefined}
+                                    sizes="(min-width: 1280px) 808px, (min-width: 1024px) calc(100vw - 472px), calc(100vw - 16px)"
                                     key={currentMedia}
                                     className="block h-full w-full object-cover bg-black transition-opacity duration-300"
                                     style={{ opacity: 0 }}
                                     alt={item.titulo}
-                                    loading="lazy"
+                                    loading="eager"
                                     decoding="async"
                                     fetchPriority="high"
                                     onLoad={(e) => { e.target.style.opacity = 1; }}
                                     onError={(e) => {
-                                        if (mainImgStage < 2) {
+                                        if (mainImgStage < mainSources.length - 1) {
                                             setMainImgStage(mainImgStage + 1);
                                         } else {
                                             e.target.style.opacity = 1;
@@ -635,9 +639,9 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                     const isYt = getYouTubeId(mediaItem);
                                     const isVid = isVideo(mediaItem);
                                     const ytThumb = isYt ? `https://i.ytimg.com/vi/${isYt}/mqdefault.jpg` : null;
-                                    const proxied = !isYt ? thumbUrl(mediaItem, 320) : null;
+                                    const thumbSources = imageSources(ytThumb || mediaItem, 320);
                                     const tStage = thumbStage[index] || 0;
-                                    const thumbSrc = tStage === 0 ? (ytThumb || proxied || mediaItem) : (tStage === 1 && !isYt ? thumbnailImageSrc(mediaItem) : '/default.jpg');
+                                    const thumbSrc = thumbSources[Math.min(tStage, thumbSources.length - 1)];
                                     const isActive = index === selectedIndex;
                                     
                                     return (
@@ -666,7 +670,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                                 decoding="async"
                                                 onLoad={(e) => { e.target.style.opacity = 1; }}
                                                 onError={(e) => {
-                                                    if (tStage < 2) {
+                                                    if (tStage < thumbSources.length - 1) {
                                                         setThumbStage(prev => ({ ...prev, [index]: tStage + 1 }));
                                                     } else {
                                                         e.target.style.opacity = 1;
@@ -768,7 +772,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                         <span className="md:sr-only">Fecha</span>
                                     </span>
                                     <time dateTime={item.creado}>
-                                        {formatContentDateTime(item.creado)}
+                                        {formatContentDate(item.creado)}
                                     </time>
                                 </div>
                             </div>
@@ -958,35 +962,12 @@ const DetalleMod = ({ id, user, authLoading }) => {
             )}
 
             {/* MODAL DE CREADORES */}
-            {showCreatorsModal && createPortal(
-                <div 
-                    className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-sm flex items-center justify-center"
-                    onClick={() => setShowCreatorsModal(false)}
-                >
-                    <div
-                        className="bg-white dark:bg-[#1e1e1e] rounded-2xl p-2 md:p-4 max-w-md w-full border border-gray-200 dark:border-transparent shadow-2xl relative animate-fade-in-up"
-                        style={{ animationDuration: '150ms' }}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between mb-3 px-2">
-                            <h3 className="text-base font-bold text-gray-900 dark:text-white">Creadores</h3>
-                            <button
-                                onClick={() => setShowCreatorsModal(false)}
-                                className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                            >
-                                <X size={18} className="text-gray-600 dark:text-gray-400" />
-                            </button>
-                        </div>
-                        
-                        {/* Lista de creadores */}
-                        <div className="space-y-2">
-                            {creadoresList.map((creador, idx) => (
-                                <SmartUserRow key={idx} user={creador} type="list" />
-                            ))}
-                        </div>
-                    </div>
-                </div>,
-                document.body // 👈 Lo inyecta directamente en el body de la página
+            {showCreatorsModal && (
+                <CreatorsModal onClose={() => setShowCreatorsModal(false)}>
+                    {creadoresList.map((creador, idx) => (
+                        <SmartUserRow key={idx} user={creador} type="list" />
+                    ))}
+                </CreatorsModal>
             )}
 
             {/* MODAL DE COMPARTIR */}

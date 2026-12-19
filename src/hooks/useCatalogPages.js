@@ -4,15 +4,15 @@ import { VisitContext } from './useVisitState';
 
 const EMPTY = { items: [], total: 0, nextOffset: 0, loading: true, error: false, placeholderCount: null };
 
-export function useCatalogPages(options, slot = 'catalog', pageSize = PAGE_SIZE) {
+export function useCatalogPages(options, slot = 'catalog', pageSize = PAGE_SIZE, { keepPreviousData = false } = {}) {
   const visit = useContext(VisitContext);
   const signature = JSON.stringify(options);
-  const [state, setState] = useState(() => {
+  const [restoredVisit] = useState(() => {
     const saved = visit?.get(slot);
-    return saved?.signature === signature && (saved?.pageSize ?? PAGE_SIZE) === pageSize && isCatalogVersionCurrent(saved?.stamp)
-      ? saved.state
-      : EMPTY;
+    return Boolean(saved?.signature === signature && (saved?.pageSize ?? PAGE_SIZE) === pageSize &&
+      (keepPreviousData || isCatalogVersionCurrent(saved?.stamp)));
   });
+  const [state, setState] = useState(() => restoredVisit ? visit.get(slot).state : EMPTY);
   const active = useRef(null);
   const request = useCallback(async (session) => {
     if (!session || session.busy) return;
@@ -20,11 +20,14 @@ export function useCatalogPages(options, slot = 'catalog', pageSize = PAGE_SIZE)
     const offset = session.offset;
     const expectedItems = Math.max(session.pageSize, session.restoreCount);
     const placeholderCount = session.knownTotal == null ? null : Math.min(session.knownTotal, expectedItems);
-    setState(prev => offset
-      ? { ...prev, loading: true, error: false }
-      : { ...EMPTY, placeholderCount });
+    const keepVisible = session.keepVisible;
+    if (!keepVisible) {
+      setState(prev => offset
+        ? { ...prev, loading: true, error: false }
+        : { ...EMPTY, placeholderCount });
+    }
     let pending = true;
-    const onTotal = offset === 0 ? total => {
+    const onTotal = offset === 0 && !keepVisible ? total => {
       if (!pending || active.current !== session || session.offset !== 0) return;
       setState(prev => ({ ...prev, placeholderCount: Math.min(total, expectedItems) }));
     } : undefined;
@@ -48,10 +51,11 @@ export function useCatalogPages(options, slot = 'catalog', pageSize = PAGE_SIZE)
       visit?.set(slot, { signature: session.signature, pageSize: session.pageSize, stamp: session.stamp, state: next });
       setState(next);
     } catch {
-      if (active.current === session) setState(prev => ({ ...prev, loading: false, error: true }));
+      if (active.current === session && !keepVisible) setState(prev => ({ ...prev, loading: false, error: true }));
     } finally {
       pending = false;
       session.busy = false;
+      session.keepVisible = false;
     }
   }, [visit, slot]);
 
@@ -61,7 +65,11 @@ export function useCatalogPages(options, slot = 'catalog', pageSize = PAGE_SIZE)
     const previous = saved?.signature === signature ? saved : null;
     const previousPageSize = previous?.pageSize ?? PAGE_SIZE;
     const current = isCatalogCurrent(previous?.stamp);
-    const restored = previousPageSize === pageSize && isCatalogVersionCurrent(previous?.stamp) ? previous.state : null;
+    const samePageSize = Boolean(previous && previousPageSize === pageSize);
+    const valid = keepPreviousData ? current : isCatalogVersionCurrent(previous?.stamp);
+    const restored = samePageSize && valid ? previous.state : null;
+    // Las tarjetas de una visita anterior pueden seguir visibles durante la actualización.
+    const keepVisible = !restored && keepPreviousData && samePageSize;
     const loadedPages = Math.ceil((previous?.state.nextOffset ?? 0) / previousPageSize);
     const session = {
       options,
@@ -72,17 +80,21 @@ export function useCatalogPages(options, slot = 'catalog', pageSize = PAGE_SIZE)
       items: restored?.items ?? [],
       restoreCount: loadedPages * pageSize,
       knownTotal: current ? previous.state.total : null,
+      keepVisible,
       busy: false,
       controller: new AbortController()
     };
     active.current = session;
     if (restored) setState(restored);
-    else request(session);
+    else {
+      if (keepVisible) setState(previous.state);
+      request(session);
+    }
     return () => {
       active.current = null;
       session.controller.abort();
     };
-  }, [options, pageSize, request, visit, slot, signature]);
+  }, [options, pageSize, request, visit, slot, signature, keepPreviousData]);
 
-  return { ...state, loadMore: () => request(active.current) };
+  return { ...state, restored: restoredVisit, loadMore: () => request(active.current) };
 }

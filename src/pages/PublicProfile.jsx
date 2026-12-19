@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom';
 import { getContentByCreator, getUserByUsername, getUserLikedContent, getFollowCounts } from '../services/api';
 import Card from '../components/Card';
-import { Calendar, Shield, UserX, Heart, Youtube, Twitter, Instagram, Linkedin, Github, Globe, MessageCircle, Download, Grid, Boxes, Gamepad2, Package, Wrench, User, Search, ChevronDown, ArrowUpDown, Edit3, Settings, Filter, X, Check, Eye, Pencil } from 'lucide-react';
+import { Calendar, Shield, UserX, Heart, Youtube, Twitter, Instagram, Linkedin, Github, Globe, MessageCircle, Download, Grid, Boxes, Gamepad2, Package, Wrench, User, Search, ChevronDown, Edit3, Settings, X, Eye, Pencil } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from '../components/AvatarRenderer';
 import FollowButton from '../components/FollowButton';
@@ -14,9 +14,11 @@ import { useAuth } from '../context/AuthContext';
 import { CardGridSkeleton } from '../components/CardSkeleton';
 import { PageSkeleton } from '../components/LoadingSkeletons';
 import { InlinePlaceholder } from '../components/Placeholder';
-import { profileCardGrid } from '../components/cardLayout';
+import { profileCardGrid, profileCardSizes } from '../components/cardLayout';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
 import { getTotalDownloads } from '../utils/downloadCount';
+import FilterOptionButton, { FilterLeadingIcon } from '../components/FilterOptionButton';
+import { getSortFilterIcon, getTypeFilterProps } from '../config/filterIcons';
 
 // Cache simple para perfiles
 const profileCache = new Map();
@@ -473,9 +475,10 @@ const ProfileContent = ({ username, currentUser }) => {
           {availableTypes.length > 0 && (
             <div className="hidden md:block relative w-full md:w-auto" ref={typeDropdownRef}>
               <div className="relative w-full md:w-56 lg:w-64">
-                <Filter size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <FilterLeadingIcon {...getTypeFilterProps(selectedTypes.length === 1 ? selectedTypes[0] : null)} />
                 <button
                   type="button"
+                  aria-expanded={isTypeDropdownOpen}
                   onClick={() => { setIsTypeDropdownOpen(!isTypeDropdownOpen); setIsOrdenDropdownOpen(false); }}
                   className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
                 >
@@ -493,30 +496,22 @@ const ProfileContent = ({ username, currentUser }) => {
               {isTypeDropdownOpen && (
                 <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
                   <div className="flex flex-col gap-0.5">
-                    <button
-                      type="button"
+                    <FilterOptionButton {...getTypeFilterProps(null)} selected={selectedTypes.length === 0}
                       onClick={() => { setSelectedTypes([]); setIsTypeDropdownOpen(false); }}
-                      className={clsx("flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left", selectedTypes.length === 0 ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700")}
                     >
-                      <div className={clsx("w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0", selectedTypes.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600")}>
-                        {selectedTypes.length === 0 && <Check size={12} className="text-white" />}
-                      </div>
-                      <span>Todos los tipos</span>
-                    </button>
+                      Todos los tipos
+                    </FilterOptionButton>
                     {availableTypes.map((type) => (
-                      <button
+                      <FilterOptionButton
                         key={type}
-                        type="button"
+                        {...getTypeFilterProps(type)}
+                        selected={selectedTypes.includes(type)}
                         onClick={() => setSelectedTypes(prev => 
                           prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
                         )}
-                        className={clsx("flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left", selectedTypes.includes(type) ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700")}
                       >
-                        <div className={clsx("w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0", selectedTypes.includes(type) ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600")}>
-                          {selectedTypes.includes(type) && <Check size={12} className="text-white" />}
-                        </div>
-                        <span className="text-ellipsis overflow-hidden shrink">{capitalizeText(type)}</span>
-                      </button>
+                        {capitalizeText(type)}
+                      </FilterOptionButton>
                     ))}
                   </div>
                 </div>
@@ -527,10 +522,11 @@ const ProfileContent = ({ username, currentUser }) => {
           {/* Ordenamiento (Desktop) */}
           <div className="hidden md:flex items-center gap-2 w-full md:w-auto" ref={ordenDropdownRef}>
             <div className="relative w-full md:w-56 lg:w-64">
-              <ArrowUpDown size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <FilterLeadingIcon icon={getSortFilterIcon(orden)} />
               <button 
                 type="button" 
-                onClick={() => setIsOrdenDropdownOpen(!isOrdenDropdownOpen)} 
+                aria-expanded={isOrdenDropdownOpen}
+                onClick={() => { setIsOrdenDropdownOpen(!isOrdenDropdownOpen); setIsTypeDropdownOpen(false); }}
                 className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
               >
                 <span className="truncate block">
@@ -543,14 +539,14 @@ const ProfileContent = ({ username, currentUser }) => {
                 <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
                   <div className="flex flex-col gap-0.5">
                     {[{ val: 'mas_descargas', label: 'Más Descargas' }, { val: 'mas_vistas', label: 'Más Vistas' }, { val: 'az', label: 'Nombre (A-Z)' }, { val: 'za', label: 'Nombre (Z-A)' }, { val: 'recientes', label: 'Más Recientes' }, { val: 'antiguos', label: 'Más Antiguos' }].map((opt) => (
-                      <button 
-                        key={opt.val} 
-                        type="button" 
+                      <FilterOptionButton
+                        key={opt.val}
+                        icon={getSortFilterIcon(opt.val)}
+                        selected={orden === opt.val}
                         onClick={() => { setOrden(opt.val); setIsOrdenDropdownOpen(false); }} 
-                        className={clsx("w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors", orden === opt.val ? "text-gray-800 dark:text-white bg-gray-200 dark:bg-gray-700 font-semibold" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700")}
                       >
                         {opt.label}
-                      </button>
+                      </FilterOptionButton>
                     ))}
                   </div>
                 </div>
@@ -563,7 +559,7 @@ const ProfileContent = ({ username, currentUser }) => {
       {activeTab === 'likes' && loadingLikes ? <CardGridSkeleton /> : filteredContent.length > 0 ? (
         <div className={profileCardGrid}>
           {filteredContent.map((item) => (
-              <Card key={item.id} {...item} />
+              <Card key={item.id} {...item} imageSizes={profileCardSizes} />
           ))}
         </div>
       ) : (
@@ -609,19 +605,15 @@ const ProfileContent = ({ username, currentUser }) => {
                 { val: 'mas_vistas', label: 'Más Vistas' },
                 { val: 'mas_descargas', label: 'Más Descargas' }
               ].map((opt) => (
-                <button
+                <FilterOptionButton
                   key={opt.val}
-                  type="button"
+                  variant="row"
+                  icon={getSortFilterIcon(opt.val)}
+                  selected={tempOrden === opt.val}
                   onClick={() => setTempOrden(opt.val)}
-                  className={clsx(
-                    "px-3 py-2 rounded-xl text-xs font-semibold transition-all text-left border",
-                    tempOrden === opt.val
-                      ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                      : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  )}
                 >
                   {opt.label}
-                </button>
+                </FilterOptionButton>
               ))}
             </div>
           </div>
@@ -632,46 +624,29 @@ const ProfileContent = ({ username, currentUser }) => {
               <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Tipos de Contenido
               </label>
-              <div className="flex flex-col gap-1.5">
-                <button
-                  type="button"
+              <div className="flex flex-wrap gap-2">
+                <FilterOptionButton variant="pill" {...getTypeFilterProps(null)} selected={tempSelectedTypes.length === 0}
                   onClick={() => setTempSelectedTypes([])}
-                  className={clsx(
-                    "flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left border",
-                    tempSelectedTypes.length === 0
-                      ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                      : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  )}
                 >
-                  <div className={clsx("w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0", tempSelectedTypes.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600")}>
-                    {tempSelectedTypes.length === 0 && <Check size={12} className="text-white" />}
-                  </div>
-                  <span>Todos los tipos</span>
-                </button>
+                  Todos los tipos
+                </FilterOptionButton>
 
                 {availableTypes.map((type) => {
                   const isSelected = tempSelectedTypes.includes(type);
                   return (
-                    <button
+                    <FilterOptionButton
                       key={type}
-                      type="button"
+                      variant="pill"
+                      {...getTypeFilterProps(type)}
+                      selected={isSelected}
                       onClick={() => {
                         setTempSelectedTypes(prev =>
                           prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
                         );
                       }}
-                      className={clsx(
-                        "flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left border",
-                        isSelected
-                          ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                          : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                      )}
                     >
-                      <div className={clsx("w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0", isSelected ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600")}>
-                        {isSelected && <Check size={12} className="text-white" />}
-                      </div>
-                      <span className="text-ellipsis overflow-hidden shrink">{capitalizeText(type)}</span>
-                    </button>
+                      {capitalizeText(type)}
+                    </FilterOptionButton>
                   );
                 })}
               </div>

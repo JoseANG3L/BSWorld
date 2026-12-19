@@ -5,15 +5,19 @@ import { useVisitState } from '../hooks/useVisitState';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Edit3, Trash2, Filter, Search, ArrowUpDown, ChevronDown, X, Check, Eye, Heart, MessageCircle, Layers, CheckCircle, XCircle, CheckSquare, Square, Download, Wrench, Map, Gamepad2, Boxes, Package, User, MoreVertical } from 'lucide-react';
+import { Edit3, Trash2, Search, ChevronDown, X, Eye, Heart, MessageCircle, Layers, CheckCircle, XCircle, CheckSquare, Square, Download, Wrench, Map, Gamepad2, Boxes, Package, User, MoreVertical } from 'lucide-react';
 import { getCommentCountByContent, getUserPublicProfile, updateContent, searchUsers, deleteContent } from '../services/api';
 import { clsx } from 'clsx';
 import { ListSkeleton, PageSkeleton } from './LoadingSkeletons';
 import { InlinePlaceholder } from './Placeholder';
 import PlaceholderImage from './PlaceholderImage';
 import PageHeader from './PageHeader';
-import { formatContentDateTime } from '../utils/contentDate';
+import { formatContentDate } from '../utils/contentDate';
 import { getTotalDownloads } from '../utils/downloadCount';
+import ContentDataTable from './ContentDataTable';
+import { getTableOrder } from '../utils/contentTableOrder';
+import FilterOptionButton, { FilterLeadingIcon } from './FilterOptionButton';
+import { getSortFilterIcon, getTypeFilterProps, getVisibilityFilterProps, getStatusFilterProps } from '../config/filterIcons';
 
 const CATEGORIAS = {
   complemento: { nombre: 'Complemento', icon: Wrench, color: 'text-blue-500', borderColor: 'border-blue-500/80' },
@@ -23,6 +27,9 @@ const CATEGORIAS = {
   paquete: { nombre: 'Paquete', icon: Package, color: 'text-cyan-500', borderColor: 'border-cyan-500/80' },
   personaje: { nombre: 'Personaje', icon: User, color: 'text-purple-500', borderColor: 'border-purple-500/80' }
 };
+
+const TABLE_FILTER_TRIGGER_CLASS = 'w-full min-h-10 rounded-xl border border-gray-300 bg-white py-2 pl-9 pr-9 text-left text-sm font-medium text-gray-700 outline-none transition-colors focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200';
+const TABLE_FILTER_MENU_CLASS = 'absolute top-full z-50 mt-2 w-full min-w-[13rem] rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]';
 
 const ContentTable = ({
   data,
@@ -213,6 +220,14 @@ const ContentTable = ({
     if (selectedIds.length === 0) setIsMobileBulkMenuOpen(false);
   }, [selectedIds.length]);
 
+  useEffect(() => {
+    const availableIds = new Set(data.map(item => item.id));
+    setSelectedIds(previous => {
+      const remaining = previous.filter(id => availableIds.has(id));
+      return remaining.length === previous.length ? previous : remaining;
+    });
+  }, [data]);
+
 
   // Cargar datos adicionales (comentarios y usernames)
   useEffect(() => {
@@ -322,11 +337,32 @@ const ContentTable = ({
       if (orden === 'mas_descargas') {
         return getTotalDownloads(b.descargas) - getTotalDownloads(a.descargas);
       }
+      if (orden.startsWith('columna:')) {
+        const [column, direction] = getTableOrder(orden);
+        const value = item => {
+          switch (column) {
+            case 'category': return item.tipo || '';
+            case 'creator': return item.creadores?.[0]?.nombre || item.creadores?.[0]?.username || 'N/A';
+            case 'aporte': return usernames[item.creditos?.[0]?.uid || item.aporte?.uid || item.aporte] || 'N/A';
+            case 'visibility': return item.visibilidad || 'publico';
+            case 'views': return Number(item.vistas) || 0;
+            case 'likes': return Number(item.likes_count) || 0;
+            case 'comments': return Number(commentCounts[item.id]) || 0;
+            case 'downloads': return getTotalDownloads(item.descargas);
+            case 'status': return item.estado || item.status || 'borrador';
+            default: return '';
+          }
+        };
+        const first = value(a);
+        const second = value(b);
+        const comparison = typeof first === 'number' ? first - second : String(first).localeCompare(String(second));
+        return direction === 'asc' ? comparison : -comparison;
+      }
       return 0;
     });
 
     return resultado;
-  }, [data, busqueda, selectedTypes, selectedVisibilidad, selectedStatus, orden]);
+  }, [data, busqueda, selectedTypes, selectedVisibilidad, selectedStatus, orden, commentCounts, usernames]);
 
   // Funciones para selección múltiple
   const toggleSelect = (id) => {
@@ -337,7 +373,7 @@ const ContentTable = ({
 
   const toggleSelectAll = () => {
     const allIds = filteredData.map(item => item.id);
-    if (selectedIds.length === allIds.length && allIds.length > 0) {
+    if (allIds.length > 0 && allIds.every(id => selectedIds.includes(id))) {
       setSelectedIds([]);
     } else {
       setSelectedIds(allIds);
@@ -349,8 +385,8 @@ const ContentTable = ({
     setIsMobileBulkMenuOpen(false);
   };
 
-  const isAllSelected = filteredData.length > 0 && selectedIds.length === filteredData.length;
-  const isSomeSelected = selectedIds.length > 0 && selectedIds.length < filteredData.length;
+  const isAllSelected = filteredData.length > 0 && filteredData.every(item => selectedIds.includes(item.id));
+  const isSomeSelected = !isAllSelected && filteredData.some(item => selectedIds.includes(item.id));
 
   // Abrir modal de edición en masa
   const openBulkModal = (actionType) => {
@@ -555,9 +591,18 @@ const ContentTable = ({
 
   if (loading) return <PageSkeleton variant="table" />;
 
+  const bulkActions = [
+    { label: 'Cambiar título', icon: Edit3, action: () => openBulkModal('titulo') },
+    { label: 'Cambiar categoría', icon: Layers, action: () => openBulkModal('categoria') },
+    { label: 'Cambiar visibilidad', icon: Eye, action: () => openBulkModal('visibilidad') },
+    ...(adminMode ? [{ label: 'Cambiar estado', icon: CheckCircle, action: () => openBulkModal('estado') }] : []),
+    { label: 'Eliminar', icon: Trash2, action: () => openBulkModal('eliminar'), destructive: true },
+    { label: 'Cancelar selección', icon: X, action: clearSelection }
+  ];
+
   return (
     <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
-      <div className="mb-3 md:mb-4 flex min-w-0 flex-row flex-nowrap items-center gap-1 md:gap-3">
+      <div className="mb-3 flex min-w-0 flex-nowrap items-center gap-1 md:mb-4 md:gap-3 xl:items-start">
         <PageHeader
           title={title}
           icon={Icon}
@@ -567,9 +612,9 @@ const ContentTable = ({
         />
 
       {/* BARRA DE FILTROS */}
-      <div className="flex min-w-0 flex-1 basis-0 flex-row flex-nowrap items-center gap-1 md:gap-3">
+      <div className="flex min-w-0 flex-1 basis-0 flex-nowrap items-center gap-1 md:gap-3 xl:flex-wrap xl:justify-end">
         {/* Búsqueda */}
-        <div className="relative min-w-0 w-full flex-1">
+        <div className="relative min-w-0 flex-1 xl:min-w-[12rem]">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
@@ -588,14 +633,15 @@ const ContentTable = ({
         {/* Filtro de tipos (Desktop) */}
         {columns.category && availableTypes.length > 0 && (
           <div className="hidden xl:block relative shrink-0" ref={typeDropdownRef}>
-            <div className="relative w-40">
-              <Filter size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <div className="relative w-max min-w-[12rem]">
+              <FilterLeadingIcon {...getTypeFilterProps(selectedTypes.length === 1 ? selectedTypes[0] : null)} />
               <button
                 type="button"
+                aria-expanded={isTypeDropdownOpen}
                 onClick={() => { setIsTypeDropdownOpen(!isTypeDropdownOpen); setIsOrdenDropdownOpen(false); setIsVisibilidadDropdownOpen(false); setIsStatusDropdownOpen(false); }}
-                className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
+                className={TABLE_FILTER_TRIGGER_CLASS}
               >
-                <span className="truncate block">
+                <span className="block whitespace-nowrap">
                   {selectedTypes.length === 0 
                     ? 'Categoría' 
                     : selectedTypes.length === 1 
@@ -607,34 +653,24 @@ const ContentTable = ({
             </div>
 
             {isTypeDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
+              <div className={clsx(TABLE_FILTER_MENU_CLASS, 'left-0')}>
                 <div className="flex flex-col gap-0.5">
-                  <button
-                    type="button"
+                  <FilterOptionButton {...getTypeFilterProps(null)} selected={selectedTypes.length === 0}
                     onClick={() => { clearTypes(); setIsTypeDropdownOpen(false); }}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${selectedTypes.length === 0 ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
                   >
-                    <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${selectedTypes.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                      {selectedTypes.length === 0 && <Check size={12} className="text-white" />}
-                    </div>
-                    <span>Todas las categorías</span>
-                  </button>
+                    Todas las categorías
+                  </FilterOptionButton>
                   {availableTypes.map((type) => {
                     const categoriaInfo = CATEGORIAS[type] || { nombre: type.charAt(0).toUpperCase() + type.slice(1).toLowerCase(), icon: null, color: 'text-gray-500' };
-                    const CategoriaIcon = categoriaInfo.icon;
                     return (
-                      <button
+                      <FilterOptionButton
                         key={type}
-                        type="button"
+                        {...getTypeFilterProps(type)}
+                        selected={selectedTypes.includes(type)}
                         onClick={() => toggleType(type)}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${selectedTypes.includes(type) ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
                       >
-                        <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${selectedTypes.includes(type) ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                          {selectedTypes.includes(type) && <Check size={12} className="text-white" />}
-                        </div>
-                        {CategoriaIcon && <CategoriaIcon size={14} className={categoriaInfo.color} />}
-                        <span className="text-ellipsis overflow-hidden shrink">{categoriaInfo.nombre}</span>
-                      </button>
+                        {categoriaInfo.nombre}
+                      </FilterOptionButton>
                     );
                   })}
                 </div>
@@ -646,14 +682,15 @@ const ContentTable = ({
         {/* Filtro de visibilidad (Desktop) */}
         {columns.visibility && (
           <div className="hidden xl:block relative shrink-0" ref={visibilidadDropdownRef}>
-            <div className="relative w-40">
-              <Filter size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <div className="relative w-max min-w-[12rem]">
+              <FilterLeadingIcon {...getVisibilityFilterProps(selectedVisibilidad.length === 1 ? selectedVisibilidad[0] : null)} />
               <button
                 type="button"
+                aria-expanded={isVisibilidadDropdownOpen}
                 onClick={() => { setIsVisibilidadDropdownOpen(!isVisibilidadDropdownOpen); setIsTypeDropdownOpen(false); setIsOrdenDropdownOpen(false); setIsStatusDropdownOpen(false); }}
-                className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
+                className={TABLE_FILTER_TRIGGER_CLASS}
               >
-                <span className="truncate block">
+                <span className="block whitespace-nowrap">
                   {selectedVisibilidad.length === 0 
                     ? 'Visibilidad' 
                     : selectedVisibilidad.length === 1 
@@ -665,30 +702,22 @@ const ContentTable = ({
             </div>
 
             {isVisibilidadDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
+              <div className={clsx(TABLE_FILTER_MENU_CLASS, 'left-0')}>
                 <div className="flex flex-col gap-0.5">
-                  <button
-                    type="button"
+                  <FilterOptionButton {...getVisibilityFilterProps(null)} selected={selectedVisibilidad.length === 0}
                     onClick={() => { clearVisibilidad(); setIsVisibilidadDropdownOpen(false); }}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${selectedVisibilidad.length === 0 ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
                   >
-                    <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${selectedVisibilidad.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                      {selectedVisibilidad.length === 0 && <Check size={12} className="text-white" />}
-                    </div>
-                    <span>Toda la visibilidad</span>
-                  </button>
+                    Toda la visibilidad
+                  </FilterOptionButton>
                   {['publico', 'privado', 'no-listado'].map((vis) => (
-                    <button
+                    <FilterOptionButton
                       key={vis}
-                      type="button"
+                      {...getVisibilityFilterProps(vis)}
+                      selected={selectedVisibilidad.includes(vis)}
                       onClick={() => toggleVisibilidad(vis)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${selectedVisibilidad.includes(vis) ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
                     >
-                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${selectedVisibilidad.includes(vis) ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                        {selectedVisibilidad.includes(vis) && <Check size={12} className="text-white" />}
-                      </div>
-                      <span>{getVisibilityConfig(vis).label}</span>
-                    </button>
+                      {getVisibilityConfig(vis).label}
+                    </FilterOptionButton>
                   ))}
                 </div>
               </div>
@@ -699,14 +728,15 @@ const ContentTable = ({
         {/* Filtro de estado (Desktop, solo admin) */}
         {adminMode && columns.status && (
           <div className="hidden xl:block relative shrink-0" ref={statusDropdownRef}>
-            <div className="relative w-40">
-              <Filter size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <div className="relative w-max min-w-[12rem]">
+              <FilterLeadingIcon {...getStatusFilterProps(selectedStatus.length === 1 ? selectedStatus[0] : null)} />
               <button
                 type="button"
+                aria-expanded={isStatusDropdownOpen}
                 onClick={() => { setIsStatusDropdownOpen(!isStatusDropdownOpen); setIsTypeDropdownOpen(false); setIsOrdenDropdownOpen(false); setIsVisibilidadDropdownOpen(false); }}
-                className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
+                className={TABLE_FILTER_TRIGGER_CLASS}
               >
-                <span className="truncate block">
+                <span className="block whitespace-nowrap">
                   {selectedStatus.length === 0 
                     ? 'Estado' 
                     : selectedStatus.length === 1 
@@ -718,30 +748,22 @@ const ContentTable = ({
             </div>
 
             {isStatusDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
+              <div className={clsx(TABLE_FILTER_MENU_CLASS, 'left-0')}>
                 <div className="flex flex-col gap-0.5">
-                  <button
-                    type="button"
+                  <FilterOptionButton {...getStatusFilterProps(null)} selected={selectedStatus.length === 0}
                     onClick={() => { clearStatus(); setIsStatusDropdownOpen(false); }}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${selectedStatus.length === 0 ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
                   >
-                    <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${selectedStatus.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                      {selectedStatus.length === 0 && <Check size={12} className="text-white" />}
-                    </div>
-                    <span>Todos los estados</span>
-                  </button>
+                    Todos los estados
+                  </FilterOptionButton>
                   {['borrador', 'revision', 'aceptado', 'rechazado'].map((status) => (
-                    <button
+                    <FilterOptionButton
                       key={status}
-                      type="button"
+                      {...getStatusFilterProps(status)}
+                      selected={selectedStatus.includes(status)}
                       onClick={() => toggleStatus(status)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${selectedStatus.includes(status) ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
                     >
-                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${selectedStatus.includes(status) ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                        {selectedStatus.includes(status) && <Check size={12} className="text-white" />}
-                      </div>
-                      <span>{getStatusConfig(status).label}</span>
-                    </button>
+                      {getStatusConfig(status).label}
+                    </FilterOptionButton>
                   ))}
                 </div>
               </div>
@@ -751,17 +773,17 @@ const ContentTable = ({
 
         {/* Ordenamiento (Desktop) */}
         <div className="hidden xl:flex shrink-0 items-center gap-2" ref={ordenDropdownRef}>
-          <div className="relative w-40">
-            <ArrowUpDown size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <button type="button" onClick={() => { setIsOrdenDropdownOpen(!isOrdenDropdownOpen); setIsTypeDropdownOpen(false); setIsVisibilidadDropdownOpen(false); setIsStatusDropdownOpen(false); }} className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left">
-              <span className="truncate block">
-                {orden === 'mas_descargas' ? 'Más Descargas' : orden === 'mas_vistas' ? 'Más Vistas' : orden === 'az' ? 'Nombre (A-Z)' : orden === 'za' ? 'Nombre (Z-A)' : orden === 'recientes' ? 'Más Recientes' : orden === 'antiguos' ? 'Más Antiguos' : orden}
+          <div className="relative w-max min-w-[12rem]">
+            <FilterLeadingIcon icon={getSortFilterIcon(orden)} />
+            <button type="button" aria-expanded={isOrdenDropdownOpen} onClick={() => { setIsOrdenDropdownOpen(!isOrdenDropdownOpen); setIsTypeDropdownOpen(false); setIsVisibilidadDropdownOpen(false); setIsStatusDropdownOpen(false); }} className={TABLE_FILTER_TRIGGER_CLASS}>
+              <span className="block whitespace-nowrap">
+                {orden === 'mas_descargas' ? 'Más Descargas' : orden === 'mas_vistas' ? 'Más Vistas' : orden === 'az' ? 'Nombre (A-Z)' : orden === 'za' ? 'Nombre (Z-A)' : orden === 'recientes' ? 'Más Recientes' : orden === 'antiguos' ? 'Más Antiguos' : 'Orden por columna'}
               </span>
             </button>
             <ChevronDown size={16} className={`absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200 ${isOrdenDropdownOpen ? "rotate-180" : ""}`} />
 
             {isOrdenDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
+              <div className={clsx(TABLE_FILTER_MENU_CLASS, 'right-0')}>
                 <div className="flex flex-col gap-0.5">
                   {[
                     { val: 'mas_descargas', label: 'Más Descargas' },
@@ -771,7 +793,8 @@ const ContentTable = ({
                     { val: 'recientes', label: 'Más Recientes' },
                     { val: 'antiguos', label: 'Más Antiguos' }
                   ].map((opt) => (
-                    <button key={opt.val} type="button" onClick={() => { setOrden(opt.val); setIsOrdenDropdownOpen(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${orden === opt.val ? "text-gray-800 dark:text-white bg-gray-200 dark:bg-gray-700 font-semibold" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"}`}>{opt.label}</button>
+                    <FilterOptionButton key={opt.val} icon={getSortFilterIcon(opt.val)} selected={orden === opt.val}
+                      onClick={() => { setOrden(opt.val); setIsOrdenDropdownOpen(false); }}>{opt.label}</FilterOptionButton>
                   ))}
                 </div>
               </div>
@@ -828,8 +851,8 @@ const ContentTable = ({
 
       {/* BARRA DE ACCIONES GLOBALES */}
       {selectedIds.length > 0 && (
-        <div className="relative z-40 mb-4 flex items-center justify-between gap-1.5 rounded-xl border border-primary-200 bg-primary-50 p-1.5 dark:border-primary-800 dark:bg-primary-900/20 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
-          <div className="flex min-w-0 items-center gap-1.5">
+        <div className="relative z-40 mb-4 flex items-center justify-between gap-2 rounded-xl border border-primary-200 bg-primary-50 p-2 dark:border-primary-800 dark:bg-primary-900/20 lg:flex-wrap animate-fade-in-up" style={{ animationDuration: '200ms' }}>
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
             <CheckSquare size={16} className="shrink-0 text-primary-600 dark:text-primary-400" />
             <span className="text-xs font-semibold text-primary-700 dark:text-primary-300">
               {selectedIds.length} seleccionados
@@ -853,14 +876,7 @@ const ContentTable = ({
                   className="absolute right-0 top-full z-[60] mt-2 w-44 max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-xl animate-fade-in-up sm:w-56 sm:border-gray-300 sm:py-2 dark:border-0 dark:bg-[#1e1e1e]"
                   style={{ animationDuration: '200ms' }}
                 >
-                  {[
-                    { label: 'Cambiar título', icon: Edit3, action: () => openBulkModal('titulo') },
-                    { label: 'Cambiar categoría', icon: Layers, action: () => openBulkModal('categoria') },
-                    { label: 'Cambiar visibilidad', icon: Eye, action: () => openBulkModal('visibilidad') },
-                    ...(adminMode ? [{ label: 'Cambiar estado', icon: CheckCircle, action: () => openBulkModal('estado') }] : []),
-                    { label: 'Eliminar', icon: Trash2, action: () => openBulkModal('eliminar'), destructive: true },
-                    { label: 'Cancelar selección', icon: X, action: clearSelection }
-                  ].map(option => (
+                  {bulkActions.map(option => (
                     <button
                       key={option.label}
                       type="button"
@@ -880,51 +896,19 @@ const ContentTable = ({
               )}
             </div>
           )}
-          <div className={`${mobileBulkActionsMenu ? 'hidden lg:flex' : 'flex'} items-center gap-2 flex-wrap`}>
-            <button
-              type="button"
-              onClick={() => openBulkModal('titulo')}
-              className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300"
-            >
-              Cambiar Título
-            </button>
-            <button
-              type="button"
-              onClick={() => openBulkModal('categoria')}
-              className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300"
-            >
-              Cambiar Categoría
-            </button>
-            <button
-              type="button"
-              onClick={() => openBulkModal('visibilidad')}
-              className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300"
-            >
-              Cambiar Visibilidad
-            </button>
-            {adminMode && (
-              <button
-                type="button"
-                onClick={() => openBulkModal('estado')}
-                className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300"
-              >
-                Cambiar Estado
+          <div className={clsx(mobileBulkActionsMenu ? 'hidden lg:flex' : 'flex', 'min-w-0 flex-wrap items-center gap-1.5')}>
+            {bulkActions.map(option => (
+              <button key={option.label} type="button" onClick={option.action}
+                className={clsx(
+                  'inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2',
+                  option.destructive
+                    ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:outline-red-500 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40'
+                    : 'border-primary-200 bg-white text-primary-700 hover:bg-primary-100 focus-visible:outline-primary-500 dark:border-primary-900/50 dark:bg-[#1D1F23] dark:text-primary-400 dark:hover:bg-primary-500/15'
+                )}>
+                <option.icon size={14} aria-hidden="true" className="shrink-0" />
+                {option.label}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => openBulkModal('eliminar')}
-              className="px-3 py-1.5 text-xs font-medium bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors text-red-700 dark:text-red-400"
-            >
-              Eliminar
-            </button>
-            <button
-              type="button"
-              onClick={clearSelection}
-              className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300"
-            >
-              Cancelar
-            </button>
+            ))}
           </div>
         </div>
       )}
@@ -1092,7 +1076,7 @@ const ContentTable = ({
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-1.5 text-[11px] text-gray-500 dark:border-gray-800 dark:text-gray-400">
                       {columns.visibility && <span className={visibilidad.style}>{visibilidad.label}</span>}
                       {columns.date && item.creado && (
-                        <span>{formatContentDateTime(item.creado)}</span>
+                        <span>{formatContentDate(item.creado)}</span>
                       )}
                       {columns.views && <span className="inline-flex items-center gap-1"><Eye size={12} />{formatNumber(item.vistas || 0)}</span>}
                       {columns.likes && <span className="inline-flex items-center gap-1"><Heart size={12} />{formatNumber(item.likes_count || 0)}</span>}
@@ -1105,272 +1089,28 @@ const ContentTable = ({
             </div>
           </div>
         )}
-        <div className={clsx("overflow-x-auto", mobileCardLayout && "hidden lg:block")}>
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="text-gray-500 dark:text-gray-500 text-[10px] font-bold uppercase tracking-wider border-b border-gray-300 dark:border-gray-800">
-                <th className="p-3 text-center w-10">
-                  <button
-                    type="button"
-                    onClick={toggleSelectAll}
-                    className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
-                  >
-                    {isAllSelected ? (
-                      <CheckSquare size={16} className="text-primary-600 dark:text-primary-400" />
-                    ) : isSomeSelected ? (
-                      <div className="w-4 h-4 border-2 border-primary-600 dark:border-primary-400 rounded bg-primary-200 dark:bg-primary-800 flex items-center justify-center">
-                        <div className="w-2 h-2 bg-primary-600 dark:bg-primary-400 rounded-sm"></div>
-                      </div>
-                    ) : (
-                      <Square size={16} className="text-gray-400" />
-                    )}
-                  </button>
-                </th>
-                {columns.image && <th className="p-3 text-center">Imagen</th>}
-                {columns.title && <th className="p-3">Título</th>}
-                {columns.category && <th className="p-3 text-center">Categoría</th>}
-                {columns.creator && <th className="p-3 text-center">Creador</th>}
-                {columns.aporte && <th className="p-3 text-center">Aporte</th>}
-                {columns.visibility && <th className="p-3 text-center">Visibilidad</th>}
-                {columns.date && <th className="p-3 text-center">Fecha y hora</th>}
-                {columns.views && <th className="p-3 text-center">Visualizaciones</th>}
-                {columns.likes && <th className="p-3 text-center">Likes</th>}
-                {columns.comments && <th className="p-3 text-center">Comentarios</th>}
-                {columns.downloads && <th className="p-3 text-center">Descargas</th>}
-                {columns.status && <th className="p-3 text-center">Estado</th>}
-                {columns.actions && <th className="p-3 text-center">Acciones</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs">
-              {filteredData.map((item) => {
-                const estado = item.estado || item.status || 'borrador';
-                const visibilidad = item.visibilidad || 'publico';
-                const statusConfig = getStatusConfig(estado);
-                const visibilityConfig = getVisibilityConfig(visibilidad);
-                const totalDownloads = getTotalDownloads(item.descargas);
-                const mainImage = item.imagen || (item.imagenes && item.imagenes[0]) || null;
-                return (
-                  <tr key={item.id} className={`hover:bg-gray-50 dark:hover:bg-gray-900/30 transition-colors ${selectedIds.includes(item.id) ? 'bg-primary-50 dark:bg-primary-900/10' : ''}`}>
-                    {/* Checkbox de selección */}
-                    <td className="p-3 text-center w-10">
-                      <button
-                        type="button"
-                        onClick={() => toggleSelect(item.id)}
-                        className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
-                      >
-                        {selectedIds.includes(item.id) ? (
-                          <CheckSquare size={16} className="text-primary-600 dark:text-primary-400" />
-                        ) : (
-                          <Square size={16} className="text-gray-400" />
-                        )}
-                      </button>
-                    </td>
-                    {/* Imagen principal */}
-                    {columns.image && (
-                      <td className="p-3 w-20">
-                        <Link to={`/view/${item.id}`}>
-                          <div 
-                            className="relative w-16 h-10 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900 flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-primary-500 transition-all"
-                            // onClick={() => openEditModal(item, 'imagen')}
-                            // title="Clic para editar imagen"
-                          >
-                          {mainImage ? (
-                            <PlaceholderImage
-                              src={mainImage} 
-                              alt={item.titulo} 
-                              className="w-full h-full object-cover"
-                              loading="lazy"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-gray-400">
-                              <Layers size={16} />
-                            </div>
-                          )}
-                        </div>
-                        </Link>
-                      </td>
-                    )}
-                    
-                    {/* Título */}
-                    {columns.title && (
-                      <td className="p-3">
-                        <Link to={`/view/${item.id}`}>
-                          <div 
-                            className="font-semibold text-gray-900 dark:text-white truncate max-w-[200px] cursor-pointer hover:text-primary-600 dark:hover:text-primary-400 hover:underline"
-                            // onClick={() => openEditModal(item, 'titulo')}
-                            // title="Clic para editar título"
-                          >
-                            {item.titulo || 'Sin título'}
-                          </div>
-                        </Link>
-                      </td>
-                    )}
-                    
-                    {/* Categoría */}
-                    {columns.category && (
-                      <td className="p-3 text-center">
-                        {(() => {
-                          const categoriaInfo = CATEGORIAS[item.tipo] || { nombre: item.tipo || 'Complemento', icon: null, color: 'text-gray-500', borderColor: 'border-gray-300' };
-                          const CategoriaIcon = categoriaInfo.icon;
-                          return (
-                            <div className="flex items-center justify-center gap-1.5">
-                              {CategoriaIcon && <CategoriaIcon size={14} className={categoriaInfo.color} />}
-                              <span className={`text-xs font-semibold capitalize ${categoriaInfo.color}`}>
-                                {categoriaInfo.nombre}
-                              </span>
-                            </div>
-                          );
-                        })()}
-                      </td>
-                    )}
-                    
-                    {/* Creador */}
-                    {columns.creator && (
-                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        <button
-                          type="button"
-                          className="truncate max-w-[120px] hover:text-primary-600 dark:hover:text-primary-400"
-                          onClick={() => openEditModal(item, 'creador')}
-                          title="Clic para editar creador"
-                        >
-                          {item.creadores && item.creadores.length > 0 
-                            ? item.creadores[0].nombre || item.creadores[0].username || 'N/A'
-                            : 'N/A'}
-                        </button>
-                      </td>
-                    )}
-                    
-                    {/* Aporte */}
-                    {columns.aporte && (
-                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        <div className="truncate max-w-[120px]">
-                          {(() => {
-                            const userId = item.creditos?.[0]?.uid || item.aporte?.uid || item.aporte;
-                            return usernames[userId] || 'N/A';
-                          })()}
-                        </div>
-                      </td>
-                    )}
-                    
-                    {/* Visibilidad */}
-                    {columns.visibility && (
-                      <td className="p-3 text-center">
-                        <span 
-                          className={`text-xs font-medium ${visibilityConfig.style}`}
-                          // onClick={() => openEditModal(item, 'visibilidad')}
-                          // title="Clic para editar visibilidad"
-                        >
-                          {visibilityConfig.label}
-                        </span>
-                      </td>
-                    )}
-                    
-                    {/* Fecha */}
-                    {columns.date && (
-                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        {formatContentDateTime(item.creado)}
-                      </td>
-                    )}
-                    
-                    {/* Visualizaciones */}
-                    {columns.views && (
-                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        <div className="flex items-center justify-center gap-1">
-                          <Eye size={12} />
-                          {formatNumber(item.vistas || 0)}
-                        </div>
-                      </td>
-                    )}
-                    
-                    {/* Likes */}
-                    {columns.likes && (
-                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        <div className="flex items-center justify-center gap-1">
-                          <Heart size={12} />
-                          {formatNumber(item.likes_count || 0)}
-                        </div>
-                      </td>
-                    )}
-                    
-                    {/* Comentarios */}
-                    {columns.comments && (
-                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        <div className="flex items-center justify-center gap-1">
-                          <MessageCircle size={12} />
-                          {formatNumber(commentCounts[item.id] || 0)}
-                        </div>
-                      </td>
-                    )}
-
-                    {/* Descargas */}
-                    {columns.downloads && (
-                      <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        <div className="flex items-center justify-center gap-1">
-                          <Download size={12} />
-                          {formatNumber(totalDownloads)}
-                        </div>
-                      </td>
-                    )}
-                    
-                    {/* Estado */}
-                    {columns.status && (
-                      <td className="p-3 text-center">
-                        {updatingId === item.id ? (
-                          <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-gray-400 py-1">
-                            <InlinePlaceholder size={12} /> Procesando...
-                          </div>
-                        ) : (
-                          <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${statusConfig.style}`}>
-                            {statusConfig.label}
-                          </span>
-                        )}
-                      </td>
-                    )}
-                    
-                    {/* Acciones */}
-                    {columns.actions && (
-                      <td className="p-3 text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          {actions.view && (
-                            <Link 
-                              to={`/view/${item.id}`}
-                              className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-lg transition-colors" 
-                              title="Ver"
-                            >
-                              <Eye size={18} strokeWidth={2} />
-                            </Link>
-                          )}
-                          {actions.edit && (
-                            <Link 
-                              to={`/edit/${item.id}`}
-                              className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors" 
-                              title="Editar"
-                            >
-                              <Edit3 size={18} strokeWidth={2} />
-                            </Link>
-                          )}
-                          {actions.delete && (
-                            <button 
-                              onClick={() => onDelete && onDelete(item.id, item.titulo)}
-                              disabled={updatingId === item.id}
-                              className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors disabled:opacity-50" 
-                              title="Eliminar"
-                            >
-                              {updatingId === item.id ? (
-                                <InlinePlaceholder size={18} />
-                              ) : (
-                                <Trash2 size={18} strokeWidth={2} />
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className={clsx(mobileCardLayout && "hidden lg:block")}>
+          <ContentDataTable
+            items={filteredData}
+            columns={columns}
+            actions={actions}
+            selection={selectedIds}
+            onSelect={toggleSelect}
+            onSelectAll={toggleSelectAll}
+            isAllSelected={isAllSelected}
+            isSomeSelected={isSomeSelected}
+            onEditCreator={openEditModal}
+            onDelete={onDelete}
+            updatingId={updatingId}
+            comments={commentCounts}
+            usernames={usernames}
+            categories={CATEGORIAS}
+            visibilityConfig={getVisibilityConfig}
+            statusConfig={getStatusConfig}
+            formatNumber={formatNumber}
+            orderMode={orden}
+            onOrderChange={setOrden}
+          />
         </div>
         </>
       )}
@@ -1398,18 +1138,15 @@ const ContentTable = ({
                 { val: 'mas_vistas', label: 'Más Vistas' },
                 { val: 'mas_descargas', label: 'Más Descargas' }
               ].map((opt) => (
-                <button
+                <FilterOptionButton
                   key={opt.val}
-                  type="button"
+                  variant="row"
+                  icon={getSortFilterIcon(opt.val)}
+                  selected={tempOrden === opt.val}
                   onClick={() => setTempOrden(opt.val)}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all text-left border ${
-                    tempOrden === opt.val
-                      ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                      : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  }`}
                 >
                   {opt.label}
-                </button>
+                </FilterOptionButton>
               ))}
             </div>
           </div>
@@ -1420,47 +1157,30 @@ const ContentTable = ({
               <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Categoría
               </label>
-              <div className="flex flex-col gap-1.5">
-                <button
-                  type="button"
+              <div className="flex flex-wrap gap-2">
+                <FilterOptionButton variant="pill" {...getTypeFilterProps(null)} selected={tempSelectedTypes.length === 0}
                   onClick={() => setTempSelectedTypes([])}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left border ${
-                    tempSelectedTypes.length === 0
-                      ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                      : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  }`}
                 >
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${tempSelectedTypes.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                    {tempSelectedTypes.length === 0 && <Check size={12} className="text-white" />}
-                  </div>
-                  <span>Todas las categorías</span>
-                </button>
+                  Todas las categorías
+                </FilterOptionButton>
 
                 {availableTypes.map((type) => {
                   const isSelected = tempSelectedTypes.includes(type);
                   const categoriaInfo = CATEGORIAS[type] || { nombre: type.charAt(0).toUpperCase() + type.slice(1).toLowerCase(), icon: null, color: 'text-gray-500' };
-                  const CategoriaIcon = categoriaInfo.icon;
                   return (
-                    <button
+                    <FilterOptionButton
                       key={type}
-                      type="button"
+                      variant="pill"
+                      {...getTypeFilterProps(type)}
+                      selected={isSelected}
                       onClick={() => {
                         setTempSelectedTypes(prev =>
                           prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
                         );
                       }}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left border ${
-                        isSelected
-                          ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                          : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                      }`}
                     >
-                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${isSelected ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                        {isSelected && <Check size={12} className="text-white" />}
-                      </div>
-                      {CategoriaIcon && <CategoriaIcon size={14} className={categoriaInfo.color} />}
-                      <span>{categoriaInfo.nombre}</span>
-                    </button>
+                      {categoriaInfo.nombre}
+                    </FilterOptionButton>
                   );
                 })}
               </div>
@@ -1473,44 +1193,29 @@ const ContentTable = ({
               <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Visibilidad
               </label>
-              <div className="flex flex-col gap-1.5">
-                <button
-                  type="button"
+              <div className="flex flex-wrap gap-2">
+                <FilterOptionButton variant="pill" {...getVisibilityFilterProps(null)} selected={tempSelectedVisibilidad.length === 0}
                   onClick={() => setTempSelectedVisibilidad([])}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left border ${
-                    tempSelectedVisibilidad.length === 0
-                      ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                      : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  }`}
                 >
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${tempSelectedVisibilidad.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                    {tempSelectedVisibilidad.length === 0 && <Check size={12} className="text-white" />}
-                  </div>
-                  <span>Toda la visibilidad</span>
-                </button>
+                  Toda la visibilidad
+                </FilterOptionButton>
 
                 {['publico', 'privado', 'no-listado'].map((vis) => {
                   const isSelected = tempSelectedVisibilidad.includes(vis);
                   return (
-                    <button
+                    <FilterOptionButton
                       key={vis}
-                      type="button"
+                      variant="pill"
+                      {...getVisibilityFilterProps(vis)}
+                      selected={isSelected}
                       onClick={() => {
                         setTempSelectedVisibilidad(prev =>
                           prev.includes(vis) ? prev.filter(v => v !== vis) : [...prev, vis]
                         );
                       }}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left border ${
-                        isSelected
-                          ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                          : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                      }`}
                     >
-                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${isSelected ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                        {isSelected && <Check size={12} className="text-white" />}
-                      </div>
-                      <span>{getVisibilityConfig(vis).label}</span>
-                    </button>
+                      {getVisibilityConfig(vis).label}
+                    </FilterOptionButton>
                   );
                 })}
               </div>
@@ -1523,44 +1228,29 @@ const ContentTable = ({
               <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Estado
               </label>
-              <div className="flex flex-col gap-1.5">
-                <button
-                  type="button"
+              <div className="flex flex-wrap gap-2">
+                <FilterOptionButton variant="pill" {...getStatusFilterProps(null)} selected={tempSelectedStatus.length === 0}
                   onClick={() => setTempSelectedStatus([])}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left border ${
-                    tempSelectedStatus.length === 0
-                      ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                      : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  }`}
                 >
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${tempSelectedStatus.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                    {tempSelectedStatus.length === 0 && <Check size={12} className="text-white" />}
-                  </div>
-                  <span>Todos los estados</span>
-                </button>
+                  Todos los estados
+                </FilterOptionButton>
 
                 {['borrador', 'revision', 'aceptado', 'rechazado'].map((status) => {
                   const isSelected = tempSelectedStatus.includes(status);
                   return (
-                    <button
+                    <FilterOptionButton
                       key={status}
-                      type="button"
+                      variant="pill"
+                      {...getStatusFilterProps(status)}
+                      selected={isSelected}
                       onClick={() => {
                         setTempSelectedStatus(prev =>
                           prev.includes(status) ? prev.filter(s => s !== status) : [...prev, status]
                         );
                       }}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left border ${
-                        isSelected
-                          ? "bg-primary-500/10 border-primary-500 text-primary-600 dark:text-primary-400 font-bold"
-                          : "border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                      }`}
                     >
-                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${isSelected ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600"}`}>
-                        {isSelected && <Check size={12} className="text-white" />}
-                      </div>
-                      <span>{getStatusConfig(status).label}</span>
-                    </button>
+                      {getStatusConfig(status).label}
+                    </FilterOptionButton>
                   );
                 })}
               </div>

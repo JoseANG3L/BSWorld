@@ -11,6 +11,7 @@ const CreatorsInput = ({
   error = false,
   placeholder = "Buscar usuario...",
   allowExternal = true,
+  inlineSuggestions = false,
   withBorder = true
 }) => {
   const [input, setInput] = useState('');
@@ -18,6 +19,7 @@ const CreatorsInput = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const searchRef = useRef(null);
+  const suggestionsRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -55,6 +57,12 @@ const CreatorsInput = ({
     };
   }, [input, creators]);
 
+  useEffect(() => {
+    if (inlineSuggestions && showSuggestions) {
+      suggestionsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+  }, [inlineSuggestions, showSuggestions, isSearching, suggestions.length]);
+
   const handleSearch = (e) => setInput(e.target.value);
 
   const addUserCreator = (user) => {
@@ -87,7 +95,7 @@ const CreatorsInput = ({
   return (
     <div ref={searchRef} className="relative">
       <div className={clsx(
-        "field-group p-2 rounded-2xl border flex flex-wrap gap-2 shadow-sm items-center transition-all duration-300 bg-white dark:bg-[#1D1F23]",
+        "field-group creators-field p-2 rounded-2xl border flex flex-wrap gap-2 shadow-sm items-center bg-white dark:bg-[#1D1F23]",
         error ? "border-red-500 dark:border-red-500" : withBorder ? "border-gray-300 dark:border-gray-700" : "border-gray-300 dark:border-transparent"
       )}>
         {creators.map((creator, idx) => (
@@ -115,6 +123,7 @@ const CreatorsInput = ({
         <input 
           type="text" 
           value={input} 
+          aria-label={placeholder}
           aria-invalid={Boolean(error)}
           onChange={handleSearch} 
           onKeyDown={addTextCreator} 
@@ -122,10 +131,10 @@ const CreatorsInput = ({
           className="flex-1 bg-transparent outline-none text-sm dark:text-white px-2 py-1" 
         />
       </div>
-      {error && <p className="text-center md:text-left text-xs text-red-500 font-semibold mt-2">El nombre del creador es obligatorio.</p>}
+      {error && <p role="alert" className="text-center md:text-left text-xs text-red-500 font-semibold mt-2">El nombre del creador es obligatorio.</p>}
 
       {showSuggestions && input.length > 1 && (
-        <div className="absolute top-full p-1 left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] rounded-xl shadow-lg border border-gray-300 dark:border-0 z-50 overflow-hidden max-h-48 overflow-y-auto">
+        <div ref={suggestionsRef} className={clsx('mt-2 max-h-48 overflow-y-auto overflow-x-hidden rounded-xl border border-gray-300 bg-white p-1 dark:border-0 dark:bg-[#1D1F23]', !inlineSuggestions && 'absolute left-0 right-0 top-full z-50 shadow-lg')}>
           {isSearching ? (
             <ListSkeleton label="Buscando creadores" count={2} className="p-2" />
           ) : suggestions.length > 0 ? (

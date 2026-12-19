@@ -4,13 +4,15 @@ import { useVisitState } from '../hooks/useVisitState';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Search, Frown, Compass, Filter, ChevronDown } from 'lucide-react';
+import { Search, Frown, Compass, Filter, Layers, Users } from 'lucide-react';
 import Card from '../components/Card';
 import CreatorCard from '../components/CreatorCard';
 import { catalogStamp, isCatalogVersionCurrent, getCatalogPage } from '../services/catalog';
 import DataContainer from '../components/DataContainer';
 import PageHeader from '../components/PageHeader';
 import FilterModalHeader from '../components/FilterModalHeader';
+import FilterDropdown from '../components/FilterDropdown';
+import FilterOptionButton from '../components/FilterOptionButton';
 
 const emptyCounts = { contenido: 0, usuarios: 0 };
 const resultTab = (current, counts) => counts[current]
@@ -90,8 +92,8 @@ const Resultados = () => {
   }, [isEmptyFilterOpen]);
 
   const tabsConfig = [
-    { id: 'contenido', label: 'Contenido', count: counts.contenido },
-    { id: 'usuarios', label: 'Usuarios', count: counts.usuarios },
+    { id: 'contenido', label: `Contenido (${counts.contenido})`, icon: Layers },
+    { id: 'usuarios', label: `Usuarios (${counts.usuarios})`, icon: Users },
   ];
 
   const renderContentItem = (item) => <Card key={item.id} {...item} />;
@@ -101,22 +103,7 @@ const Resultados = () => {
   );
 
   const renderTabSelector = () => (
-    <div className="relative min-w-0">
-      <Filter size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-      <select
-        value={visibleTab}
-        onChange={(event) => setActiveTab(event.target.value)}
-        aria-label="Tipo de resultados"
-        className="h-10 w-full appearance-none rounded-xl border border-gray-200 bg-white pl-9 pr-9 text-sm font-medium text-gray-700 outline-none transition-all dark:border-white/10 dark:bg-[#1D1F23] dark:text-gray-200"
-      >
-        {tabsConfig.map((tab) => (
-          <option key={tab.id} value={tab.id}>
-            {tab.label} ({tab.count})
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
-    </div>
+    <FilterDropdown label="Tipo de resultados" value={visibleTab} options={tabsConfig} onChange={setActiveTab} icon={Filter} />
   );
 
   const desktopTabSelector = (
@@ -130,7 +117,12 @@ const Resultados = () => {
       <label className="block text-xs font-bold uppercase tracking-wider text-gray-400">
         Tipo de resultados
       </label>
-      {renderTabSelector()}
+      <div className="grid grid-cols-2 gap-2">
+        {tabsConfig.map(tab => (
+          <FilterOptionButton key={tab.id} variant="row" icon={tab.icon} selected={visibleTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}>{tab.label}</FilterOptionButton>
+        ))}
+      </div>
     </div>
   );
 

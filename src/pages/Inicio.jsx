@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Flame, ArrowRight } from 'lucide-react';
+import { clsx } from 'clsx';
 import Banner from '../components/Banner.jsx';
 import Card from '../components/Card.jsx';
 import { CardGridSkeleton } from '../components/CardSkeleton';
@@ -10,11 +11,12 @@ import { useCatalogPages } from '../hooks/useCatalogPages';
 
 const newestFirst = {};
 const Inicio = () => {
-  const pageSize = useCatalogPageSize();
-  const { items: novedades, loading, error: failed, placeholderCount } = useCatalogPages(newestFirst, 'home', pageSize);
+  const pageSize = useCatalogPageSize(10);
+  const { items: novedades, loading, error: failed, placeholderCount, restored } = useCatalogPages(newestFirst, 'home', pageSize, { keepPreviousData: true });
+  const pendingCount = loading && placeholderCount == null;
 
   return (
-    <div className="flex flex-col animate-fade-in-up shadow-sm" style={{ animationDuration: '200ms' }}>
+    <div data-home-count-pending={pendingCount} className={clsx('flex flex-col shadow-sm', !restored && 'animate-fade-in-up')} style={{ animationDuration: '200ms' }}>
 
       {/* BANNER PRINCIPAL */}
       <Banner />

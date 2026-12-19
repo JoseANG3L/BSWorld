@@ -1,19 +1,18 @@
-import { useOverlayBack } from '../hooks/useOverlayBack';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Download, ChevronDown, AlertCircle, Eye, User, ShieldCheck, ExternalLink, Heart, Wrench, Map, Gamepad2, Boxes, Package, X, MoreVertical, Share2, Edit3, Trash2 } from 'lucide-react';
+import { Download, ChevronDown, AlertCircle, Eye, User, ShieldCheck, ExternalLink, Heart, Wrench, Map, Gamepad2, Boxes, Package, MoreVertical, Share2, Edit3, Trash2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from './AvatarRenderer';
 import PlaceholderImage from './PlaceholderImage';
 import { InlinePlaceholder } from './Placeholder';
-import { cardLayout } from './cardLayout';
+import { cardLayout, catalogCardSizes } from './cardLayout';
 import LikeButton from './LikeButton';
 import { useAuth } from '../context/AuthContext';
 import { registerDownload, getUserPublicProfile, deleteContent } from '../services/api';
-import { isProxeable, thumbUrl } from '../utils/image';
+import { imageSources, thumbSrcSet } from '../utils/image';
 import { canManageContent } from '../utils/contentPermissions';
 import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
-import { createPortal } from 'react-dom'; 
+import CreatorsModal from './CreatorsModal';
 import { useToast } from '../hooks/useToast';
 import Modal from './Modal';
 
@@ -326,7 +325,8 @@ const Card = ({
   vistas = 0,
   likes_count = 0,
   tipo,
-  priority = false
+  priority = false,
+  imageSizes = catalogCardSizes
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -345,18 +345,12 @@ const Card = ({
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const canManage = canManageContent(user, aporte);
 
-  // Miniatura rápida (WebP 640px) con caída a original y luego a default
-  const thumb = useMemo(() => thumbUrl(imagen, 640), [imagen]);
-  const thumbSet = useMemo(() => isProxeable(imagen)
-    ? [320, 480, 640].map(width => `${thumbUrl(imagen, width)} ${width}w`).join(', ')
-    : undefined, [imagen]);
+  // WebP, miniatura nativa de ImgBB, imagen original y alternativa local.
+  const coverSources = useMemo(() => imageSources(imagen, 640), [imagen]);
+  const thumbSet = useMemo(() => thumbSrcSet(imagen, [320, 480, 640]), [imagen]);
   const [imgStage, setImgStage] = useState(0);
   useEffect(() => { setImgStage(0); setImageError(false); }, [imagen]);
-  const imgSrc = imgStage === 0
-    ? (thumb || '/default.jpg')
-    : imgStage === 1
-      ? (imagen || '/default.jpg')
-      : '/default.jpg';
+  const imgSrc = coverSources[Math.min(imgStage, coverSources.length - 1)];
 
   const downloads = Array.isArray(descargas) ? descargas : EMPTY_DOWNLOADS;
   const [localDescargas, setLocalDescargas] = useState(downloads);
@@ -451,18 +445,6 @@ const Card = ({
     setLocalDescargas(downloads);
   }, [downloads]);
 
-  // Bloqueo de scroll cuando el modal de creadores está abierto
-  useEffect(() => {
-    if (showCreatorsModal) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [showCreatorsModal]);
-
   const listaCreditos = useMemo(() => {
     return (Array.isArray(creadores) ? creadores : [creadores]).map(creador => {
       if (typeof creador === 'object' && creador !== null) {
@@ -488,8 +470,6 @@ const Card = ({
   };
   const CategoriaIcon = categoriaInfo.icon;
 
-  useOverlayBack(showCreatorsModal, () => setShowCreatorsModal(false));
-
   if (isDeleted) return null;
 
   return (
@@ -510,14 +490,14 @@ const Card = ({
           <PlaceholderImage
             src={imgSrc}
             srcSet={imgStage === 0 ? thumbSet : undefined}
-            sizes={imgStage === 0 && thumbSet ? `${priority ? '' : 'auto, '}(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw` : undefined}
+            sizes={imgStage === 0 && thumbSet ? `${priority ? '' : 'auto, '}${imageSizes}` : undefined}
             alt={titulo || 'Imagen del contenido'}
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : 'auto'}
             decoding="async"
             className="h-full w-full object-cover"
             onError={() => {
-              if (imgStage < 2) {
+              if (imgStage < coverSources.length - 1) {
                 setImgStage(imgStage + 1);
               } else if (!imageError) {
                 console.warn('Error loading image:', imagen);
@@ -731,35 +711,12 @@ const Card = ({
       </div>
 
       {/* MODAL DE CREADORES */}
-      {showCreatorsModal && createPortal(
-        <div
-          className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-sm flex items-center justify-center"
-          onClick={() => setShowCreatorsModal(false)}
-        >
-          <div
-            className="bg-white dark:bg-[#1e1e1e] rounded-2xl p-2 md:p-4 max-w-md w-full border border-gray-200 dark:border-transparent shadow-2xl relative animate-fade-in-up"
-            style={{ animationDuration: '150ms' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-3 px-2">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">Creadores</h3>
-              <button
-                onClick={() => setShowCreatorsModal(false)}
-                className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
-              >
-                <X size={18} className="text-gray-600 dark:text-gray-400" />
-              </button>
-            </div>
-
-            {/* Lista de creadores */}
-            <div className="space-y-2">
-              {listaCreditos.map((creador, idx) => (
-                <SmartUserRow key={idx} user={creador} />
-              ))}
-            </div>
-          </div>
-        </div>,
-        document.body
+      {showCreatorsModal && (
+        <CreatorsModal onClose={() => setShowCreatorsModal(false)}>
+          {listaCreditos.map((creador, idx) => (
+            <SmartUserRow key={idx} user={creador} />
+          ))}
+        </CreatorsModal>
       )}
     </div>
     <Modal

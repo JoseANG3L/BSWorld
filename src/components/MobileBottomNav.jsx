@@ -59,10 +59,10 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
     <div className={clsx(
       'fixed inset-x-3 z-40 mx-auto max-w-md transition-[bottom,opacity] duration-200 ease-out motion-reduce:transition-none lg:hidden',
       isHidden
-        ? 'pointer-events-none -bottom-24 opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:bottom-[calc(0.25rem+env(safe-area-inset-bottom))] has-[:focus-visible]:opacity-100'
-        : 'bottom-[calc(0.25rem+env(safe-area-inset-bottom))]'
+        ? 'pointer-events-none -bottom-24 opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:bottom-[calc(0.5rem+env(safe-area-inset-bottom))] has-[:focus-visible]:opacity-100'
+        : 'bottom-[calc(0.5rem+env(safe-area-inset-bottom))]'
     )}>
-    <nav aria-label="Navegación móvil" className="rounded-3xl border border-gray-200 bg-white shadow-lg shadow-black/20 dark:border-white/10 dark:bg-[#1e1e1e] dark:shadow-black/50 lg:hidden">
+    <nav aria-label="Navegación móvil" className="rounded-3xl border border-gray-200 bg-white shadow-lg shadow-black/20 dark:border-transparent dark:bg-[#1e1e1e] dark:shadow-black/50 lg:hidden">
       <div className="grid h-14 grid-cols-5 items-center justify-items-center px-2">
         {navItems.map((item) => {
           const isActive = location.pathname === item.to;

@@ -192,7 +192,8 @@ export const updateContent = async (id, data) => {
 
   // Guardamos primero. Así una notificación fallida nunca impide actualizar el contenido.
   const saveTimestamp = new Date().toISOString();
-  const saved = await saveContentRow(id, { ...changes, actualizado: saveTimestamp }, 'id, creado, actualizado');
+  const columns = Array.isArray(changes.descargas) ? 'id, creado, actualizado, descargas' : 'id, creado, actualizado';
+  const saved = await saveContentRow(id, { ...changes, actualizado: saveTimestamp }, columns);
 
   // Confirmar la fila modificada en la misma operación. Un trigger o una edición
   // simultánea pueden cambiar actualizado sin que el guardado haya fallado.

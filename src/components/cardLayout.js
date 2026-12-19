@@ -14,3 +14,9 @@ export const cardLayout = {
 export const catalogCardGrid = ['grid gap-3 md:gap-4', ...catalogLayouts.map(({ gridClass }) => gridClass)].join(' ');
 export const profileCardGrid = 'grid grid-cols-1 gap-2 pb-4 md:grid-cols-2 md:gap-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
 
+export const catalogCardSizes = [...catalogLayouts].reverse().map(({ minWidth, columns }) =>
+  `${minWidth ? `(min-width: ${minWidth}) ` : ''}${100 / columns}vw`
+).join(', ');
+
+export const profileCardSizes = '(min-width: 1536px) 20vw, (min-width: 1280px) 25vw, (min-width: 1024px) 33.33vw, (min-width: 768px) 50vw, 100vw';
+

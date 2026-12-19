@@ -1,7 +1,7 @@
 import MobileFilterButton from './MobileFilterButton';
 import MobileFilterSheet from './MobileFilterSheet';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Search, Filter, ArrowUpDown, Sparkles, ChevronDown, Check } from 'lucide-react';
+import { Search, Sparkles, ChevronDown } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
 import { useCatalogPages } from '../hooks/useCatalogPages';
@@ -12,6 +12,8 @@ import { CardGridSkeleton, CardSkeletonItems } from './CardSkeleton';
 import { InlinePlaceholder } from './Placeholder';
 import { catalogCardGrid } from './cardLayout';
 import PageHeader from './PageHeader';
+import FilterOptionButton, { FilterLeadingIcon } from './FilterOptionButton';
+import { getSortFilterIcon, getTypeFilterProps } from '../config/filterIcons';
 
 const capitalizeText = (str) => {
   if (!str) return '';
@@ -19,6 +21,23 @@ const capitalizeText = (str) => {
   return stringValue.charAt(0).toUpperCase() + stringValue.slice(1).toLowerCase();
 };
 
+const SORT_OPTIONS = [
+  { val: 'mas_descargas', label: 'Más Descargas' },
+  { val: 'mas_vistas', label: 'Más Vistas' },
+  { val: 'az', label: 'Nombre (A-Z)' },
+  { val: 'za', label: 'Nombre (Z-A)' },
+  { val: 'recientes', label: 'Más Recientes' },
+  { val: 'antiguos', label: 'Más Antiguos' }
+];
+
+const MOBILE_SORT_OPTIONS = [
+  { val: 'recientes', label: 'Más recientes' },
+  { val: 'antiguos', label: 'Más antiguos' },
+  { val: 'az', label: 'Nombre (A-Z)' },
+  { val: 'za', label: 'Nombre (Z-A)' },
+  { val: 'mas_vistas', label: 'Más vistas' },
+  { val: 'mas_descargas', label: 'Más descargas' }
+];
 
 const DataContainer = ({
   title,
@@ -52,10 +71,11 @@ const DataContainer = ({
   catalogType,
   catalogQuery,
   catalogCount,
+  mobilePageSize,
   initialSort = 'recientes',
   loading = false
 }) => {
-  const gridPageSize = useCatalogPageSize();
+  const gridPageSize = useCatalogPageSize(mobilePageSize);
   const pageSize = layout === 'grid' ? gridPageSize : PAGE_SIZE;
   // 1. ESTADO INTERNO
   const [localSearch, setLocalSearch] = useVisitState(`list-${catalogMode || title}-search`, initialSearchValue);
@@ -94,6 +114,10 @@ const DataContainer = ({
   const paginationRef = useRef(null);
   const pendingScroll = useRef(null);
   const hasActiveFilters = selectedTypes.length > 0 || orden !== initialSort;
+  const sortOptions = customSortOptions || SORT_OPTIONS;
+  const sortLabel = sortOptions.find(option => option.val === orden)?.label || orden;
+  const typeLabel = selectedTypes.length === 0 ? allTypesLabel
+    : selectedTypes.length === 1 ? capitalizeText(selectedTypes[0]) : `${selectedTypes.length} tipos`;
 
   // Si hay customTypes usa esos, si no, los extrae de los items
   const availableTypes = useMemo(() => {
@@ -258,48 +282,38 @@ const DataContainer = ({
           {enableTypeFilter && availableTypes.length > 0 && (
           <div className="hidden md:block relative min-w-0 flex-1 basis-0" ref={typeDropdownRef}>
             <div className="relative min-w-0 w-full">
-              <Filter size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <FilterLeadingIcon {...getTypeFilterProps(selectedTypes.length === 1 ? selectedTypes[0] : null, typeKey)} />
               <button
                 type="button"
+                aria-expanded={isTypeDropdownOpen}
+                aria-label={typeFilterLabel + ': ' + typeLabel}
                 onClick={() => { setIsTypeDropdownOpen(!isTypeDropdownOpen); setIsOrdenDropdownOpen(false); }}
                 className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
               >
-                <span className="truncate block">
-                  {selectedTypes.length === 0
-                    ? allTypesLabel
-                    : selectedTypes.length === 1 
-                      ? capitalizeText(selectedTypes[0]) 
-                      : `${selectedTypes.length} tipos`}
-                </span>
+                <span className="truncate block">{typeLabel}</span>
               </button>
               <ChevronDown size={16} className={clsx("absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200", isTypeDropdownOpen && "rotate-180")} />
             </div>
 
             {isTypeDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
+              <div className="absolute left-0 top-full z-50 mt-2 w-full min-w-[11rem] rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]">
                 <div className="flex flex-col gap-0.5">
-                  <button
-                    type="button"
+                  <FilterOptionButton
+                    {...getTypeFilterProps(null, typeKey)}
+                    selected={selectedTypes.length === 0}
                     onClick={() => { clearTypes(); setIsTypeDropdownOpen(false); }}
-                    className={clsx("flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left", selectedTypes.length === 0 ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700")}
                   >
-                    <div className={clsx("w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0", selectedTypes.length === 0 ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600")}>
-                      {selectedTypes.length === 0 && <Check size={12} className="text-white" />}
-                    </div>
-                    <span>{allTypesLabel}</span>
-                  </button>
+                    {allTypesLabel}
+                  </FilterOptionButton>
                   {availableTypes.map((type) => (
-                    <button
+                    <FilterOptionButton
                       key={type}
-                      type="button"
+                      {...getTypeFilterProps(type, typeKey)}
+                      selected={selectedTypes.includes(type)}
                       onClick={() => toggleType(type)}
-                      className={clsx("flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left", selectedTypes.includes(type) ? "text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700")}
                     >
-                      <div className={clsx("w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0", selectedTypes.includes(type) ? "bg-primary-500 border-primary-500" : "border-gray-300 dark:border-gray-600")}>
-                        {selectedTypes.includes(type) && <Check size={12} className="text-white" />}
-                      </div>
-                      <span className="text-ellipsis overflow-hidden shrink">{capitalizeText(type)}</span>
-                    </button>
+                      {capitalizeText(type)}
+                    </FilterOptionButton>
                   ))}
                 </div>
               </div>
@@ -310,26 +324,20 @@ const DataContainer = ({
           {/* Ordenamiento (Desktop) */}
           <div className="hidden md:flex min-w-0 flex-1 basis-0 items-center gap-2" ref={ordenDropdownRef}>
           <div className="relative min-w-0 w-full">
-            <ArrowUpDown size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <button type="button" onClick={() => { setIsOrdenDropdownOpen(!isOrdenDropdownOpen); setIsTypeDropdownOpen(false); }} className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left">
-              <span className="truncate block">
-                {orden === 'mas_descargas' ? 'Más Descargas' : orden === 'mas_vistas' ? 'Más Vistas' : orden === 'az' ? 'Nombre (A-Z)' : orden === 'za' ? 'Nombre (Z-A)' : orden === 'recientes' ? 'Más Recientes' : orden === 'antiguos' ? 'Más Antiguos' : orden}
-              </span>
+            <FilterLeadingIcon icon={getSortFilterIcon(orden)} />
+            <button type="button" aria-expanded={isOrdenDropdownOpen} aria-label={'Ordenar por: ' + sortLabel} onClick={() => { setIsOrdenDropdownOpen(!isOrdenDropdownOpen); setIsTypeDropdownOpen(false); }} className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left">
+              <span className="truncate block">{sortLabel}</span>
             </button>
             <ChevronDown size={16} className={clsx("absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200", isOrdenDropdownOpen && "rotate-180")} />
 
             {isOrdenDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1">
+              <div className="absolute right-0 top-full z-50 mt-2 w-full min-w-[11rem] rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]">
                 <div className="flex flex-col gap-0.5">
-                  {(customSortOptions || [
-                    { val: 'mas_descargas', label: 'Más Descargas' }, 
-                    { val: 'mas_vistas', label: 'Más Vistas' }, 
-                    { val: 'az', label: 'Nombre (A-Z)' }, 
-                    { val: 'za', label: 'Nombre (Z-A)' }, 
-                    { val: 'recientes', label: 'Más Recientes' }, 
-                    { val: 'antiguos', label: 'Más Antiguos' }
-                  ]).map((opt) => (
-                    <button key={opt.val} type="button" onClick={() => { setOrden(opt.val); setIsOrdenDropdownOpen(false); }} className={clsx("w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors", orden === opt.val ? "text-gray-800 dark:text-white bg-gray-200 dark:bg-gray-700 font-semibold" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700")}>{opt.label}</button>
+                  {sortOptions.map((opt) => (
+                    <FilterOptionButton key={opt.val} icon={getSortFilterIcon(opt.val)} selected={orden === opt.val}
+                      onClick={() => { setOrden(opt.val); setIsOrdenDropdownOpen(false); }}>
+                      {opt.label}
+                    </FilterOptionButton>
                   ))}
                 </div>
               </div>
@@ -393,24 +401,17 @@ const DataContainer = ({
         }}>
           {mobileFilterContent}
 
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold">Ordenar por</span>
-            <span className="relative block">
-              <ArrowUpDown size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
-              <select value={tempOrden} onChange={(event) => setTempOrden(event.target.value)}
-                className="h-11 w-full appearance-none rounded-xl border border-gray-200 bg-gray-50 pl-10 pr-9 text-sm font-medium dark:border-transparent dark:bg-[#1D1F23] dark:[color-scheme:dark]">
-                {(customSortOptions || [
-                  { val: 'recientes', label: 'Más recientes' },
-                  { val: 'antiguos', label: 'Más antiguos' },
-                  { val: 'az', label: 'Nombre (A-Z)' },
-                  { val: 'za', label: 'Nombre (Z-A)' },
-                  { val: 'mas_vistas', label: 'Más vistas' },
-                  { val: 'mas_descargas', label: 'Más descargas' }
-                ]).map((opt) => <option key={opt.val} value={opt.val}>{opt.label}</option>)}
-              </select>
-              <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
-            </span>
-          </label>
+          <fieldset className="min-w-0">
+            <legend className="mb-2 text-sm font-semibold">Ordenar por</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(customSortOptions || MOBILE_SORT_OPTIONS).map(opt => (
+                <FilterOptionButton key={opt.val} variant="row" icon={getSortFilterIcon(opt.val)}
+                  selected={tempOrden === opt.val} onClick={() => setTempOrden(opt.val)}>
+                  {opt.label}
+                </FilterOptionButton>
+              ))}
+            </div>
+          </fieldset>
 
           {enableTypeFilter && availableTypes.length > 0 && (
             <fieldset className="min-w-0">
@@ -420,18 +421,14 @@ const DataContainer = ({
                   const all = type === null;
                   const selected = all ? tempSelectedTypes.length === 0 : tempSelectedTypes.includes(type);
                   return (
-                    <button key={type ?? ''} type="button" aria-pressed={selected}
+                    <FilterOptionButton key={type ?? ''} variant="pill" {...getTypeFilterProps(type, typeKey)} selected={selected}
                       onClick={() => setTempSelectedTypes(prev => {
                         if (all) return [];
                         return prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type];
                       })}
-                      className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border border-gray-200 px-3 py-1.5 text-left text-sm font-medium text-gray-700 transition-colors focus-visible:outline-primary-500 aria-pressed:border-primary-300 aria-pressed:bg-primary-50 aria-pressed:text-primary-700 dark:border-gray-700 dark:text-gray-300 dark:aria-pressed:border-primary-500/50 dark:aria-pressed:bg-primary-500/15 dark:aria-pressed:text-primary-300">
-                      <span aria-hidden="true" className={clsx('grid h-4 w-4 shrink-0 place-items-center rounded border',
-                        selected ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 dark:border-gray-600')}>
-                        {selected && <Check size={12} strokeWidth={3} />}
-                      </span>
-                      <span className="min-w-0 break-words">{all ? allTypesLabel : capitalizeText(type)}</span>
-                    </button>
+                    >
+                      {all ? allTypesLabel : capitalizeText(type)}
+                    </FilterOptionButton>
                   );
                 })}
               </div>

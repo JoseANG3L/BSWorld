@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { Edit3, Trash2, Eye, Calendar, Tag, Download, AlertCircle, Layers } from 'lucide-react';
 import { InlinePlaceholder } from './Placeholder';
 import PlaceholderImage from './PlaceholderImage';
-import { formatContentDateTime } from '../utils/contentDate';
+import { formatContentDate } from '../utils/contentDate';
 import { getTotalDownloads } from '../utils/downloadCount';
+import { fallbackToOriginalImage, thumbUrl } from '../utils/image';
 
 const ControlPanelCard = ({ 
   id, 
@@ -67,9 +68,12 @@ const ControlPanelCard = ({
         <div className="relative w-36 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900">
           {imagen ? (
             <PlaceholderImage
-              src={imagen} 
+              src={thumbUrl(imagen, 320)}
               alt={titulo} 
               className="w-full h-full object-cover"
+              loading="lazy"
+              decoding="async"
+              onError={(event) => fallbackToOriginalImage(event, imagen, 320)}
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-gray-400">
@@ -90,7 +94,7 @@ const ControlPanelCard = ({
               </span>
             </div>
             <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
-              {formatContentDateTime(creado)}
+              {formatContentDate(creado)}
             </span>
           </div>
           

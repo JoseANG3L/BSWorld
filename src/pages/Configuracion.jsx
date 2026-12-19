@@ -1,20 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabaseClient';
 import {
-  User, Camera, Save, Calendar, Shield, CheckCircle, AlertCircle, Palette,
-  Link as LinkIcon, Youtube, Twitter, Instagram, Linkedin, Github, Globe,
-  MessageCircle, Trash2, Eye, EyeOff, Check, RotateCcw, Lock
+  User, Camera, Palette, Link as LinkIcon, Youtube, Twitter, Instagram, Linkedin,
+  Github, Globe, MessageCircle, Eye, EyeOff, Check, Lock
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ICON_MAP } from '../utils/avatarIcons';
-import { InlinePlaceholder } from '../components/Placeholder';
+import AvatarRenderer from '../components/AvatarRenderer';
 import PageHeader from '../components/PageHeader';
+import { SummaryPanel, SummaryRow, EditSectionDialog } from '../components/SectionEditor';
 import { useToast } from '../hooks/useToast';
-
-// --- CONSTANTES ---
-const AVATAR_ICONS_MAP = ICON_MAP;
-const AVATAR_ICON_NAMES = Object.keys(AVATAR_ICONS_MAP);
 
 const AVATAR_COLORS = [
   '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4',
@@ -32,7 +28,18 @@ const SOCIAL_FIELDS = [
   { name: 'website', label: 'Sitio web', icon: Globe, placeholder: 'https://tu-sitio.com', accent: 'group-focus-within:text-purple-500' }
 ];
 
-const INPUT_CLASS = 'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all placeholder:text-gray-400 dark:border-transparent dark:bg-white/5 dark:text-gray-100 dark:placeholder:text-gray-500';
+const LABELS = {
+  username: 'Nombre de usuario',
+  descripcion: 'Descripción',
+  avatar: 'Avatar',
+  password: 'Contraseña',
+  delete: 'Cuenta',
+  ...Object.fromEntries(SOCIAL_FIELDS.map(field => [field.name, field.label]))
+};
+
+const PROFILE_FIELDS = ['username', 'avatar', 'descripcion', ...SOCIAL_FIELDS.map(field => field.name)];
+const INPUT_CLASS = 'w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all placeholder:text-gray-400 dark:border-gray-600 dark:bg-white/5 dark:text-gray-100 dark:placeholder:text-gray-500';
+const LABEL_CLASS = 'mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300';
 
 const getPasswordStrength = (password) => {
   if (!password) return 0;
@@ -53,799 +60,300 @@ const STRENGTH_META = [
   { label: 'Fuerte', color: 'bg-emerald-500' }
 ];
 
-const SectionCard = ({ icon, title, description, children, tone = 'default', action }) => {
-  const Icon = icon;
+function AvatarEditor({ value, username, onChange }) {
+  const isDesign = value.startsWith('design|');
+  const [, initialIcon, initialColor] = isDesign ? value.split('|') : [];
+  const [icon, setIcon] = useState(initialIcon || 'User');
+  const [color, setColor] = useState(initialColor || '#3b82f6');
+  const [url, setUrl] = useState(isDesign ? '' : value);
+
+  const selectDesign = (nextIcon, nextColor) => {
+    setIcon(nextIcon);
+    setColor(nextColor);
+    onChange('design|' + nextIcon + '|' + nextColor);
+  };
 
   return (
-  <section
-    className={clsx(
-      'overflow-hidden border-b pb-2',
-      tone === 'danger'
-        ? 'border-red-200 dark:border-red-900/40'
-        : 'border-gray-200 dark:border-gray-800'
-    )}
-  >
-    <div
-      className={clsx(
-        'flex items-start gap-3 border-b px-0 pb-4',
-        tone === 'danger'
-          ? 'border-red-100 dark:border-red-900/30'
-          : 'border-gray-100 dark:border-gray-800'
-      )}
-    >
-      <div
-        className={clsx(
-          'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
-          tone === 'danger'
-            ? 'bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400'
-            : 'bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-400'
-        )}
-      >
-        <Icon size={18} />
+    <div className="space-y-4">
+      <div className="mx-auto h-20 w-20 overflow-hidden rounded-full bg-gray-100 ring-2 ring-primary-100 dark:bg-[#252525] dark:ring-primary-900/40">
+        <AvatarRenderer avatar={value} name={username} />
       </div>
-      <div className="min-w-0 flex-1">
-        <h2 className={clsx(
-          'text-sm font-bold sm:text-base',
-          tone === 'danger' ? 'text-red-700 dark:text-red-300' : 'text-gray-900 dark:text-white'
-        )}>
-          {title}
-        </h2>
-        {description && (
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{description}</p>
-        )}
+      <div className="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/5">
+        {[
+          { mode: 'url', label: 'URL', icon: LinkIcon, action: () => onChange(url) },
+          { mode: 'design', label: 'Diseñar', icon: Palette, action: () => selectDesign(icon, color) }
+        ].map(item => {
+          const { mode, label, icon: Icon, action } = item;
+          const selected = isDesign === (mode === 'design');
+          return (
+            <button key={mode} type="button" onClick={action} aria-pressed={selected}
+              className={clsx('flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors', selected
+                ? 'bg-white text-primary-600 shadow-sm dark:bg-[#2a2c31] dark:text-primary-400'
+                : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200')}>
+              <Icon size={14} />{label}
+            </button>
+          );
+        })}
       </div>
-      {action}
-    </div>
-    <div className="py-4">{children}</div>
-  </section>
-  );
-};
-
-const Configuracion = () => {
-  const { user, updateUserProfile } = useAuth();
-  const { showToast } = useToast();
-
-  const [formData, setFormData] = useState({
-    username: '',
-    avatar: '',
-    descripcion: '',
-    youtube: '',
-    twitter: '',
-    instagram: '',
-    linkedin: '',
-    github: '',
-    discord: '',
-    website: ''
-  });
-  const [initialForm, setInitialForm] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState({ type: '', text: '' });
-
-  const [avatarTab, setAvatarTab] = useState('url');
-  const [selectedIcon, setSelectedIcon] = useState('User');
-  const [selectedColor, setSelectedColor] = useState('#3b82f6');
-
-  const [passwordData, setPasswordData] = useState({ newPassword: '', confirmPassword: '' });
-  const [passwordLoading, setPasswordLoading] = useState(false);
-  const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const [deleteConfirmation, setDeleteConfirmation] = useState('');
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [showDeleteSection, setShowDeleteSection] = useState(false);
-
-  useEffect(() => {
-    if (!user) return;
-
-    const nextForm = {
-      username: user.username || '',
-      avatar: user.avatar || '',
-      descripcion: user.descripcion || '',
-      youtube: user.youtube || '',
-      twitter: user.twitter || '',
-      instagram: user.instagram || '',
-      linkedin: user.linkedin || '',
-      github: user.github || '',
-      discord: user.discord || '',
-      website: user.website || ''
-    };
-
-    setFormData(nextForm);
-    setInitialForm(nextForm);
-
-    if (user.avatar && user.avatar.startsWith('design|')) {
-      const parts = user.avatar.split('|');
-      if (parts.length === 3) {
-        setAvatarTab('design');
-        setSelectedIcon(parts[1]);
-        setSelectedColor(parts[2]);
-      }
-    }
-  }, [user]);
-
-  const isDirty = initialForm
-    ? JSON.stringify(formData) !== JSON.stringify(initialForm)
-    : false;
-
-  const filledSocials = SOCIAL_FIELDS.filter((social) => formData[social.name]?.trim()).length;
-  const completion = Math.round(
-    (([formData.username, formData.descripcion, formData.avatar].filter(Boolean).length + (filledSocials > 0 ? 1 : 0)) / 4) * 100
-  );
-
-  const handleChange = (event) => {
-    setMessage({ type: '', text: '' });
-    setFormData({ ...formData, [event.target.name]: event.target.value });
-  };
-
-  const updateAvatarDesign = (newIcon, newColor) => {
-    setSelectedIcon(newIcon);
-    setSelectedColor(newColor);
-    setFormData((prev) => ({
-      ...prev,
-      avatar: `design|${newIcon}|${newColor}`
-    }));
-  };
-
-  const resetProfile = () => {
-    if (!initialForm) return;
-    setFormData(initialForm);
-    setMessage({ type: '', text: '' });
-    if (initialForm.avatar?.startsWith('design|')) {
-      const [, icon, color] = initialForm.avatar.split('|');
-      setSelectedIcon(icon || 'User');
-      setSelectedColor(color || '#3b82f6');
-    }
-    showToast('Cambios descartados', 'info');
-  };
-
-  const handlePasswordChange = async (event) => {
-    event.preventDefault();
-    setPasswordLoading(true);
-    setPasswordMessage({ type: '', text: '' });
-
-    try {
-      if (!user) throw new Error('No hay sesión activa');
-
-      if (passwordData.newPassword !== passwordData.confirmPassword) {
-        throw new Error('Las contraseñas nuevas no coinciden');
-      }
-      if (passwordData.newPassword.length < 6) {
-        throw new Error('La contraseña debe tener al menos 6 caracteres');
-      }
-
-      const { error } = await supabase.auth.updateUser({ password: passwordData.newPassword });
-      if (error) throw error;
-
-      setPasswordData({ newPassword: '', confirmPassword: '' });
-      setPasswordMessage({ type: '', text: '' });
-      showToast('Contraseña actualizada correctamente');
-    } catch (error) {
-      console.error('Password change error:', error);
-      setPasswordMessage({ type: 'error', text: error.message || 'Error al cambiar contraseña' });
-    } finally {
-      setPasswordLoading(false);
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    if (deleteConfirmation !== 'ELIMINAR') {
-      showToast('Debes escribir ELIMINAR para confirmar', 'error');
-      return;
-    }
-
-    setDeleteLoading(true);
-    try {
-      if (!user) throw new Error('No hay sesión activa');
-
-      const { error: dbError } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', user.id);
-
-      if (dbError) throw dbError;
-
-      await supabase.auth.signOut();
-      window.location.href = '/';
-    } catch (error) {
-      console.error('Delete account error:', error);
-      showToast('Error al eliminar cuenta: ' + (error.message || 'Error desconocido'), 'error');
-    } finally {
-      setDeleteLoading(false);
-    }
-  };
-
-  const renderPreviewAvatar = () => {
-    const avatarSrc = formData.avatar;
-
-    if (avatarSrc && avatarSrc.startsWith('design|')) {
-      const parts = avatarSrc.split('|');
-      const IconComp = AVATAR_ICONS_MAP[parts[1]] || User;
-      const colorHex = parts[2] || '#3b82f6';
-
-      return (
-        <div className="flex h-full w-full select-none items-center justify-center rounded-full text-white" style={{ backgroundColor: colorHex }}>
-          <IconComp style={{ width: '55%', height: '55%' }} strokeWidth={1.5} />
+      {isDesign ? (
+        <>
+          <div>
+            <p className={LABEL_CLASS}>Icono</p>
+            <div className="grid grid-cols-5 gap-2 sm:grid-cols-7 md:grid-cols-9">
+              {Object.entries(ICON_MAP).map(([name, iconComponent]) => {
+                const Icon = iconComponent;
+                return (
+                <button key={name} type="button" onClick={() => selectDesign(name, color)} aria-pressed={icon === name} aria-label={name}
+                  className={clsx('flex aspect-square items-center justify-center rounded-lg border transition-colors', icon === name
+                    ? 'border-primary-500 bg-primary-50 text-primary-600 dark:border-primary-400 dark:bg-primary-500/15 dark:text-primary-300'
+                    : 'border-gray-300 text-gray-500 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-white/5')}>
+                  <Icon size={23} strokeWidth={1.5} />
+                </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <p className={LABEL_CLASS}>Color</p>
+            <div className="flex flex-wrap gap-2">
+              {AVATAR_COLORS.map(item => (
+                <button key={item} type="button" onClick={() => selectDesign(icon, item)} aria-pressed={color === item} aria-label={'Color ' + item}
+                  className={clsx('flex h-8 w-8 items-center justify-center rounded-full transition-all', color === item
+                    ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white dark:ring-offset-[#1a1b1e]' : 'ring-1 ring-black/10 dark:ring-white/15')}
+                  style={{ backgroundColor: item }}>
+                  {color === item && <Check size={14} className="text-white drop-shadow" strokeWidth={3} />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div>
+          <label htmlFor="profile-avatar" className={LABEL_CLASS}>URL del avatar</label>
+          <div className="relative">
+            <Camera size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input id="profile-avatar" type="text" value={value} onChange={event => { setUrl(event.target.value); onChange(event.target.value); }}
+              placeholder="https://ejemplo.com/mi-avatar.png" className={clsx(INPUT_CLASS, 'pl-10')} />
+          </div>
         </div>
-      );
-    }
+      )}
+    </div>
+  );
+}
 
+function PasswordEditor({ value, onChange }) {
+  const [shown, setShown] = useState({});
+  const strength = getPasswordStrength(value.newPassword);
+
+  return (
+    <div className="space-y-3">
+      {[
+        { field: 'newPassword', label: 'Nueva contraseña', placeholder: 'Mínimo 6 caracteres' },
+        { field: 'confirmPassword', label: 'Confirmar contraseña', placeholder: 'Repite la contraseña' }
+      ].map(({ field, label, placeholder }) => (
+        <div key={field}>
+          <label htmlFor={field} className={LABEL_CLASS}>{label}</label>
+          <div className="relative">
+            <Lock size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input id={field} type={shown[field] ? 'text' : 'password'} value={value[field]}
+              onChange={event => onChange({ ...value, [field]: event.target.value })}
+              autoComplete="new-password" required minLength={6} placeholder={placeholder} className={clsx(INPUT_CLASS, 'pl-10 pr-10')} />
+            <button type="button" onClick={() => setShown(previous => ({ ...previous, [field]: !previous[field] }))}
+              aria-label={(shown[field] ? 'Ocultar ' : 'Mostrar ') + label.toLowerCase()}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+              {shown[field] ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
+        </div>
+      ))}
+      {value.newPassword && (
+        <div className="flex items-center gap-2">
+          <div className="flex flex-1 gap-1">
+            {[1, 2, 3, 4].map(level => (
+              <span key={level} className={clsx('h-1 flex-1 rounded-full', strength >= level ? STRENGTH_META[strength].color : 'bg-gray-200 dark:bg-white/10')} />
+            ))}
+          </div>
+          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{STRENGTH_META[strength].label}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProfileSettings({ user, updateUserProfile }) {
+  const { showToast } = useToast();
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const profile = Object.fromEntries(PROFILE_FIELDS.map(field => [field, user[field] || '']));
+  const joinDate = user.createdat ? new Date(user.createdat).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Desconocida';
+  const completion = Math.round(([profile.username, profile.descripcion, profile.avatar].filter(Boolean).length
+    + (SOCIAL_FIELDS.some(field => profile[field.name].trim()) ? 1 : 0)) / 4 * 100);
+
+  const openEditor = (field) => {
+    setError('');
+    const value = field === 'password' ? { newPassword: '', confirmPassword: '' } : field === 'delete' ? '' : profile[field];
+    setEditing({ field, value });
+  };
+
+  const changeValue = (value) => {
+    setEditing(previous => ({ ...previous, value }));
+    setError('');
+  };
+
+  const closeEditor = () => {
+    if (saving) return;
+    setEditing(null);
+    setError('');
+  };
+
+  const hasChanges = editing && (editing.field === 'password'
+    ? Boolean(editing.value.newPassword && editing.value.confirmPassword)
+    : editing.field === 'delete' ? editing.value === 'ELIMINAR' : editing.value !== profile[editing.field]);
+
+  const saveSection = async (event) => {
+    event.preventDefault();
+    if (saving || !hasChanges) return;
+    const { field, value } = editing;
+    setSaving(true);
+    setError('');
+
+    try {
+      if (field === 'password') {
+        if (value.newPassword !== value.confirmPassword) throw new Error('Las contraseñas nuevas no coinciden');
+        if (value.newPassword.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres');
+        const { error: authError } = await supabase.auth.updateUser({ password: value.newPassword });
+        if (authError) throw authError;
+        showToast('Contraseña actualizada correctamente');
+      } else if (field === 'delete') {
+        if (value !== 'ELIMINAR') return;
+        const { error: dbError } = await supabase.from('users').delete().eq('id', user.id);
+        if (dbError) throw dbError;
+        await supabase.auth.signOut();
+        window.location.href = '/';
+        return;
+      } else {
+        if (field === 'username') {
+          if (!value.trim() || value.length > 20) throw new Error('El nombre de usuario debe tener entre 1 y 20 caracteres');
+          const { data: existingUser, error: lookupError } = await supabase.from('users')
+            .select('username').ilike('username', value).neq('id', user.id).maybeSingle();
+          if (lookupError) throw lookupError;
+          if (existingUser) throw new Error('El nombre de usuario ya está en uso');
+        }
+        const changes = { [field]: value };
+        if (field === 'username' || field === 'avatar') {
+          const { error: authError } = await supabase.auth.updateUser({ data: changes });
+          if (authError) throw authError;
+        }
+        const { data: saved, error: dbError } = await supabase.from('users').update(changes).eq('id', user.id).select('id').maybeSingle();
+        if (dbError) throw dbError;
+        if (!saved) throw new Error('No se pudo actualizar el perfil. Verifica tus permisos.');
+        await updateUserProfile(changes);
+        showToast('Perfil actualizado correctamente');
+      }
+      setEditing(null);
+    } catch (failure) {
+      const message = failure?.message || 'Error al guardar los cambios';
+      if (failure?.code === '23505' || message.includes('duplicate')) {
+        setError('El nombre de usuario ya está en uso');
+      } else if (message.includes('network')) {
+        setError('Error de conexión. Verifica tu internet');
+      } else {
+        setError(message);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const renderEditor = () => {
+    const { field, value } = editing;
+    if (field === 'avatar') return <AvatarEditor value={value} username={profile.username} onChange={changeValue} />;
+    if (field === 'password') return <PasswordEditor value={value} onChange={changeValue} />;
+    if (field === 'delete') return (
+      <div className="space-y-3">
+        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">Esta acción es irreversible. Todos tus datos serán eliminados permanentemente.</p>
+        <label htmlFor="delete-confirmation" className={LABEL_CLASS}>Escribe <strong>ELIMINAR</strong> para confirmar</label>
+        <input id="delete-confirmation" value={value} onChange={event => changeValue(event.target.value)} placeholder="ELIMINAR" className={INPUT_CLASS} />
+      </div>
+    );
+    if (field === 'descripcion') return (
+      <div>
+        <label htmlFor="profile-description" className={LABEL_CLASS}>Descripción</label>
+        <textarea id="profile-description" value={value} onChange={event => changeValue(event.target.value)} maxLength={200} rows={4}
+          placeholder="Cuéntanos algo sobre ti, tus mods o tu estilo..." className={clsx(INPUT_CLASS, 'resize-none')} />
+        <p className="mt-1 text-right text-xs text-gray-500 dark:text-gray-400">{value.length}/200</p>
+      </div>
+    );
+    const social = SOCIAL_FIELDS.find(item => item.name === field);
+    const Icon = social?.icon || User;
     return (
-      <img
-        src={avatarSrc || '/default.jpg'}
-        alt="Avatar"
-        className="h-full w-full rounded-full object-cover"
-        referrerPolicy="no-referrer"
-      />
+      <div>
+        <label htmlFor={'profile-' + field} className={LABEL_CLASS}>{LABELS[field]}</label>
+        <div className="relative">
+          <Icon size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input id={'profile-' + field} type={social ? 'url' : 'text'} value={value} onChange={event => changeValue(event.target.value)}
+            placeholder={social?.placeholder || 'Tu nombre de usuario'} required={!social} maxLength={social ? undefined : 20}
+            className={clsx(INPUT_CLASS, 'pl-10')} />
+        </div>
+        {!social && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Máximo 20 caracteres. Se usa en la URL de tu perfil.</p>}
+      </div>
     );
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setLoading(true);
-    setMessage({ type: '', text: '' });
-
-    try {
-      if (!user) throw new Error('No hay sesión activa');
-
-      if (formData.username !== user.username) {
-        const { data: existingUser } = await supabase
-          .from('users')
-          .select('username')
-          .ilike('username', formData.username)
-          .neq('id', user.id)
-          .maybeSingle();
-
-        if (existingUser) throw new Error('El nombre de usuario ya está en uso');
-      }
-
-      const { error: authError } = await supabase.auth.updateUser({
-        data: { username: formData.username, avatar: formData.avatar }
-      });
-      if (authError) {
-        if (authError.message.includes('duplicate')) {
-          throw new Error('El nombre de usuario ya está en uso');
-        }
-        throw new Error('Error al actualizar autenticación: ' + authError.message);
-      }
-
-      const { error: dbError } = await supabase
-        .from('users')
-        .update({
-          username: formData.username,
-          avatar: formData.avatar,
-          descripcion: formData.descripcion,
-          youtube: formData.youtube,
-          twitter: formData.twitter,
-          instagram: formData.instagram,
-          linkedin: formData.linkedin,
-          github: formData.github,
-          discord: formData.discord,
-          website: formData.website
-        })
-        .eq('id', user.id);
-
-      if (dbError) {
-        if (dbError.code === '23505') throw new Error('El nombre de usuario ya está en uso');
-        throw new Error('Error al actualizar perfil: ' + dbError.message);
-      }
-
-      updateUserProfile(formData);
-
-      setInitialForm(formData);
-      showToast('Perfil actualizado correctamente');
-    } catch (error) {
-      console.error('Profile update error:', error);
-
-      let errorMessage = 'Error al actualizar perfil';
-      if (error.message) {
-        if (error.message.includes('duplicate')) {
-          errorMessage = 'El nombre de usuario ya está en uso';
-        } else if (error.message.includes('network')) {
-          errorMessage = 'Error de conexión. Verifica tu internet';
-        } else {
-          errorMessage = error.message;
-        }
-      }
-      setMessage({ type: 'error', text: errorMessage });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const joinDate = user?.createdat
-    ? new Date(user.createdat).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' })
-    : 'Desconocida';
-
-  const isDesignAvatar = formData.avatar?.startsWith('design|');
-
   return (
-    <div className="flex flex-col p-2 md:p-4 animate-fade-in-up mx-auto w-full max-w-6xl" style={{ animationDuration: '200ms' }}>
-
-      {/* CABECERA */}
-      <header className="mb-3 md:mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <PageHeader
-            title="Configuración"
-            icon={User}
-            gradientClass="from-primary-500 to-indigo-500"
-            className="font-black tracking-tight"
-          />
-        </div>
-
+    <div className="mx-auto w-full max-w-5xl space-y-3 p-2 pb-5 md:space-y-4 md:p-3 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader title="Configuración" icon={User} gradientClass="from-primary-500 to-indigo-500" />
+        <div className="text-xs text-gray-500 dark:text-gray-400">Perfil completado <span className="font-semibold text-primary-600 dark:text-primary-400">{completion}%</span></div>
       </header>
+      <SummaryPanel title="Perfil público">
+        <SummaryRow field="avatar" label={LABELS.avatar} onEdit={openEditor}>
+          <span className="relative block h-12 w-12 overflow-hidden rounded-full"><AvatarRenderer avatar={profile.avatar} name={profile.username} /></span>
+        </SummaryRow>
+        <SummaryRow field="username" label={LABELS.username} onEdit={openEditor}>{profile.username || 'Sin nombre'}</SummaryRow>
+        <SummaryRow field="descripcion" label={LABELS.descripcion} onEdit={openEditor}>
+          <p className="whitespace-pre-wrap">{profile.descripcion || 'Sin descripción'}</p>
+        </SummaryRow>
+        <SummaryRow label="Tipo de cuenta">{user.role === 'admin' ? 'Administrador' : 'Miembro'}</SummaryRow>
+        <SummaryRow label="Miembro desde">{joinDate}</SummaryRow>
+      </SummaryPanel>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <SummaryPanel title="Redes sociales">
+        {SOCIAL_FIELDS.map(({ name, label }) => (
+          <SummaryRow key={name} field={name} label={label} onEdit={openEditor}>{profile[name] || 'Sin enlace'}</SummaryRow>
+        ))}
+      </SummaryPanel>
 
-        {/* VISTA PREVIA */}
-        <aside className="border-b border-gray-200 pb-5 dark:border-gray-800 lg:sticky lg:top-20 lg:border-0 lg:pb-0">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-gray-100 shadow-sm ring-2 ring-primary-100 dark:bg-[#2a2c31] dark:ring-primary-900/40">
-                {renderPreviewAvatar()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-lg font-bold text-gray-900 dark:text-white">
-                  {formData.username || 'Usuario'}
-                </h2>
-                <p className="truncate text-xs text-gray-500 dark:text-gray-400">{user?.email}</p>
-                <span className={clsx(
-                  'mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide',
-                  user?.role === 'admin'
-                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300'
-                    : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300'
-                )}>
-                  <Shield size={11} />
-                  {user?.role === 'admin' ? 'Admin' : 'Miembro'}
-                </span>
-              </div>
-            </div>
+      <SummaryPanel title="Seguridad">
+        <SummaryRow label="Correo electrónico">{user.email || 'Sin correo'}</SummaryRow>
+        <SummaryRow field="password" label={LABELS.password} onEdit={openEditor}>••••••••</SummaryRow>
+      </SummaryPanel>
 
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                <Calendar size={12} className="text-primary-500" />
-                Miembro desde {joinDate}
-              </div>
+      <SummaryPanel title="Zona de peligro">
+        <SummaryRow field="delete" label={LABELS.delete} onEdit={openEditor} actionText="Eliminar" danger>
+          Eliminar tu cuenta borrará tu perfil y datos asociados de forma permanente.
+        </SummaryRow>
+      </SummaryPanel>
 
-              {formData.descripcion && (
-                <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
-                  {formData.descripcion}
-                </p>
-              )}
-
-              <div className="mt-4">
-                <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold">
-                  <span className="text-gray-500 dark:text-gray-400">Perfil completado</span>
-                  <span className={completion === 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-primary-600 dark:text-primary-400'}>
-                    {completion}%
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
-                  <div
-                    className={clsx(
-                      'h-full rounded-full transition-all duration-500',
-                      completion === 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-primary-500 to-indigo-500'
-                    )}
-                    style={{ width: `${completion}%` }}
-                  />
-                </div>
-                {completion < 100 && (
-                  <p className="mt-1.5 text-[10px] text-gray-400 dark:text-gray-500">
-                    Añade una descripción, avatar y al menos una red social.
-                  </p>
-                )}
-              </div>
-          </div>
-        </aside>
-
-        {/* CONTENIDO */}
-        <div className="min-w-0 space-y-5">
-
-          <form id="profile-form" onSubmit={handleSubmit} className="space-y-5">
-            {message.text && (
-              <div className={clsx(
-                'flex items-start gap-2 rounded-xl border px-3.5 py-3 text-xs font-medium sm:text-sm',
-                message.type === 'success'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-500/10 dark:text-emerald-300'
-                  : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/40 dark:bg-red-500/10 dark:text-red-300'
-              )}>
-                {message.type === 'success' ? <CheckCircle size={16} className="mt-0.5 shrink-0" /> : <AlertCircle size={16} className="mt-0.5 shrink-0" />}
-                <span>{message.text}</span>
-              </div>
-            )}
-
-            {/* PERFIL */}
-            <SectionCard
-              icon={User}
-              title="Perfil público"
-              description="Así te verán los demás en BSWorld."
-            >
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="username" className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                    Nombre de usuario
-                  </label>
-                  <div className="group relative">
-                    <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 transition-colors group-focus-within:text-primary-500" size={16} />
-                    <input
-                      id="username"
-                      type="text"
-                      name="username"
-                      required
-                      maxLength={20}
-                      value={formData.username}
-                      onChange={handleChange}
-                      className={clsx(INPUT_CLASS, 'pl-10')}
-                      placeholder="Tu nombre de usuario"
-                    />
-                  </div>
-                  <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500">
-                    Máximo 20 caracteres. Se usa en la URL de tu perfil.
-                  </p>
-                </div>
-
-                <div>
-                  <label htmlFor="descripcion" className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                    Descripción
-                  </label>
-                  <div className="relative">
-                    <textarea
-                      id="descripcion"
-                      name="descripcion"
-                      value={formData.descripcion}
-                      onChange={handleChange}
-                      placeholder="Cuéntanos algo sobre ti, tus mods o tu estilo..."
-                      rows="3"
-                      maxLength="200"
-                      className={clsx(INPUT_CLASS, 'resize-none pb-6')}
-                    />
-                    <span className="pointer-events-none absolute bottom-2 right-3 text-[10px] font-medium text-gray-400">
-                      {formData.descripcion?.length || 0}/200
-                    </span>
-                  </div>
-                </div>
-
-                {/* AVATAR */}
-                <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">Avatar</span>
-
-                  <div className="mb-3 flex w-full gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/5">
-                    <button
-                      type="button"
-                      onClick={() => setAvatarTab('url')}
-                      aria-pressed={avatarTab === 'url'}
-                      className={clsx(
-                        'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all',
-                        avatarTab === 'url'
-                          ? 'bg-white text-primary-600 shadow-sm dark:bg-[#2a2c31] dark:text-primary-400'
-                          : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                      )}
-                    >
-                      <LinkIcon size={13} /> URL
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAvatarTab('design')}
-                      aria-pressed={avatarTab === 'design'}
-                      className={clsx(
-                        'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all',
-                        avatarTab === 'design'
-                          ? 'bg-white text-primary-600 shadow-sm dark:bg-[#2a2c31] dark:text-primary-400'
-                          : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                      )}
-                    >
-                      <Palette size={13} /> Diseñar
-                    </button>
-                  </div>
-
-                  {avatarTab === 'url' ? (
-                    <div className="group relative">
-                      <Camera className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 transition-colors group-focus-within:text-primary-500" size={16} />
-                      <input
-                        type="text"
-                        name="avatar"
-                        placeholder="https://ejemplo.com/mi-avatar.png"
-                        value={isDesignAvatar ? '' : formData.avatar}
-                        onChange={handleChange}
-                        className={clsx(INPUT_CLASS, 'pl-10')}
-                      />
-                    </div>
-                  ) : (
-                    <div className="space-y-4 py-1">
-                      <div>
-                        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">1. Icono</p>
-                        <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12">
-                          {AVATAR_ICON_NAMES.map((name) => {
-                            const Icon = AVATAR_ICONS_MAP[name];
-                            const selected = selectedIcon === name;
-                            return (
-                              <button
-                                key={name}
-                                type="button"
-                                onClick={() => updateAvatarDesign(name, selectedColor)}
-                                aria-pressed={selected}
-                                className={clsx(
-                                  'flex aspect-square items-center justify-center rounded-lg border transition-all',
-                                  selected
-                                    ? 'border-primary-500 bg-primary-50 text-primary-600 shadow-sm dark:border-primary-400 dark:bg-primary-500/15 dark:text-primary-300'
-                                    : 'border-gray-200 bg-white text-gray-400 hover:border-gray-300 hover:text-gray-600 dark:border-white/10 dark:bg-white/5 dark:text-gray-500 dark:hover:text-gray-300'
-                                )}
-                                title={name}
-                              >
-                                <Icon size={24} className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.5} />
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div>
-                        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">2. Color</p>
-                        <div className="flex flex-wrap gap-2">
-                          {AVATAR_COLORS.map((color) => {
-                            const selected = selectedColor === color;
-                            return (
-                              <button
-                                key={color}
-                                type="button"
-                                onClick={() => updateAvatarDesign(selectedIcon, color)}
-                                aria-pressed={selected}
-                                aria-label={`Color ${color}`}
-                                className={clsx(
-                                  'flex h-8 w-8 items-center justify-center rounded-full transition-all',
-                                  selected
-                                    ? 'scale-110 ring-2 ring-primary-500 ring-offset-2 ring-offset-white dark:ring-offset-[#1a1b1e]'
-                                    : 'ring-1 ring-black/10 hover:scale-105 dark:ring-white/15'
-                                )}
-                                style={{ backgroundColor: color }}
-                              >
-                                {selected && <Check size={14} className="text-white drop-shadow" strokeWidth={3} />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </SectionCard>
-
-            {/* REDES SOCIALES */}
-            <SectionCard
-              icon={LinkIcon}
-              title="Redes sociales"
-              description="Enlaces que aparecerán en tu perfil."
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {SOCIAL_FIELDS.map((social) => {
-                  const Icon = social.icon;
-                  return (
-                    <div key={social.name} className="group">
-                      <label htmlFor={social.name} className="mb-1.5 block text-[11px] font-semibold text-gray-600 dark:text-gray-400">
-                        {social.label}
-                      </label>
-                      <div className="relative">
-                        <Icon className={clsx('pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 transition-colors', social.accent)} size={15} />
-                        <input
-                          id={social.name}
-                          type="url"
-                          name={social.name}
-                          placeholder={social.placeholder}
-                          value={formData[social.name]}
-                          onChange={handleChange}
-                          className={clsx(INPUT_CLASS, 'pl-10')}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </SectionCard>
-
-            {/* BARRA DE GUARDADO */}
-            <div className="sticky bottom-16 z-30 flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-md dark:border-transparent dark:bg-[#1c1d20] sm:flex-row sm:items-center sm:justify-between sm:px-4 lg:bottom-6">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <span className={clsx('h-2 w-2 rounded-full', isDirty ? 'bg-amber-400' : 'bg-emerald-500')} />
-                <span className={isDirty ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'}>
-                  {isDirty ? 'Tienes cambios sin guardar' : 'Perfil al día'}
-                </span>
-              </div>
-
-              <div className="flex gap-2">
-                {isDirty && (
-                  <button
-                    type="button"
-                    onClick={resetProfile}
-                    disabled={loading}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5 sm:flex-none"
-                  >
-                    <RotateCcw size={14} />
-                    Descartar
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  disabled={loading || !isDirty}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-xs font-bold text-white shadow-sm shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none dark:disabled:bg-white/5 dark:disabled:text-gray-600 sm:flex-none"
-                >
-                  {loading ? <InlinePlaceholder size={14} /> : <Save size={14} />}
-                  {loading ? 'Guardando...' : 'Guardar cambios'}
-                </button>
-              </div>
-            </div>
-          </form>
-
-          {/* SEGURIDAD */}
-          <SectionCard
-            icon={Lock}
-            title="Contraseña"
-            description="Actualiza la contraseña de tu cuenta."
-          >
-            <form onSubmit={handlePasswordChange} className="space-y-4">
-              {passwordMessage.text && (
-                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/40 dark:bg-red-500/10 dark:text-red-300">
-                  <AlertCircle size={15} className="mt-0.5 shrink-0" />
-                  {passwordMessage.text}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="new-password" className="mb-1.5 block text-[11px] font-semibold text-gray-600 dark:text-gray-400">
-                    Nueva contraseña
-                  </label>
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-                    <input
-                      id="new-password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={passwordData.newPassword}
-                      onChange={(event) => setPasswordData({ ...passwordData, newPassword: event.target.value })}
-                      className={clsx(INPUT_CLASS, 'pl-10 pr-10')}
-                      placeholder="Mínimo 6 caracteres"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-200"
-                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    >
-                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="confirm-password" className="mb-1.5 block text-[11px] font-semibold text-gray-600 dark:text-gray-400">
-                    Confirmar contraseña
-                  </label>
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-                    <input
-                      id="confirm-password"
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      value={passwordData.confirmPassword}
-                      onChange={(event) => setPasswordData({ ...passwordData, confirmPassword: event.target.value })}
-                      className={clsx(INPUT_CLASS, 'pl-10 pr-10')}
-                      placeholder="Repite la contraseña"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword((prev) => !prev)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-200"
-                      aria-label={showConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    >
-                      {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {passwordData.newPassword && (
-                <div className="flex items-center gap-2">
-                  <div className="flex flex-1 gap-1">
-                    {[1, 2, 3, 4].map((level) => (
-                      <span
-                        key={level}
-                        className={clsx(
-                          'h-1 flex-1 rounded-full transition-colors',
-                          getPasswordStrength(passwordData.newPassword) >= level
-                            ? STRENGTH_META[getPasswordStrength(passwordData.newPassword)].color
-                            : 'bg-gray-200 dark:bg-white/10'
-                        )}
-                      />
-                    ))}
-                  </div>
-                  <span className="w-12 text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400">
-                    {STRENGTH_META[getPasswordStrength(passwordData.newPassword)].label}
-                  </span>
-                </div>
-              )}
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={passwordLoading}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-gray-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-                >
-                  {passwordLoading ? <InlinePlaceholder size={14} /> : <Shield size={14} />}
-                  {passwordLoading ? 'Actualizando...' : 'Actualizar contraseña'}
-                </button>
-              </div>
-            </form>
-          </SectionCard>
-
-          {/* ZONA DE PELIGRO */}
-          <SectionCard
-            icon={AlertCircle}
-            title="Zona de peligro"
-            description="Acciones irreversibles sobre tu cuenta."
-            tone="danger"
-          >
-            {!showDeleteSection ? (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-gray-600 dark:text-gray-400">
-                  Eliminar tu cuenta borrará tu perfil y datos asociados de forma permanente.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteSection(true)}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/50 dark:bg-transparent dark:text-red-400 dark:hover:bg-red-500/10"
-                >
-                  <Trash2 size={14} />
-                  Eliminar mi cuenta
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <p className="rounded-xl bg-red-100/60 px-3.5 py-3 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">
-                  Esta acción es irreversible. Todos tus datos serán eliminados permanentemente.
-                </p>
-
-                <div>
-                  <label htmlFor="delete-confirmation" className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                    Escribe <span className="font-black text-red-600 dark:text-red-400">ELIMINAR</span> para confirmar
-                  </label>
-                  <input
-                    id="delete-confirmation"
-                    type="text"
-                    value={deleteConfirmation}
-                    onChange={(event) => setDeleteConfirmation(event.target.value)}
-                    className={clsx(INPUT_CLASS, 'border-red-200')}
-                    placeholder="ELIMINAR"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowDeleteSection(false);
-                      setDeleteConfirmation('');
-                    }}
-                    className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDeleteAccount}
-                    disabled={deleteLoading || deleteConfirmation !== 'ELIMINAR'}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {deleteLoading ? <InlinePlaceholder size={14} /> : <Trash2 size={14} />}
-                    {deleteLoading ? 'Eliminando...' : 'Eliminar cuenta definitivamente'}
-                  </button>
-                </div>
-              </div>
-            )}
-          </SectionCard>
-        </div>
-      </div>
+      {editing && (
+        <EditSectionDialog key={editing.field}
+          title={editing.field === 'delete' ? 'Eliminar cuenta' : 'Cambiar ' + LABELS[editing.field].toLowerCase()}
+          wide={editing.field === 'avatar'}
+          saving={saving} hasChanges={hasChanges} error={error} onClose={closeEditor} onSubmit={saveSection}
+          hasUnsavedChanges={editing.field === 'password' ? Boolean(editing.value.newPassword || editing.value.confirmPassword) : hasChanges}
+          noValidate={false}
+          danger={editing.field === 'delete'}
+          confirmText={editing.field === 'delete' ? 'Eliminar cuenta definitivamente' : editing.field === 'password' ? 'Actualizar contraseña' : 'Guardar cambios'}
+          savingText={editing.field === 'delete' ? 'Eliminando...' : editing.field === 'password' ? 'Actualizando...' : 'Guardando...'}>
+          {renderEditor()}
+        </EditSectionDialog>
+      )}
     </div>
   );
-};
+}
 
-export default Configuracion;
+export default function Configuracion() {
+  const { user, updateUserProfile } = useAuth();
+  return user ? <ProfileSettings key={user.id} user={user} updateUserProfile={updateUserProfile} /> : null;
+}

@@ -1,7 +1,8 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
+import { useVisibleViewport } from '../hooks/useVisibleViewport';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Save, Plus, Trash2, Image as ImageIcon, Tag, User, CheckCircle, X, ChevronRight, ChevronLeft, AlertTriangle, PlayCircle, ChevronDown, FileText, Upload, Link as LinkIcon, Lock, Globe, Eye, Sparkles, Check, Gamepad2, Map, Boxes, Package, Wrench, Edit3 } from 'lucide-react';
+import { Save, Plus, Trash2, Image as ImageIcon, Tag, User, CheckCircle, X, ChevronRight, ChevronLeft, AlertTriangle, PlayCircle, ChevronDown, FileText, Upload, Lock, Globe, Eye, Sparkles, Gamepad2, Edit3 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { 
   createContent
@@ -13,22 +14,17 @@ import AvatarRenderer from '../components/AvatarRenderer';
 import CreatorsInput from '../components/CreatorsInput';
 import TagsInput from '../components/TagsInput';
 import DownloadsInput from '../components/DownloadsInput';
-import GalleryInput from '../components/GalleryInput';
+import { CoverImageInput, SecondaryGalleryInput } from '../components/GalleryInput';
 import { createPortal } from 'react-dom';
 import { InlinePlaceholder } from '../components/Placeholder';
 import PageHeader from '../components/PageHeader';
+import ModTypeSelector from '../components/ModTypeSelector';
+import VisibilitySelector from '../components/VisibilitySelector';
+import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
 import { DEFAULT_DOWNLOAD_LABEL } from '../config/downloadLabels';
 
 const RECOMMENDED_TAGS = ["api 9", "api 8", "api 7", "api 6", "api 4", "divertido", "multijugador", "pvp"];
-
-const TIPO_CARDS = [
-  { id: 'complemento', title: 'Complemento', desc: 'Scripts Python y modificaciones de código', icon: Wrench, color: 'from-blue-500 to-indigo-600' },
-  { id: 'mapa', title: 'Mapa', desc: 'Escenarios y terrenos personalizados', icon: Map, color: 'from-emerald-500 to-teal-600' },
-  { id: 'minijuego', title: 'Minijuego', desc: 'Modos de juego y nuevas reglas', icon: Gamepad2, color: 'from-amber-500 to-orange-600' },
-  { id: 'modpack', title: 'Modpack', desc: 'Juego completo personalizado', icon: Boxes, color: 'from-red-500 to-rose-600' },
-  { id: 'paquete', title: 'Paquete', desc: 'Colección masiva de múltiples mods', icon: Package, color: 'from-cyan-500 to-blue-600' },
-  { id: 'personaje', title: 'Personaje', desc: 'Skins de personajes y apariencias', icon: User, color: 'from-purple-500 to-pink-600' },
-];
+const SUMMARY_CHANGE_BUTTON_CLASS = 'inline-flex min-h-9 min-w-[5rem] shrink-0 items-center justify-center rounded-lg border border-gray-200 px-3 text-xs font-semibold text-primary-600 transition-colors hover:border-primary-200 hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-transparent dark:text-primary-400 dark:hover:border-primary-500/30 dark:hover:bg-primary-500/10';
 
 const SubirMod = ({ isOpen, onClose }) => {
   const { user } = useAuth();
@@ -38,7 +34,7 @@ const SubirMod = ({ isOpen, onClose }) => {
   
   const [loading, setLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
-  const [visibleViewport, setVisibleViewport] = useState(null);
+  const visibleViewport = useVisibleViewport(isOpen);
 
   // --- CONTROL DE ERRORES VISUALES EN ROJO ---
   const [errors, setErrors] = useState({
@@ -49,9 +45,10 @@ const SubirMod = ({ isOpen, onClose }) => {
 
   // --- MODAL CONFIRMACIONES ---
   const [modal, setModal] = useState({
-    isOpen: false, type: 'success', title: '', message: '', showCancel: false, confirmText: 'Aceptar', cancelText: 'Cancelar', neutralText: '', onConfirm: null, onCancel: null, onNeutral: null, secondaryText: '', onSecondary: null
+    isOpen: false, type: 'success', title: '', message: '', showCancel: false, confirmText: 'Aceptar', cancelText: 'Cancelar', onConfirm: null, onCancel: null, secondaryText: '', onSecondary: null
   });
   const closeModal = () => setModal(prev => ({ ...prev, isOpen: false }));
+  const [confirmLeaving, setConfirmLeaving] = useState(false);
 
   // FORMULARIO CENTRALIZADO
   const [formData, setFormData] = useState({
@@ -72,24 +69,6 @@ const SubirMod = ({ isOpen, onClose }) => {
   const [imagenUrlError, setImagenUrlError] = useState(false);
 
   const [openDropdowns, setOpenDropdowns] = useState({});
-
-  useEffect(() => {
-    if (!isOpen || !window.visualViewport) return undefined;
-
-    const viewport = window.visualViewport;
-    const updateVisibleViewport = () => {
-      setVisibleViewport({ height: viewport.height, top: viewport.offsetTop });
-    };
-
-    updateVisibleViewport();
-    viewport.addEventListener('resize', updateVisibleViewport);
-    viewport.addEventListener('scroll', updateVisibleViewport);
-
-    return () => {
-      viewport.removeEventListener('resize', updateVisibleViewport);
-      viewport.removeEventListener('scroll', updateVisibleViewport);
-    };
-  }, [isOpen]);
 
   // Cierre de dropdowns al dar clic fuera
   useEffect(() => {
@@ -174,6 +153,7 @@ const SubirMod = ({ isOpen, onClose }) => {
         descargas: []
       });
       setHasChanges(false);
+      setConfirmLeaving(false);
       setSelectedCreators([]);
       setErrors({ titulo: false, imagen: false, creadores: false });
     }
@@ -184,8 +164,11 @@ const SubirMod = ({ isOpen, onClose }) => {
   }, [isOpen, user?.id, user?.uid]);
 
   useEffect(() => {
-    const hasData = formData.titulo || formData.descripcion || formData.imagen || formData.tags.length > 0 || formData.galeria.length > 0 || formData.descargas.some(d => d.url) || selectedCreators.length > 0;
-    setHasChanges(hasData);
+    const hasData = formData.titulo || formData.descripcion || formData.imagen
+      || formData.tipo !== 'complemento' || formData.visibilidad !== 'publico'
+      || formData.tags.length > 0 || formData.galeria.length > 0
+      || formData.descargas.some(d => d.url) || selectedCreators.length > 0;
+    setHasChanges(Boolean(hasData));
   }, [formData, selectedCreators]);
 
   useEffect(() => {
@@ -195,26 +178,9 @@ const SubirMod = ({ isOpen, onClose }) => {
   }, [formData.titulo, formData.imagen, selectedCreators]);
 
   const handleClose = () => {
+    if (loading) return;
     if (hasChanges) {
-      setModal({
-        isOpen: true,
-        type: 'warning',
-        title: 'Cambios sin guardar',
-        message: 'Tienes modificaciones pendientes. ¿Qué deseas hacer antes de salir?',
-        showCancel: true,
-        confirmText: 'Guardar como borrador y salir',
-        neutralText: 'Salir sin guardar',
-        cancelText: 'Cancelar',
-        onConfirm: () => {
-          closeModal();
-          handleSubmitForm('draft');
-        },
-        onNeutral: () => {
-          closeModal();
-          if (onClose) onClose();
-        },
-        onCancel: () => closeModal()
-      });
+      setConfirmLeaving(true);
     } else {
       if (onClose) onClose();
     }
@@ -304,6 +270,7 @@ const SubirMod = ({ isOpen, onClose }) => {
 
       let result = await createContent(payload, false);
       const contentId = result?.id || result;
+      setHasChanges(false);
 
       const isDraft = action === 'draft';
       const isPublished = finalEstado === 'aceptado';
@@ -548,43 +515,7 @@ const SubirMod = ({ isOpen, onClose }) => {
           {/* PASO 2: TIPO DE MOD CON TARJETAS INTERACTIVAS */}
           {currentStep === 1 && (
             <div className="animate-fade-in-up" style={{ animationDuration: '200ms' }}>
-              <div className="text-center md:text-left mb-3 md:mb-4">
-                <h2 className="text-2xl font-black text-gray-900 dark:text-white mb-1">Selecciona el tipo de mod</h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Elige la categoría principal de tu mod.</p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 md:gap-3">
-                {TIPO_CARDS.map((card) => {
-                  const IconComp = card.icon;
-                  const isSelected = formData.tipo === card.id;
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, tipo: card.id }))}
-                      className={clsx(
-                        "p-2.5 md:p-4 rounded-2xl border text-left transition-all duration-300 flex items-start gap-2.5 md:gap-3.5 relative overflow-hidden group",
-                        isSelected 
-                          ? "border-primary-500 bg-primary-300/20 dark:bg-primary-600/20 ring-1 ring-primary-500 shadow-md" 
-                          : "border-gray-300 dark:border-transparent bg-white dark:bg-[#1D1F23] hover:bg-gray-50 dark:hover:bg-[#232529]"
-                      )}
-                    >
-                      <div className={clsx("w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 bg-gradient-to-br shadow-sm", card.color)}>
-                        <IconComp size={20} strokeWidth={2.5} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-sm font-bold text-gray-900 dark:text-white">{card.title}</h4>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">{card.desc}</p>
-                      </div>
-                      {isSelected && (
-                        <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-primary-600 text-white flex items-center justify-center">
-                          <Check size={12} strokeWidth={3} />
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              <ModTypeSelector value={formData.tipo} onChange={tipo => setFormData(prev => ({ ...prev, tipo }))} />
             </div>
           )}
 
@@ -626,16 +557,19 @@ const SubirMod = ({ isOpen, onClose }) => {
                 <p className="text-sm text-gray-500 dark:text-gray-400">Pega enlaces directos de tus capturas de pantalla o videos demostrativos.</p>
               </div>
 
-              {/* Galería Adicional */}
-              <GalleryInput
-                showMainImage={true}
-                mainImage={formData.imagen}
-                onMainImageChange={handleChange}
-                mainImageError={errors.imagen || (imagenUrlError && formData.imagen)}
-                gallery={formData.galeria}
-                onChange={(galeria) => setFormData(prev => ({ ...prev, galeria }))}
-                layout="inline"
-              />
+              <div className="space-y-4">
+                <CoverImageInput
+                  mainImage={formData.imagen}
+                  onMainImageChange={handleChange}
+                  mainImageError={errors.imagen || (imagenUrlError && formData.imagen)}
+                />
+                <div className="border-t border-gray-100 pt-3 dark:border-transparent">
+                  <SecondaryGalleryInput
+                    gallery={formData.galeria}
+                    onChange={(galeria) => setFormData(prev => ({ ...prev, galeria }))}
+                  />
+                </div>
+              </div>
             </div>
           )}
 
@@ -671,40 +605,7 @@ const SubirMod = ({ isOpen, onClose }) => {
           {/* PASO 7: PRIVACIDAD */}
           {currentStep === 6 && (
             <div className="animate-fade-in-up" style={{ animationDuration: '200ms' }}>
-              <div className="text-center md:text-left mb-3 md:mb-4">
-                <h2 className="text-2xl font-black text-gray-900 dark:text-white mb-1">Visibilidad del Aporte</h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Determina quién podrá acceder a este contenido.</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {[
-                  { id: 'publico', title: 'Público', icon: Globe, desc: 'Visible para toda la comunidad en el catálogo.', color: 'border-blue-500' },
-                  { id: 'privado', title: 'Privado', icon: Lock, desc: 'Solo tú podrás verlo desde tu panel de control.', color: 'border-red-500' },
-                  { id: 'no-listado', title: 'No Listado', icon: LinkIcon, desc: 'Acceso únicamente mediante enlace directo.', color: 'border-amber-500' }
-                ].map((opt) => {
-                  const IconComp = opt.icon;
-                  const isSelected = formData.visibilidad === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, visibilidad: opt.id }))}
-                      className={clsx(
-                        "p-4 rounded-2xl border text-left transition-all flex flex-col gap-2 relative",
-                        isSelected ? `${opt.color} bg-primary-50/20 dark:bg-primary-950/20 ring-2 ring-primary-500/30` : "border-gray-200 dark:border-gray-800 bg-white dark:bg-[#1D1F23]"
-                      )}
-                    >
-                      <div className="flex justify-between items-center">
-                        <span className="font-bold text-lg text-gray-900 dark:text-white flex items-center gap-2">
-                          <IconComp size={16} /> {opt.title}
-                        </span>
-                        {isSelected && <Check size={16} className="text-primary-600" />}
-                      </div>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">{opt.desc}</p>
-                    </button>
-                  );
-                })}
-              </div>
+              <VisibilitySelector value={formData.visibilidad} onChange={visibilidad => setFormData(prev => ({ ...prev, visibilidad }))} />
             </div>
           )}
 
@@ -719,76 +620,76 @@ const SubirMod = ({ isOpen, onClose }) => {
               <div className="bg-white dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-800 rounded-2xl p-5 space-y-4 shadow-sm">
                 
                 {/* Ítem 1: Título */}
-                <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-gray-800">
-                  <div>
+                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Nombre</span>
                     <h3 className="text-base font-bold text-gray-900 dark:text-white">{formData.titulo || 'Sin nombre'}</h3>
                   </div>
-                  <button type="button" onClick={() => setCurrentStep(0)} className="p-2 text-primary-600 dark:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors" title="Editar nombre">
-                    <Edit3 size={16} />
+                  <button type="button" onClick={() => setCurrentStep(0)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar nombre">
+                    Cambiar
                   </button>
                 </div>
 
                 {/* Ítem 1.5: Categoría */}
-                <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-gray-800">
-                  <div>
+                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Categoría</span>
                     <h3 className="text-sm font-bold text-gray-900 dark:text-white capitalize">{formData.tipo || 'Sin categoría'}</h3>
                   </div>
-                  <button type="button" onClick={() => setCurrentStep(1)} className="p-2 text-primary-600 dark:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors" title="Editar categoría">
-                    <Edit3 size={16} />
+                  <button type="button" onClick={() => setCurrentStep(1)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar categoría">
+                    Cambiar
                   </button>
                 </div>
 
                 {/* Ítem 2: Creadores */}
-                <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-gray-800">
-                  <div>
+                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Creadores</span>
                     <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-0.5">
                       {selectedCreators.map(c => c.nombre).join(', ') || 'Sin creadores asignados'}
                     </p>
                   </div>
-                  <button type="button" onClick={() => setCurrentStep(2)} className="p-2 text-primary-600 dark:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors" title="Editar creadores">
-                    <Edit3 size={16} />
+                  <button type="button" onClick={() => setCurrentStep(2)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar creadores">
+                    Cambiar
                   </button>
                 </div>
 
                 {/* Ítem 3: Multimedia y Portada */}
-                <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-gray-800">
-                  <div>
+                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Multimedia</span>
                     <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-0.5">
                       Portada: {formData.imagen ? 'Configurada' : 'Falta configurar'} • Galería: {formData.galeria.length} elementos
                     </p>
                   </div>
-                  <button type="button" onClick={() => setCurrentStep(4)} className="p-2 text-primary-600 dark:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors" title="Editar imágen">
-                    <Edit3 size={16} />
+                  <button type="button" onClick={() => setCurrentStep(4)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar multimedia">
+                    Cambiar
                   </button>
                 </div>
 
                 {/* Ítem 4: Archivos y Etiquetas */}
-                <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-gray-800">
-                  <div>
+                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Descargas & Tags</span>
                     <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-0.5">
                       {formData.descargas.filter(d => d.url).length} enlaces directos • {formData.tags.length} etiquetas
                     </p>
                   </div>
-                  <button type="button" onClick={() => setCurrentStep(5)} className="p-2 text-primary-600 dark:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors" title="Editar descargas">
-                    <Edit3 size={16} />
+                  <button type="button" onClick={() => setCurrentStep(5)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar descargas y etiquetas">
+                    Cambiar
                   </button>
                 </div>
 
                 {/* Ítem 5: Privacidad */}
-                <div className="flex justify-between items-center">
-                  <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Visibilidad</span>
                     <p className="text-sm font-bold text-gray-800 dark:text-gray-200 capitalize mt-0.5">
                       {formData.visibilidad}
                     </p>
                   </div>
-                  <button type="button" onClick={() => setCurrentStep(6)} className="p-2 text-primary-600 dark:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors" title="Editar privacidad">
-                    <Edit3 size={16} />
+                  <button type="button" onClick={() => setCurrentStep(6)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar visibilidad">
+                    Cambiar
                   </button>
                 </div>
 
@@ -857,6 +758,20 @@ const SubirMod = ({ isOpen, onClose }) => {
 
       </div>
 
+      {confirmLeaving && (
+        <UnsavedChangesDialog
+          onContinue={() => setConfirmLeaving(false)}
+          onDiscard={() => {
+            setConfirmLeaving(false);
+            onClose?.();
+          }}
+          onSaveDraft={() => {
+            setConfirmLeaving(false);
+            handleSubmitForm('draft');
+          }}
+        />
+      )}
+
       {/* CUSTOM MODAL - MISMO ESTILO QUE LA PÁGINA */}
       {modal.isOpen && createPortal(
         <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
@@ -893,7 +808,7 @@ const SubirMod = ({ isOpen, onClose }) => {
               {/* Botones */}
               <div className={clsx(
                 "flex gap-2 mt-6",
-                modal.secondaryText ? "flex-col" : modal.neutralText ? "flex-col sm:flex-row-reverse" : "flex"
+                modal.secondaryText ? "flex-col" : "flex"
               )}>
                 {modal.secondaryText && (
                   <button 
@@ -903,19 +818,11 @@ const SubirMod = ({ isOpen, onClose }) => {
                     {modal.secondaryText}
                   </button>
                 )}
-                {modal.neutralText && (
-                  <button 
-                    onClick={modal.onNeutral || closeModal}
-                    className={clsx("w-full px-4 py-2.5 bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/40 rounded-xl text-xs font-bold hover:bg-red-100 dark:hover:bg-red-950/40 transition-colors", modal.secondaryText ? "" : "sm:flex-1")}
-                  >
-                    {modal.neutralText}
-                  </button>
-                )}
                 <button 
                   onClick={modal.onConfirm || closeModal}
                   className={clsx(
                     "px-4 py-2.5 rounded-xl text-white text-xs font-bold transition-colors",
-                    modal.secondaryText ? "w-full" : modal.neutralText ? "w-full sm:flex-1" : "flex-1",
+                    modal.secondaryText ? "w-full" : "flex-1",
                     modal.type === 'success' ? "bg-green-600 hover:bg-green-700" :
                     modal.type === 'error' ? "bg-red-600 hover:bg-red-700" :
                     modal.type === 'warning' ? "bg-yellow-600 hover:bg-yellow-700" :
@@ -929,7 +836,7 @@ const SubirMod = ({ isOpen, onClose }) => {
                     onClick={modal.onCancel || closeModal}
                     className={clsx(
                       "px-4 py-2.5 bg-gray-100 dark:bg-[#1D1F23] text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors",
-                      modal.secondaryText ? "w-full" : modal.neutralText ? "w-full sm:flex-1" : "flex-1"
+                      modal.secondaryText ? "w-full" : "flex-1"
                     )}
                   >
                     {modal.cancelText}
