@@ -8,6 +8,7 @@ import HistoryScroll from './components/HistoryScroll';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ToastProvider } from './components/Toast';
 import { FEATURES } from './config/features';
+import { restoreSavedTranslation } from './services/siteTranslation';
 
 // Componente de carga único de la app
 import { PageSkeleton } from './components/LoadingSkeletons';
@@ -18,6 +19,8 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const AcercaDe = lazy(() => import('./pages/AcercaDe'));
 const Contacto = lazy(() => import('./pages/Contacto'));
 const Mods = lazy(() => import('./pages/Mods'));
+const Servidores = lazy(() => import('./pages/Servidores'));
+const DetalleServidor = lazy(() => import('./pages/DetalleServidor'));
 const Mapas = lazy(() => import('./pages/Mapas'));
 const Minijuegos = lazy(() => import('./pages/Minijuegos'));
 const Modpacks = lazy(() => import('./pages/Modpacks'));
@@ -41,6 +44,8 @@ const Cookies = lazy(() => import('./pages/Cookies'));
 const Licencias = lazy(() => import('./pages/Licencias'));
 
 function App() {
+  useEffect(restoreSavedTranslation, []);
+
   // Lógica del Tema Oscuro (Persistencia)
   const [isDarkMode, setIsDarkMode] = useState(() => {
     try {
@@ -87,6 +92,8 @@ function App() {
               
               {/* --- CATEGORÍAS --- */}
               <Route path="mods" element={<Mods />} />
+              <Route path="servidores" element={<Servidores />} />
+              <Route path="servidor/:id" element={<DetalleServidor />} />
               <Route path="mapas" element={<Mapas />} />
               <Route path="minijuegos" element={<Minijuegos />} />
               <Route path="modpacks" element={<Modpacks />} />

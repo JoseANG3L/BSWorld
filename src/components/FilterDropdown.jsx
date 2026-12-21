@@ -3,11 +3,15 @@ import { ChevronDown } from 'lucide-react';
 import { clsx } from 'clsx';
 import FilterOptionButton from './FilterOptionButton';
 
-export default function FilterDropdown({ label, value, options, onChange, icon: DefaultIcon }) {
+export default function FilterDropdown({ label, value, options, onChange, icon: DefaultIcon, multipleLabel = 'seleccionados' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const triggerRef = useRef(null);
-  const selected = options.find(option => option.id === value);
+  const multiple = Array.isArray(value);
+  const severalSelected = multiple && value.length > 1;
+  const selectedId = multiple ? value[0] ?? 'all' : value;
+  const selected = severalSelected ? undefined : options.find(option => option.id === selectedId);
+  const selectedLabel = severalSelected ? `${value.length} ${multipleLabel}` : selected?.label || selectedId;
   const Icon = selected?.icon || DefaultIcon;
 
   useEffect(() => {
@@ -32,18 +36,19 @@ export default function FilterDropdown({ label, value, options, onChange, icon: 
         close();
       }
       }}>
-      <button ref={triggerRef} type="button" aria-label={label + ': ' + (selected?.label || value)}
+      <button ref={triggerRef} type="button" aria-label={label + ': ' + selectedLabel}
         aria-expanded={open} onClick={() => setOpen(previous => !previous)}
         className="flex h-10 w-full items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 text-left text-sm font-medium text-gray-700 outline-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200">
-        <Icon size={16} aria-hidden="true" className="shrink-0 text-primary-600 dark:text-primary-400" />
-        <span className="min-w-0 flex-1 truncate">{selected?.label || value}</span>
+        <Icon size={16} aria-hidden="true" className={clsx('shrink-0', selected?.iconClassName || 'text-primary-600 dark:text-primary-400')} />
+        <span className="min-w-0 flex-1 truncate">{selected?.shortLabel || selectedLabel}</span>
         <ChevronDown size={16} aria-hidden="true" className={clsx('shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 flex w-full min-w-[11rem] flex-col gap-0.5 rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]">
+        <div className="absolute right-0 top-full z-50 mt-2 flex max-h-[min(22rem,50vh)] w-full min-w-[11rem] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]">
           {options.map(option => (
-            <FilterOptionButton key={option.id} icon={option.icon || DefaultIcon} selected={value === option.id}
-              onClick={() => { onChange(option.id); close(); }}>
+            <FilterOptionButton key={option.id} icon={option.icon || DefaultIcon} iconClassName={option.iconClassName}
+              selected={multiple ? (option.id === 'all' ? value.length === 0 : value.includes(option.id)) : value === option.id}
+              onClick={() => { onChange(option.id); if (!multiple || option.id === 'all') close(); }}>
               {option.label}
             </FilterOptionButton>
           ))}

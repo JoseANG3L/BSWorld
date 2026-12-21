@@ -1,9 +1,28 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import versionHandler from './netlify/functions/bombsquad-versions.mjs'
+import translationSafeJsx from './translationSafeJsx.js'
+
+const versionApi = {
+  name: 'bombsquad-version-api',
+  configureServer(server) {
+    server.middlewares.use('/.netlify/functions/bombsquad-versions', async (req, res, next) => {
+      try {
+        const request = new Request(new URL(req.url, 'http://localhost'), { method: req.method });
+        const response = await versionHandler(request);
+        res.statusCode = response.status;
+        for (const [name, value] of response.headers) res.setHeader(name, value);
+        res.end(await response.text());
+      } catch (error) {
+        next(error);
+      }
+    });
+  },
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react({ babel: { plugins: [translationSafeJsx] } }), versionApi],
   build: {
     // Code splitting mejorado
     rollupOptions: {

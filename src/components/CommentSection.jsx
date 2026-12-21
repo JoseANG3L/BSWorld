@@ -150,7 +150,7 @@ const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) 
       </div>
       <div className="min-w-0">
         <header className="flex min-w-0 items-center gap-2">
-          <span title={username} className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">
+          <span title={username} translate={comment.users?.username ? 'no' : undefined} className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">
             {username}
           </span>
           <time dateTime={comment.created_at} className="shrink-0 whitespace-nowrap text-[11px] text-gray-500 dark:text-gray-400">

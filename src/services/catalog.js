@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient';
 import { getTotalDownloads } from '../utils/downloadCount';
+import { getModGameVersions, sortModGameVersions } from '../config/modGameVersions';
 
 export const PAGE_SIZE = 12;
 export const CARD_COLUMNS = 'id,titulo,imagen,descargas,creadores,tags,aporte,vistas,likes_count,tipo,creado,estado,visibilidad,parent_id';
@@ -12,12 +13,17 @@ export const isCatalogVersionCurrent = stamp => stamp?.version === generation;
 export const isCatalogCurrent = stamp => isCatalogVersionCurrent(stamp) && stamp.expires > Date.now();
 let legacyRows;
 let viewMissingUntil = 0;
+let versionViewMissingUntil = 0;
+let versionOptionsCache;
+let versionOptionsRequest;
 
 export function clearCatalogPages() {
   generation++;
   pages.clear();
   totals.clear();
   legacyRows = undefined;
+  versionOptionsCache = undefined;
+  versionOptionsRequest = undefined;
 }
 
 function publicContentQuery(columns, options) {
@@ -27,6 +33,29 @@ function publicContentQuery(columns, options) {
 
 export function isMissingView(error) {
   return error?.code === 'PGRST205' || error?.code === '42P01';
+}
+
+export function getCatalogVersionOptions() {
+  if (versionOptionsCache?.expires > Date.now()) return Promise.resolve(versionOptionsCache.versions);
+  if (versionOptionsRequest) return versionOptionsRequest;
+  const version = generation;
+  const request = (async () => {
+    const { data, error } = await supabase.from('public_mod_version_options').select('version');
+    if (error && !isMissingView(error)) throw error;
+    let values;
+    if (error) {
+      versionViewMissingUntil = Date.now() + TTL;
+      const rows = await readPublicRows('descargas');
+      values = rows.flatMap(item => getModGameVersions(item.descargas));
+    } else values = data.map(item => item.version);
+    const versions = sortModGameVersions(values);
+    if (version === generation) versionOptionsCache = { versions, expires: Date.now() + TTL };
+    return versions;
+  })().finally(() => {
+    if (versionOptionsRequest === request) versionOptionsRequest = undefined;
+  });
+  versionOptionsRequest = request;
+  return request;
 }
 
 // Compatibilidad con instalaciones que todavía no han aplicado la migración.
@@ -57,12 +86,13 @@ export function literalPattern(terms) {
   return terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 }
 
-function filteredCatalogQuery({ users, search, refine, title, types }, useView, columns, options) {
+function filteredCatalogQuery({ users, search, refine, title, types, versions }, useView, columns, options) {
   let query = users
     ? supabase.from('users').select(columns, options)
-    : useView ? supabase.from('public_mod_catalog').select(columns, options)
+    : useView ? supabase.from(versions.length ? 'public_mod_version_catalog' : 'public_mod_catalog').select(columns, options)
       : publicContentQuery(columns, options);
   if (types.length) query = query.in(users ? 'role' : 'tipo', types);
+  if (!users && versions.length) query = query.overlaps('game_versions', versions);
   if (title) query = query.filter(users ? 'username' : 'titulo', 'imatch', literalPattern([title]));
   for (const words of new Set([search, refine].filter(Boolean))) {
     const pattern = literalPattern(searchTerms(words));
@@ -83,7 +113,7 @@ async function readCatalogCount(filters, useView, signal) {
   return error ? null : count;
 }
 
-async function legacyContentPage({ search, refine, title, types, sort, offset, pageSize, signal }) {
+async function legacyContentPage({ search, refine, title, types, versions, sort, offset, pageSize, signal }) {
   const version = generation;
   let rows = legacyRows?.rows;
   if (!rows || Date.now() >= legacyRows.expires) {
@@ -93,6 +123,7 @@ async function legacyContentPage({ search, refine, title, types, sort, offset, p
   const termGroups = [search, refine].filter(Boolean).map(searchTerms);
   const matches = rows.filter(item => {
     if (types.length && !types.includes(item.tipo)) return false;
+    if (versions.length && !getModGameVersions(item.descargas).some(version => versions.includes(version))) return false;
     if (title && !String(item.titulo || '').toLowerCase().includes(title.toLowerCase())) return false;
     if (!termGroups.length) return true;
     const creators = [item.creadores].flat().map(c => typeof c === 'string' ? c : c?.nombre || c?.username);
@@ -116,17 +147,17 @@ async function legacyContentPage({ search, refine, title, types, sort, offset, p
 
 // search busca palabras en todo el registro. title filtra por el título en las categorías.
 export async function getCatalogPage({ users = false, search = '', refine = '', title = '',
-  types = [], sort = 'recientes', offset = 0, pageSize = PAGE_SIZE, signal, onTotal } = {}) {
-  const key = JSON.stringify([users, search, refine, title, types, sort, offset, pageSize]);
+  types = [], versions = [], sort = 'recientes', offset = 0, pageSize = PAGE_SIZE, signal, onTotal } = {}) {
+  const key = JSON.stringify([users, search, refine, title, types, [...versions].sort(), sort, offset, pageSize]);
   const cached = pages.get(key);
   if (cached && cached.expires > Date.now()) return cached.page;
   const version = generation;
-  const useView = !users && Boolean(search || refine || sort === 'mas_descargas');
+  const useView = !users && Boolean(search || refine || versions.length || sort === 'mas_descargas');
   let page;
-  if (!useView || Date.now() >= viewMissingUntil) {
-    const filters = { users, search, refine, title, types };
+  if (!useView || Date.now() >= (versions.length ? versionViewMissingUntil : viewMissingUntil)) {
+    const filters = { users, search, refine, title, types, versions };
     const columns = users ? 'id,username,avatar,role,createdat' : CARD_COLUMNS;
-    const totalKey = JSON.stringify([users, search, refine, title, [...types].sort()]);
+    const totalKey = JSON.stringify([users, search, refine, title, [...types].sort(), [...versions].sort()]);
     const savedTotal = totals.get(totalKey);
     const knownTotal = savedTotal?.expires > Date.now() ? savedTotal.total : null;
     // Solo se calcula un total exacto por filtro; se reutiliza al cambiar de página.
@@ -161,10 +192,13 @@ export async function getCatalogPage({ users = false, search = '', refine = '', 
       page = { items: data, total };
     }
     else if (offset && error.code === 'PGRST103') page = { items: [], total: offset };
-    else if (useView && isMissingView(error)) viewMissingUntil = Date.now() + TTL;
+    else if (useView && isMissingView(error)) {
+      if (versions.length) versionViewMissingUntil = Date.now() + TTL;
+      else viewMissingUntil = Date.now() + TTL;
+    }
     else throw error;
   }
-  if (!page) page = await legacyContentPage({ search, refine, title, types, sort, offset, pageSize, signal });
+  if (!page) page = await legacyContentPage({ search, refine, title, types, versions, sort, offset, pageSize, signal });
   if (version === generation && !signal?.aborted) {
     if (pages.size >= 40) pages.delete(pages.keys().next().value);
     pages.set(key, { page, expires: Date.now() + TTL });

@@ -1,19 +1,21 @@
 import MobileFilterButton from './MobileFilterButton';
 import MobileFilterSheet from './MobileFilterSheet';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Search, Sparkles, ChevronDown } from 'lucide-react';
+import { Search, Sparkles, ChevronDown, Gamepad2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
 import { useCatalogPages } from '../hooks/useCatalogPages';
 import { getTotalDownloads } from '../utils/downloadCount';
 import { useVisitState } from '../hooks/useVisitState';
-import { PAGE_SIZE } from '../services/catalog';
+import { PAGE_SIZE, getCatalogVersionOptions } from '../services/catalog';
 import { CardGridSkeleton, CardSkeletonItems } from './CardSkeleton';
 import { InlinePlaceholder } from './Placeholder';
 import { catalogCardGrid } from './cardLayout';
 import PageHeader from './PageHeader';
 import FilterOptionButton, { FilterLeadingIcon } from './FilterOptionButton';
+import FilterDropdown from './FilterDropdown';
 import { getSortFilterIcon, getTypeFilterProps } from '../config/filterIcons';
+import { PRESET_GAME_VERSIONS, sortModGameVersions, UNSPECIFIED_GAME_VERSION } from '../config/modGameVersions';
 
 const capitalizeText = (str) => {
   if (!str) return '';
@@ -53,6 +55,7 @@ const DataContainer = ({
   dateKey = 'fecha',
   renderItem,
   enableTypeFilter = false,
+  enableVersionFilter = false,
   typeKey = 'tipo',
   customTypes = null,
   typeFilterLabel = 'Tipos de Contenido',
@@ -84,6 +87,8 @@ const DataContainer = ({
   const [visiblePages, setVisiblePages] = useVisitState(`list-${catalogMode || title}-visiblePages`, 1);
   const visibleCount = visiblePages * pageSize;
   const [selectedTypes, setSelectedTypes] = useVisitState(`list-${catalogMode || title}-types`, []);
+  const [selectedVersions, setSelectedVersions] = useVisitState(`list-${catalogMode || title}-versions`, []);
+  const [availableVersions, setAvailableVersions] = useState(PRESET_GAME_VERSIONS);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const [isOrdenDropdownOpen, setIsOrdenDropdownOpen] = useState(false);
   const [isFiltersModalOpen, setIsFiltersModalOpen] = useState(false);
@@ -91,6 +96,18 @@ const DataContainer = ({
   // Estados temporales para el modal en móvil
   const [tempOrden, setTempOrden] = useState(initialSort);
   const [tempSelectedTypes, setTempSelectedTypes] = useState([]);
+  const [tempSelectedVersions, setTempSelectedVersions] = useState([]);
+
+  useEffect(() => {
+    if (!enableVersionFilter) return;
+    let active = true;
+    getCatalogVersionOptions().then(versions => {
+      if (active) setAvailableVersions(versions);
+    }).catch(() => {
+      if (active) setAvailableVersions([...PRESET_GAME_VERSIONS, UNSPECIFIED_GAME_VERSION]);
+    });
+    return () => { active = false; };
+  }, [enableVersionFilter]);
 
   const [search, setSearch] = useState(busqueda.trim());
   useEffect(() => {
@@ -104,8 +121,9 @@ const DataContainer = ({
     search: catalogQuery ?? '',
     title: catalogQuery === undefined ? search : '',
     types: catalogType ? [catalogType] : selectedTypes,
+    versions: enableVersionFilter ? selectedVersions : [],
     sort: orden
-  } : null, [loading, catalogMode, catalogQuery, catalogType, search, selectedTypes, orden]);
+  } : null, [loading, catalogMode, catalogQuery, catalogType, search, selectedTypes, enableVersionFilter, selectedVersions, orden]);
   const page = useCatalogPages(options, `pages-${catalogMode}`, pageSize);
 
   const typeDropdownRef = useRef(null);
@@ -113,11 +131,15 @@ const DataContainer = ({
   const gridRef = useRef(null);
   const paginationRef = useRef(null);
   const pendingScroll = useRef(null);
-  const hasActiveFilters = selectedTypes.length > 0 || orden !== initialSort;
+  const hasActiveFilters = selectedTypes.length > 0 || (enableVersionFilter && selectedVersions.length > 0) || orden !== initialSort;
   const sortOptions = customSortOptions || SORT_OPTIONS;
   const sortLabel = sortOptions.find(option => option.val === orden)?.label || orden;
   const typeLabel = selectedTypes.length === 0 ? allTypesLabel
     : selectedTypes.length === 1 ? capitalizeText(selectedTypes[0]) : `${selectedTypes.length} tipos`;
+  const versionOptions = useMemo(() => [
+    { id: 'all', label: 'Todas las versiones', shortLabel: 'Versión', icon: Gamepad2 },
+    ...sortModGameVersions([...availableVersions, ...selectedVersions]).map(version => ({ id: version, label: version, icon: Gamepad2 }))
+  ], [availableVersions, selectedVersions]);
 
   // Si hay customTypes usa esos, si no, los extrae de los items
   const availableTypes = useMemo(() => {
@@ -148,6 +170,7 @@ const DataContainer = ({
   const handleOpenFiltersModal = () => {
     setTempOrden(orden);
     setTempSelectedTypes(selectedTypes);
+    setTempSelectedVersions(selectedVersions);
     setIsFiltersModalOpen(true);
   };
 
@@ -191,7 +214,7 @@ const DataContainer = ({
   const visibleItems = catalogQuery === '' ? [] : catalogMode ? page.items : itemsFiltrados.slice(0, visibleCount);
   const remaining = catalogMode ? page.total - page.nextOffset : itemsFiltrados.length - visibleCount;
 
-  const filterKey = JSON.stringify([busqueda, orden, selectedTypes]);
+  const filterKey = JSON.stringify([busqueda, orden, selectedTypes, enableVersionFilter ? selectedVersions : []]);
   const lastFilters = useRef(filterKey);
   useEffect(() => {
     if (lastFilters.current !== filterKey) setVisiblePages(1);
@@ -206,6 +229,9 @@ const DataContainer = ({
 
   const clearTypes = () => setSelectedTypes([]);
 
+  const toggleVersion = (values, version) => version === 'all' ? []
+    : values.includes(version) ? values.filter(value => value !== version) : [...values, version];
+
 
   const itemsClassName = {
     vertical: 'flex flex-col gap-4 pb-4',
@@ -213,7 +239,7 @@ const DataContainer = ({
   }[layout] || clsx(catalogCardGrid, 'pb-6');
   const waitingForPage = loading || (options && page.loading && !page.items.length);
   const loadingMore = Boolean(options && page.loading && page.items.length && remaining > 0);
-  const unfilteredCount = !selectedTypes.length && catalogCount != null ? Math.min(catalogCount, pageSize) : null;
+  const unfilteredCount = !selectedTypes.length && (!enableVersionFilter || !selectedVersions.length) && catalogCount != null ? Math.min(catalogCount, pageSize) : null;
   const placeholderCount = page.placeholderCount ?? unfilteredCount;
 
   const handleLoadMore = () => {
@@ -262,9 +288,9 @@ const DataContainer = ({
           />
         )}
         {/* BARRA DE FILTROS */}
-        <div className="flex min-w-0 flex-1 basis-0 flex-row flex-nowrap items-center gap-1 md:gap-3">
+        <div className={clsx('flex min-w-0 flex-1 basis-0 flex-row flex-nowrap items-center gap-1 md:gap-3', enableVersionFilter && 'md:grid md:grid-cols-3 lg:flex')}>
           {/* Búsqueda */}
-          <div className="relative min-w-0 flex-[2_1_0%]">
+          <div className={clsx('relative min-w-0 flex-[2_1_0%]', enableVersionFilter && 'md:col-span-3')}>
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input 
             type="text" 
@@ -320,6 +346,13 @@ const DataContainer = ({
               )}
           </div>
         )}
+
+          {enableVersionFilter && (
+            <div className="hidden min-w-0 flex-1 basis-0 md:block">
+              <FilterDropdown label="Versión" value={selectedVersions} options={versionOptions} icon={Gamepad2} multipleLabel="versiones"
+                onChange={version => setSelectedVersions(previous => toggleVersion(previous, version))} />
+            </div>
+          )}
 
           {/* Ordenamiento (Desktop) */}
           <div className="hidden md:flex min-w-0 flex-1 basis-0 items-center gap-2" ref={ordenDropdownRef}>
@@ -397,6 +430,7 @@ const DataContainer = ({
         <MobileFilterSheet onClose={() => setIsFiltersModalOpen(false)} onApply={() => {
           setOrden(tempOrden);
           setSelectedTypes(tempSelectedTypes);
+          if (enableVersionFilter) setSelectedVersions(tempSelectedVersions);
           setIsFiltersModalOpen(false);
         }}>
           {mobileFilterContent}
@@ -431,6 +465,20 @@ const DataContainer = ({
                     </FilterOptionButton>
                   );
                 })}
+              </div>
+            </fieldset>
+          )}
+          {enableVersionFilter && (
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-semibold">Versión de BombSquad</legend>
+              <div className="flex flex-wrap gap-2">
+                {versionOptions.map(option => (
+                  <FilterOptionButton key={option.id} variant="pill" icon={option.icon}
+                    selected={option.id === 'all' ? tempSelectedVersions.length === 0 : tempSelectedVersions.includes(option.id)}
+                    onClick={() => setTempSelectedVersions(previous => toggleVersion(previous, option.id))}>
+                    {option.label}
+                  </FilterOptionButton>
+                ))}
               </div>
             </fieldset>
           )}

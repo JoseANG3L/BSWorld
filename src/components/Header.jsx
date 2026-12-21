@@ -2,13 +2,14 @@ import React, { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } f
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
   Search, Sun, Moon, User, LogOut, ShieldCheck, Settings, Upload,
-  LayoutGrid, Gamepad2, ChevronDown, Home, Crown, Bell, Info, Mail, Earth
+  LayoutGrid, Gamepad2, ChevronDown, Home, Crown, Bell, Info, Mail, Earth, Server
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
 import AvatarRenderer from './AvatarRenderer';
 import ContentListLink from './ContentListLink';
+import LanguageSelector from './LanguageSelector';
 import { InlinePlaceholder } from './Placeholder';
 import { ModalSkeleton } from './LoadingSkeletons';
 import logoLight from '../assets/logo-light.webp?no-inline';
@@ -21,6 +22,7 @@ const SubirMod = lazy(() => import('../pages/SubirMod'));
 const menuItems = [
   { to: "/", icon: Home, label: "Inicio" },
   { to: "/mods", icon: Gamepad2, label: "Mods" },
+  { to: "/servidores", icon: Server, label: "Servidores" },
   { to: "/comunidad", icon: Crown, label: "Comunidad" },
 ].filter((item) => item.to !== "/comunidad" || FEATURES.comunidad);
 
@@ -32,12 +34,13 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
 
   const [isFocused, setIsFocused] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   
   // ESTADOS DE MODALES
   const [isSubirModOpen, setIsSubirModOpen] = useState(false);
 
   const profileRef = useRef(null);
-  const pinned = isFocused || isSubirModOpen;
+  const pinned = isFocused || isSubirModOpen || isLanguageOpen;
 
   useLayoutEffect(() => {
     onPinnedChange(pinned);
@@ -124,7 +127,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
       {/* MENÚ DE NAVEGACIÓN (DESKTOP) */}
       <div className="hidden lg:flex items-center gap-1">
         {menuItems.map((item) => {
-          const isActive = location.pathname === item.to;
+          const isActive = location.pathname === item.to || (item.to === '/servidores' && location.pathname.startsWith('/servidor/'));
           return (
             <ContentListLink
               key={item.to}
@@ -177,6 +180,8 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
           <Upload size={16} strokeWidth={3} />
           <span className="hidden xl:flex">Subir</span>
         </button>
+
+        <LanguageSelector onOpenChange={setIsLanguageOpen} />
 
         {/* THEME TOGGLE (solo escritorio grande; en móvil/tablet vive en el menú) */}
         <button
@@ -239,7 +244,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
                 </div>
                 
                 <div className="hidden xl:flex items-center gap-1 max-w-[120px]">
-                  <span className="text-sm font-bold text-gray-900 dark:text-gray-200 truncate select-none">
+                  <span className="notranslate text-sm font-bold text-gray-900 dark:text-gray-200 truncate select-none" translate="no">
                     {user.username}
                   </span>
                   <ChevronDown size={14} className={clsx("text-gray-900 dark:text-gray-500 transition-transform duration-300 flex-shrink-0", isProfileOpen && "rotate-180")} />
@@ -259,8 +264,8 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
             <div className="absolute right-0 mt-1.5 md:mt-3 w-56 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-xl border border-gray-300 dark:border-0 py-2 z-50 origin-top-right overflow-hidden animate-fade-in-up" style={{ animationDuration: '200ms' }}>
               {/* Información del Usuario */}
               <div className="px-4 pb-3 pt-1 border-b border-gray-100 dark:border-gray-800 mb-1">
-                <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{user.username}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
+                <p className="notranslate text-sm font-bold text-gray-900 dark:text-white truncate" translate="no">{user.username}</p>
+                <p className="notranslate text-xs text-gray-500 dark:text-gray-400 truncate" translate="no">{user.email}</p>
               </div>
 
               {/* Enlaces de Navegación del Usuario */}

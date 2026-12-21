@@ -135,7 +135,7 @@ const RecommendedItem = ({ content }) => {
                     <div className="w-4 h-4 shrink-0 rounded-full overflow-hidden bg-gray-200 dark:bg-[#1D1F23]">
                         <AvatarRenderer avatar={creatorData.imagen} name={creatorData.nombre} />
                     </div>
-                    <span className="text-xs text-gray-600 dark:text-gray-400 truncate">
+                    <span className="text-xs text-gray-600 dark:text-gray-400 truncate" translate={creatorData.nombre === 'Desconocido' ? undefined : 'no'}>
                         {creatorData.nombre}
                     </span>
                     {creators.length > 1 && (
@@ -238,7 +238,7 @@ const SmartUserRow = ({ user, type = "default" }) => {
                 <div className="min-w-0">
                     <span className="mb-1.5 block text-xs font-medium leading-tight text-gray-500 dark:text-gray-400">Aportado por</span>
                     <span className="flex min-w-0 items-center gap-1 text-sm font-semibold leading-tight text-gray-900 group-hover:text-primary-700 dark:text-white dark:group-hover:text-primary-400">
-                        <span className="break-all">{profile.nombre || <InlinePlaceholder size={12} width={92} label="Cargando creador" />}</span>
+                        <span className="break-all" translate={profile.nombre ? 'no' : undefined}>{profile.nombre || <InlinePlaceholder size={12} width={92} label="Cargando creador" />}</span>
                         {profile.verificado && <ShieldCheck size={14} className="shrink-0 text-blue-500" title="Verificado" />}
                     </span>
                 </div>
@@ -722,7 +722,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                 </div>
 
                                 <span className="min-w-0 break-words text-sm font-bold text-gray-900 dark:text-white xl:truncate">
-                                    {creadoresList.length ? creadoresList[0].nombre : 'Sin creadores'}
+                                    {creadoresList.length ? <span translate="no">{creadoresList[0].nombre}</span> : 'Sin creadores'}
                                     {creadoresList.length > 1 && ` +${creadoresList.length - 1}`}
                                 </span>
                             </button>

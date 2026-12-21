@@ -311,7 +311,7 @@ function ProfileSettings({ user, updateUserProfile }) {
         <SummaryRow field="avatar" label={LABELS.avatar} onEdit={openEditor}>
           <span className="relative block h-12 w-12 overflow-hidden rounded-full"><AvatarRenderer avatar={profile.avatar} name={profile.username} /></span>
         </SummaryRow>
-        <SummaryRow field="username" label={LABELS.username} onEdit={openEditor}>{profile.username || 'Sin nombre'}</SummaryRow>
+        <SummaryRow field="username" label={LABELS.username} onEdit={openEditor}><span className="notranslate" translate="no">{profile.username || 'Sin nombre'}</span></SummaryRow>
         <SummaryRow field="descripcion" label={LABELS.descripcion} onEdit={openEditor}>
           <p className="whitespace-pre-wrap">{profile.descripcion || 'Sin descripción'}</p>
         </SummaryRow>
@@ -326,7 +326,7 @@ function ProfileSettings({ user, updateUserProfile }) {
       </SummaryPanel>
 
       <SummaryPanel title="Seguridad">
-        <SummaryRow label="Correo electrónico">{user.email || 'Sin correo'}</SummaryRow>
+        <SummaryRow label="Correo electrónico"><span className="notranslate" translate="no">{user.email || 'Sin correo'}</span></SummaryRow>
         <SummaryRow field="password" label={LABELS.password} onEdit={openEditor}>••••••••</SummaryRow>
       </SummaryPanel>
 

@@ -84,7 +84,7 @@ const MarkdownRenderer = ({ content, className = '', compact = false }) => {
                                     <span>{language}</span>
                                     <CopyCodeButton text={text} />
                                 </div>
-                                <pre className="bg-gray-50 dark:bg-gray-900/40 p-4 overflow-x-auto m-0 text-sm">
+                                <pre className="notranslate bg-gray-50 dark:bg-gray-900/40 p-4 overflow-x-auto m-0 text-sm" translate="no">
                                     <code>{text}</code>
                                 </pre>
                             </div>
@@ -112,7 +112,7 @@ const MarkdownRenderer = ({ content, className = '', compact = false }) => {
                     ),
 
                     code: ({ children }) => (
-                        <code className="bg-gray-50 dark:bg-[#1D1F23] px-2 py-1 rounded-md border border-gray-300 dark:border-gray-700" data-inline="true">
+                        <code className="notranslate bg-gray-50 dark:bg-[#1D1F23] px-2 py-1 rounded-md border border-gray-300 dark:border-gray-700" data-inline="true" translate="no">
                             {children}
                         </code>
                     ),

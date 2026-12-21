@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Crown, Gamepad2, Upload, Bell, User, LayoutGrid, ShieldCheck, LogOut } from 'lucide-react';
+import { Home, Gamepad2, Server, Upload, Bell, User, LayoutGrid, ShieldCheck, LogOut } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
@@ -47,7 +47,7 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
   const navItems = [
     { to: "/", icon: Home, label: "Inicio" },
     { to: "/mods", icon: Gamepad2, label: "Mods" },
-    { to: "/subir", icon: Upload, label: "Subir", isCenter: true },
+    { to: "/servidores", icon: Server, label: "Servidores" },
   ];
 
   // Tamaño de iconos
@@ -63,28 +63,10 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
         : 'bottom-[calc(0.5rem+env(safe-area-inset-bottom))]'
     )}>
     <nav aria-label="Navegación móvil" className="rounded-3xl border border-gray-200 bg-white shadow-lg shadow-black/20 dark:border-transparent dark:bg-[#1e1e1e] dark:shadow-black/50 lg:hidden">
-      <div className="grid h-14 grid-cols-5 items-center justify-items-center px-2">
+      <div className="grid h-14 grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] items-center px-1 sm:px-2">
+        <div className="grid h-full min-w-0 grid-cols-3 items-center">
         {navItems.map((item) => {
-          const isActive = location.pathname === item.to;
-          if (item.isCenter) {
-            return (
-              <button
-                key={item.to}
-                type="button"
-                aria-label={item.label}
-                onClick={() => user ? setIsSubirModOpen(true) : onOpenLogin()}
-                className={clsx(
-                  "flex h-full w-full items-center justify-center transition-all duration-300",
-                  isActive && "scale-105",
-                  !user && "cursor-pointer"
-                )}
-              >
-                <div className="relative bg-gradient-to-br from-primary-600 to-primary-700 rounded-full p-2 shadow-md shadow-primary-600/40 hover:shadow-xl hover:shadow-primary-600/50 transition-all">
-                  <item.icon size={iconSize} strokeWidth={strokeWidth} className="text-white" />
-                </div>
-              </button>
-            );
-          }
+          const isActive = location.pathname === item.to || (item.to === '/servidores' && location.pathname.startsWith('/servidor/'));
           return (
             <ContentListLink
               key={item.to}
@@ -105,7 +87,16 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
             </ContentListLink>
           );
         })}
+        </div>
 
+        <button type="button" aria-label="Subir" onClick={() => user ? setIsSubirModOpen(true) : onOpenLogin()}
+          className="flex h-full w-full items-center justify-center transition-all duration-300">
+          <span className="relative rounded-full bg-gradient-to-br from-primary-600 to-primary-700 p-2 shadow-md shadow-primary-600/40 transition-all hover:shadow-xl hover:shadow-primary-600/50">
+            <Upload size={iconSize} strokeWidth={strokeWidth} className="text-white" />
+          </span>
+        </button>
+
+        <div className="grid h-full min-w-0 grid-cols-2 items-center">
         {/* Notificaciones */}
         <div className="flex h-full w-full items-center justify-center">
           {user ? (
@@ -157,8 +148,8 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
                   className="absolute bottom-full right-0 mb-2 w-44 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-xl dark:border-0 dark:bg-[#1e1e1e]"
                 >
                   <div className="mb-1 border-b border-gray-100 px-3 pb-2 pt-1 dark:border-gray-800">
-                    <p className="truncate text-sm font-bold text-gray-900 dark:text-white">{user.username}</p>
-                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">{user.email}</p>
+                    <p className="notranslate truncate text-sm font-bold text-gray-900 dark:text-white" translate="no">{user.username}</p>
+                    <p className="notranslate truncate text-xs text-gray-500 dark:text-gray-400" translate="no">{user.email}</p>
                   </div>
                   {[
                     { to: `/u/${user.username}`, icon: User, label: "Mi perfil" },
@@ -206,6 +197,7 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
               />
             </button>
           )}
+        </div>
         </div>
       </div>
     </nav>

@@ -14,6 +14,7 @@ const Mods = () => {
       searchKey="titulo"
       searchPlaceholder="Buscar mods"
       enableTypeFilter={true}
+      enableVersionFilter
       typeKey="tipo"
       customTypes={['complemento', 'mapa', 'personaje', 'minijuego', 'modpack', 'paquete']}
       hideHeaderTitleOnMobile

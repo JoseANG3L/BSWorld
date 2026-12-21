@@ -1,157 +1,106 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
-import { Users, Globe, Server, ChevronRight, Activity, MapPin, Clock } from 'lucide-react';
+import { Activity, ChevronRight, Copy, Globe2, Server, Users } from 'lucide-react';
 import { clsx } from 'clsx';
-import PlaceholderImage from './PlaceholderImage';
+import { useToast } from '../hooks/useToast';
+import { Placeholder, PlaceholderGroup } from './Placeholder';
 
-const ServerCard = ({ 
-  id, 
-  nombre, 
-  jugadoresPromedio = 0,
-  jugadoresMaximos = 100,
-  ip,
-  puerto = 25565,
-  ubicacion = 'Desconocida',
-  estado = 'online',
-  version = '1.20.4',
-  tipo = 'Survival',
-  imagen = null
-}) => {
-  const formatNumber = (num) => {
-    if (!num) return '0';
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-    if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
-    return num.toString();
-  };
+const cardClass = 'flex h-[192px] min-w-0 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-colors dark:border-white/5 dark:bg-[#1e1e1e]';
 
-  const getEstadoConfig = (status) => {
-    switch (status) {
-      case 'online':
-        return { 
-          label: 'En Línea', 
-          style: 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800',
-          dotColor: 'bg-green-500'
-        };
-      case 'offline':
-        return { 
-          label: 'Desconectado', 
-          style: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800',
-          dotColor: 'bg-red-500'
-        };
-      case 'maintenance':
-        return { 
-          label: 'Mantenimiento', 
-          style: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800',
-          dotColor: 'bg-yellow-500'
-        };
-      default:
-        return { 
-          label: 'Desconocido', 
-          style: 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-900/30 dark:text-gray-400 dark:border-gray-800',
-          dotColor: 'bg-gray-500'
-        };
-    }
-  };
+const statuses = {
+  active: { label: 'Con jugadores', color: 'text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500', bar: 'bg-emerald-500' },
+  full: { label: 'Lleno', color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500', bar: 'bg-amber-500' },
+  empty: { label: 'Vacío', color: 'text-gray-500 dark:text-gray-400', dot: 'bg-gray-400', bar: 'bg-primary-500' }
+};
 
-  const estadoConfig = getEstadoConfig(estado);
-  const fullIp = `${ip}:${puerto}`;
-
+export function ServerStatus({ status }) {
+  const config = statuses[status] || statuses.empty;
   return (
-    <div className="group flex flex-col bg-white dark:bg-[#1e1e1e] border border-gray-300 dark:border-transparent rounded-lg shadow-sm transition-all duration-300 z-0 relative h-full hover:shadow-lg hover:border-primary-500 dark:hover:border-primary-400">
-      
-      {/* IMAGEN DEL SERVIDOR */}
-      <Link 
-        to={`/servidor/${id}`}
-        className="relative w-full aspect-video overflow-hidden bg-gray-100 dark:bg-[#1D1F23] block cursor-pointer rounded-t-lg"
-      >
-        {imagen ? (
-          <PlaceholderImage
-            src={imagen} 
-            alt={nombre}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-            onError={(e) => { e.target.style.display = 'none'; }}
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600">
-            <Server size={48} className="text-white/80" />
-          </div>
-        )}
+    <span className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold', config.color)}>
+      <span className={clsx('h-2 w-2 shrink-0 rounded-full', config.dot)} aria-hidden="true" />
+      {config.label}
+    </span>
+  );
+}
 
-        {/* ESTADO DEL SERVIDOR */}
-        <div className="absolute top-3 left-3 flex items-center gap-2 px-3 py-1.5 bg-white/90 dark:bg-black/80 backdrop-blur-sm rounded-full shadow-sm">
-          <div className={clsx("w-2 h-2 rounded-full", estadoConfig.dotColor)} />
-          <span className={clsx("text-xs font-bold", estadoConfig.style.split(' ').filter(s => s.includes('text-')).join(' '))}>
-            {estadoConfig.label}
-          </span>
-        </div>
-
-        {/* TIPO DE SERVIDOR */}
-        <div className="absolute top-3 right-3 px-2 py-1 bg-primary-600/90 backdrop-blur-sm rounded-lg shadow-sm">
-          <span className="text-xs font-bold text-white">{tipo}</span>
-        </div>
-      </Link>
-
-      <div className="flex flex-col flex-1 px-3 pt-3 pb-3 space-y-2.5">
-        
-        {/* NOMBRE DEL SERVIDOR */}
-        <Link 
-          to={`/servidor/${id}`}
-          className="block hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
-        >
-          <h3 className="text-md font-bold text-black dark:text-white line-clamp-1 hover:text-primary-600 dark:hover:text-primary-400 transition-colors" title={nombre}>
-            {nombre}
-          </h3>
-        </Link>
-
-        {/* JUGADORES */}
-        <div className="flex items-center justify-between px-2 py-2 rounded-lg bg-gray-50 dark:bg-[#1D1F23]">
-          <div className="flex items-center gap-2">
-            <Users size={16} className="text-green-600 dark:text-green-400" />
-            <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-              {formatNumber(jugadoresPromedio)}
-            </span>
-            <span className="text-xs text-gray-500 dark:text-gray-400">/ {formatNumber(jugadoresMaximos)}</span>
-          </div>
-          <span className="text-xs text-gray-500 dark:text-gray-400">jugadores</span>
-        </div>
-
-        {/* VERSIÓN */}
-        <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-50 dark:bg-[#1D1F23]">
-          <Activity size={14} className="text-blue-600 dark:text-blue-400" />
-          <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-            Versión {version}
-          </span>
-        </div>
-
-        {/* UBICACIÓN */}
-        <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-50 dark:bg-[#1D1F23]">
-          <MapPin size={14} className="text-purple-600 dark:text-purple-400" />
-          <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-            {ubicacion}
-          </span>
-        </div>
-
-        {/* IP DEL SERVIDOR */}
-        <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-50 dark:bg-[#1D1F23]">
-          <Globe size={14} className="text-cyan-600 dark:text-cyan-400" />
-          <span className="text-xs font-mono text-gray-700 dark:text-gray-300 truncate">
-            {fullIp}
-          </span>
-        </div>
-
-        {/* BOTÓN VER DETALLES */}
-        <Link 
-          to={`/servidor/${id}`}
-          className="mt-autoflex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-primary-700 hover:bg-primary-600 text-white font-bold text-sm transition-all duration-150 active:scale-[0.98] shadow-md"
-        >
-          <span>Ver Detalles</span>
-          <ChevronRight size={16} />
-        </Link>
-
+export function ServerPlayers({ players, capacity, status }) {
+  const percentage = capacity ? Math.min(100, (players / capacity) * 100) : 0;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+          <Users size={14} aria-hidden="true" /> Jugadores
+        </span>
+        <span className="font-semibold tabular-nums text-gray-900 dark:text-white">{players} / {capacity ?? '—'}</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10" aria-hidden="true">
+        <div className={clsx('h-full rounded-full transition-[width] duration-300', (statuses[status] || statuses.empty).bar)} style={{ width: `${percentage}%` }} />
       </div>
     </div>
   );
-};
+}
 
-export default ServerCard;
+export function CopyServerValue({ value, label = 'Copiar dirección', className, iconOnly = false }) {
+  const { showToast } = useToast();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      showToast('Copiado al portapapeles.', 'success');
+    } catch {
+      showToast('No se pudo copiar. Selecciona el texto manualmente.', 'error');
+    }
+  };
+
+  return (
+    <button type="button" onClick={copy} title={label} aria-label={label}
+      className={clsx('flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary-50 text-primary-600 transition-colors hover:bg-primary-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-primary-500/15 dark:text-primary-300 dark:hover:bg-primary-500/25', iconOnly ? 'w-9' : 'px-3 text-sm font-semibold', className)}>
+      <Copy size={15} aria-hidden="true" />
+      {!iconOnly && label}
+    </button>
+  );
+}
+
+export default function ServerCard({ server }) {
+  const detailUrl = `/servidor/${encodeURIComponent(server.id)}`;
+  return (
+    <article className={clsx(cardClass, 'border-primary-300 dark:border-transparent')}>
+      <div className="flex h-[52px] shrink-0 min-w-0 items-center gap-2.5">
+        <div aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-300">
+          <Server size={21} strokeWidth={2} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <Link to={detailUrl} className="block text-sm font-bold leading-tight text-gray-900 hover:text-primary-600 dark:text-white dark:hover:text-primary-300">
+            <h2 className="line-clamp-2 break-words" title={server.name}>{server.name}</h2>
+          </Link>
+          <ServerStatus status={server.status} />
+        </div>
+        <Link to={detailUrl} aria-label={`Detalles de ${server.name}`} className="grid h-8 w-7 shrink-0 place-items-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-white/5 dark:hover:text-primary-300">
+          <ChevronRight size={17} aria-hidden="true" />
+        </Link>
+      </div>
+      <ServerPlayers players={server.players} capacity={server.capacity} status={server.status} />
+      <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+        <span className="flex min-w-0 items-center gap-1" title={server.language}><Globe2 size={13} className="shrink-0" aria-hidden="true" /><span className="truncate">{server.language}</span></span>
+        <span className="flex shrink-0 items-center gap-1" title={server.version ? `BombSquad ${server.version} · Compilación ${server.build}` : 'Compilación de BombSquad'}><Activity size={13} aria-hidden="true" /> {server.version ?? server.build ?? '—'}</span>
+      </div>
+      <div className="mt-auto flex min-w-0 items-center gap-1.5 rounded-lg bg-gray-50 p-1 dark:bg-[#171717] border border-gray-300 dark:border-transparent">
+        <code title={server.address} className="min-w-0 flex-1 select-text truncate pl-1.5 text-[11px] font-medium text-gray-700 dark:text-gray-200">{server.address}</code>
+        <CopyServerValue value={server.address} label={`Copiar dirección de ${server.name}`} iconOnly />
+      </div>
+    </article>
+  );
+}
+
+export function ServerCardSkeleton() {
+  return (
+    <PlaceholderGroup className={cardClass} label="Cargando servidor">
+      <div className="flex h-[52px] shrink-0 items-center gap-2.5">
+        <Placeholder className="h-10 w-10 shrink-0 rounded-xl" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2"><Placeholder className="h-4 w-4/5 rounded" /><Placeholder className="h-3 w-2/5 rounded" /></div>
+        <Placeholder className="h-4 w-4 rounded" />
+      </div>
+      <div className="space-y-1.5"><div className="flex justify-between"><Placeholder className="h-3 w-20 rounded" /><Placeholder className="h-3 w-10 rounded" /></div><Placeholder className="h-1.5 w-full rounded-full" /></div>
+      <div className="flex justify-between"><Placeholder className="h-3 w-20 rounded" /><Placeholder className="h-3 w-12 rounded" /></div>
+      <div className="mt-auto flex h-11 items-center gap-2 rounded-lg bg-gray-50 p-1 dark:bg-[#171717]"><Placeholder className="ml-1 h-3 flex-1 rounded" /><Placeholder className="h-9 w-9 rounded-lg" /></div>
+    </PlaceholderGroup>
+  );
+}

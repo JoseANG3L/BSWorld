@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  Home, Wrench, Crown, Info, Mail, ChevronLeft, ChevronRight, Earth
+  Home, Wrench, Crown, Info, Mail, ChevronLeft, ChevronRight, Earth, Server
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -14,6 +14,7 @@ const menuItems = [
   // { to: "/minijuegos", icon: Gamepad2, label: "Minijuegos" },
   // { to: "/modpacks", icon: Boxes, label: "Modpacks" },
   { to: "/mods", icon: Wrench, label: "Mods" },
+  { to: "/servidores", icon: Server, label: "Servidores" },
   // { to: "/paquetes", icon: Package, label: "Paquetes" },
   // { to: "/personajes", icon: User, label: "Personajes" },
   { to: "/acerca-de", icon: Info, label: "Acerca de" },

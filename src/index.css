@@ -3,6 +3,30 @@
 @tailwind utilities;
 @tailwind variants;
 
+.language-translator .goog-te-gadget {
+  font-family: inherit;
+  font-size: 11px;
+  color: #6b7280;
+  white-space: normal;
+}
+
+.language-translator .goog-te-combo {
+  @apply mb-2 mt-0 block w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2.5 text-sm text-gray-800 outline-none dark:border-gray-700 dark:bg-[#252525] dark:text-gray-200;
+}
+
+.dark .language-translator .goog-te-gadget {
+  color: #9ca3af;
+}
+
+/* The header contains the language controls and the provider attribution. */
+.bsworld-translator body {
+  top: 0 !important;
+}
+
+.bsworld-translator body > .skiptranslate > iframe[id$=".container"] {
+  display: none !important;
+}
+
 .search-field,
 .secondary-gallery-input :where(input, select),
 .edit-content-form :where(input, textarea, select, .field-group, button[aria-expanded]):not(:where(.field-group *)) {

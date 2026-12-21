@@ -179,7 +179,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
         title={userData.nombre}
         className="inline-flex min-w-0 items-center gap-1 text-xs text-gray-600 transition-colors hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400"
       >
-        <span className="truncate">{userData.nombre}</span>
+        <span className="truncate" translate={userData.nombre === 'Desconocido' ? undefined : 'no'}>{userData.nombre}</span>
         {esVerificado && <ShieldCheck size={11} className="text-blue-500 shrink-0" />}
       </Link>
     );
@@ -192,7 +192,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
           <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
         </div>
         <div className="flex items-center gap-1 min-w-0">
-          <span className="text-sm font-bold text-gray-700 dark:text-gray-200 truncate">
+          <span className="text-sm font-bold text-gray-700 dark:text-gray-200 truncate" translate={userData.nombre === 'Desconocido' ? undefined : 'no'}>
             {userData.nombre}
           </span>
           {esVerificado && <ShieldCheck size={10} className="text-blue-500 shrink-0" />}
@@ -215,7 +215,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
           <div className="w-6 h-6 rounded-full overflow-hidden border border-gray-200 dark:border-gray-600">
             <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
           </div>
-          <span className="text-xs font-bold text-gray-600 dark:text-gray-400 group-hover/aporte:text-primary-600 transition-colors max-w-[90px] truncate flex items-center gap-1">
+          <span className="text-xs font-bold text-gray-600 dark:text-gray-400 group-hover/aporte:text-primary-600 transition-colors max-w-[90px] truncate flex items-center gap-1" translate={userData.nombre === 'Desconocido' ? undefined : 'no'}>
             {userData.nombre}
             {esVerificado && <ShieldCheck size={10} className="text-blue-500" />}
           </span>
@@ -233,7 +233,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
           </div>
         </div>
         <div className="flex items-center gap-1 min-w-0">
-          <span className="text-sm font-semibold text-gray-700 dark:text-gray-100 truncate transition-colors group-hover/creator:text-primary-600 dark:group-hover/creator:text-primary-400">
+          <span className="text-sm font-semibold text-gray-700 dark:text-gray-100 truncate transition-colors group-hover/creator:text-primary-600 dark:group-hover/creator:text-primary-400" translate={userData.nombre === 'Desconocido' ? undefined : 'no'}>
             {userData.nombre}
           </span>
           {esVerificado && <ShieldCheck size={12} className="text-blue-500 shrink-0" />}
@@ -303,7 +303,7 @@ const SmartUserRow = ({ user }) => {
 
       <div className="flex flex-col">
         <div className="flex items-center gap-1.5">
-          <p className="text-sm font-bold text-gray-900 dark:text-white transition-colors line-clamp-1">
+          <p className="text-sm font-bold text-gray-900 dark:text-white transition-colors line-clamp-1" translate={profile.nombre ? 'no' : undefined}>
             {profile.nombre || <InlinePlaceholder size={12} width={92} label="Cargando creador" />}
           </p>
           {profile.verificado && (
@@ -620,7 +620,7 @@ const Card = ({
                 }}
                 className="text-xs text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors text-left truncate"
               >
-                {listaCreditos[0].nombre} ({listaCreditos.length - 1})
+                <span translate="no">{listaCreditos[0].nombre}</span> ({listaCreditos.length - 1})
               </button>
             ) : (
               <SmartUserDisplay initialUser={primerCredito} type="card-byline" />

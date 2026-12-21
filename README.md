@@ -42,8 +42,9 @@ The application expects its Supabase tables and authentication providers to be c
 6. `migrations/follow_publications.sql` enables notifications for followers when a mod becomes public for the first time.
 7. `migrations/download_count_concurrency.sql` keeps download counters consistent during concurrent content edits and downloads.
 8. `migrations/user_email_privacy.sql` restricts profile reads to public fields for anonymous and authenticated clients, keeping email addresses out of Data API queries.
+9. `migrations/mod_game_version_filters.sql` adds indexed read-only catalog queries for the game versions declared in mod download labels.
 
-Deploy the frontend with explicit profile-column selections before applying the last migration to an existing project. To verify it, use an anonymous or authenticated client to query `users(id, username, avatar)`, which should succeed, and `users(email)`, which should return a permission error. The email of a signed-in account remains available through Supabase Auth.
+Deploy the frontend with explicit profile-column selections before applying `user_email_privacy.sql` to an existing project. To verify it, use an anonymous or authenticated client to query `users(id, username, avatar)`, which should succeed, and `users(email)`, which should return a permission error. The email of a signed-in account remains available through Supabase Auth.
 
 Configure the Google, GitHub and Discord authentication providers in the Supabase dashboard. In Authentication > URL Configuration, set the Site URL to `https://bombsquadmods.netlify.app` and allow `https://bombsquadmods.netlify.app/**` for production and `http://localhost:5173/**` for local development. OAuth returns users to the page they were visiting before signing in. The frontend uses Supabase's anon key; row-level security policies must remain enabled for protected data.
 
