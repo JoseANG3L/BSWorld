@@ -1,4 +1,5 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle, Info, AlertCircle, Trophy, ChevronRight } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ToastContext } from '../hooks/useToast';
@@ -16,6 +17,23 @@ const ICONS = {
  */
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
+  const [toastRoot, setToastRoot] = useState(() => document.body);
+  const hasToasts = toasts.length > 0;
+
+  useLayoutEffect(() => {
+    if (!hasToasts) return;
+
+    // Native modal dialogs are above the document and make its other elements inert.
+    // Keep the notices in the active dialog while it is open, then return them to the page.
+    const updateRoot = () => {
+      const modal = Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+      setToastRoot(modal || document.body);
+    };
+    updateRoot();
+    const observer = new MutationObserver(updateRoot);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+    return () => observer.disconnect();
+  }, [hasToasts]);
 
   const dismissToast = useCallback(id => {
     setToasts(prev => prev.filter(t => t.id !== id));
@@ -40,7 +58,7 @@ export const ToastProvider = ({ children }) => {
   return (
     <ToastContext.Provider value={{ showToast, dismissToast }}>
       {children}
-      <div aria-live="polite" className="fixed bottom-16 lg:bottom-8 left-1/2 -translate-x-1/2 z-[99999] flex flex-col gap-2 items-center pointer-events-none px-4 w-full sm:w-auto">
+      {createPortal(<div aria-live="polite" className="fixed bottom-16 lg:bottom-8 left-1/2 -translate-x-1/2 z-[100010] flex flex-col gap-2 items-center pointer-events-none px-4 w-full sm:w-auto">
         {toasts.map((t) => {
           const { Icon, ring } = ICONS[t.type] || ICONS.success;
           const ToastElement = t.onClick ? 'button' : 'div';
@@ -67,7 +85,7 @@ export const ToastProvider = ({ children }) => {
             </ToastElement>
           );
         })}
-      </div>
+      </div>, toastRoot)}
     </ToastContext.Provider>
   );
 };
