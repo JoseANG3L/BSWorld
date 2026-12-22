@@ -8,6 +8,7 @@ import { createContent, updateContent } from '../services/api';
 import { supabase } from '../services/supabaseClient';
 import { fetchUserProfile } from '../services/authProfile';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../hooks/useToast';
 import SimpleEditor from "../components/SimpleEditor";
 import AvatarRenderer from '../components/AvatarRenderer';
 import CreatorsInput from '../components/CreatorsInput';
@@ -26,8 +27,41 @@ import { DEFAULT_DOWNLOAD_LABEL } from '../config/downloadLabels';
 
 const RECOMMENDED_TAGS = ["api 9", "api 8", "api 7", "api 6", "api 4", "divertido", "multijugador", "pvp"];
 
+const SUBMISSION_ERROR_REASONS = {
+  '42501': 'Tu cuenta no tiene permiso para guardar el contenido. Vuelve a iniciar sesión e inténtalo de nuevo.',
+  '23503': 'No se encontró el perfil o una referencia asociada al mod.',
+  '23505': 'Ya existe un registro con los mismos datos. Revisa la información e inténtalo de nuevo.',
+  '23502': 'El servidor requiere un dato obligatorio que falta en el formulario.',
+  '23514': 'Uno de los datos no cumple las condiciones de guardado.',
+  '22P02': 'El formato de uno de los datos enviados no es válido.',
+  '22001': 'Uno de los campos excede la longitud permitida.',
+  PGRST116: 'El registro que intentas guardar no está disponible o no es accesible.',
+  PGRST204: 'La configuración de la base de datos no admite uno de los campos enviados.',
+};
+
+function getSubmissionError(error, phase) {
+  const code = typeof error?.code === 'string' && /^[a-z0-9_]+$/i.test(error.code) ? error.code : '';
+  const status = Number(error?.status);
+  const reference = [code && `Código ${code}`, status >= 400 && status <= 599 && `HTTP ${status}`].filter(Boolean).join(' · ');
+  const isNetworkError = /failed to fetch|network|timeout|timed out|connection/i.test(error?.message || '') || error?.name === 'AbortError';
+
+  let reason = SUBMISSION_ERROR_REASONS[code];
+  if (phase === 'profile' && code === '23505') reason = 'No se pudo crear el perfil porque su nombre u otro dato de registro ya está en uso.';
+  if (!reason && (status === 429 || code === 'over_request_rate_limit')) reason = 'Se recibieron demasiadas solicitudes. Espera un momento y vuelve a intentarlo.';
+  if (!reason && isNetworkError) reason = 'No se pudo conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo.';
+  if (!reason && status >= 500 && status <= 599) reason = 'El servidor devolvió un error interno al procesar el guardado. Vuelve a intentarlo en unos momentos.';
+  if (!reason && phase === 'session') reason = 'No se pudo verificar tu sesión. Vuelve a iniciar sesión.';
+  if (!reason && phase === 'profile') reason = 'No se pudo cargar o preparar tu perfil. Revisa la configuración de tu cuenta.';
+  if (!reason) reason = reference
+    ? 'El servidor no pudo guardar los datos del mod. Vuelve a intentarlo o comunica el código de error al soporte.'
+    : 'Ocurrió un error inesperado al guardar los datos del mod. Vuelve a intentarlo.';
+
+  return { message: `${reason} Tus datos siguen en el formulario.`, reference };
+}
+
 const SubirMod = ({ isOpen, onClose }) => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   
   const [loading, setLoading] = useState(false);
@@ -201,17 +235,20 @@ const SubirMod = ({ isOpen, onClose }) => {
 
   const handleSubmitForm = async (action) => {
     if (submitting.current) return;
+    const isDraft = action === 'draft';
+    const errorTitle = isDraft ? 'No se pudo guardar el borrador' : 'No se pudo publicar el mod';
     const hasTituloError = !formData.titulo.trim();
     const hasImagenError = !formData.imagen.trim();
     const hasCreadoresError = selectedCreators.length === 0;
 
     if (hasTituloError || hasImagenError || hasCreadoresError) {
+      const missingFields = [hasTituloError && 'nombre del mod', hasCreadoresError && 'al menos un creador', hasImagenError && 'imagen principal'].filter(Boolean);
       setErrors({ titulo: hasTituloError, imagen: hasImagenError, creadores: hasCreadoresError });
       setModal({ 
         isOpen: true, 
         type: 'error', 
         title: 'Campos incompletos', 
-        message: 'Asegúrate de haber ingresado un nombre, al menos un creador y la imagen principal.',
+        message: `Completa los siguientes campos (${missingFields.join(', ')}) antes de guardar. Tus datos siguen en el formulario.`,
         confirmText: 'Aceptar'
       });
       return;
@@ -219,19 +256,23 @@ const SubirMod = ({ isOpen, onClose }) => {
     
     submitting.current = true;
     setLoading(true);
+    let phase = 'session';
     try {
       const { data: { user: authenticatedUser }, error: authError } = await supabase.auth.getUser();
-      if (authError || !authenticatedUser || authenticatedUser.id !== user?.id) {
-        setModal({ isOpen: true, type: 'error', title: 'Sesión no disponible', message: 'Vuelve a iniciar sesión para publicar tu mod.', confirmText: 'Aceptar' });
+      if (authError) throw authError;
+      if (!authenticatedUser || authenticatedUser.id !== user?.id) {
+        setModal({ isOpen: true, type: 'error', title: errorTitle, message: 'La sesión ya no está disponible o la cuenta ha cambiado. Vuelve a iniciar sesión. Tus datos siguen en el formulario.', confirmText: 'Aceptar' });
         return;
       }
 
       // La sesión puede estar disponible antes de que se haya creado el perfil público.
+      phase = 'profile';
       const profile = await fetchUserProfile(authenticatedUser);
       if (savedSubmission.current && savedSubmission.current.ownerId !== authenticatedUser.id) {
-        setModal({ isOpen: true, type: 'error', title: 'La cuenta ha cambiado', message: 'Abre un nuevo formulario para publicar con esta cuenta.', confirmText: 'Aceptar' });
+        setModal({ isOpen: true, type: 'error', title: errorTitle, message: 'La cuenta ha cambiado desde que se guardó el mod. Abre un nuevo formulario para publicar con esta cuenta.', confirmText: 'Aceptar' });
         return;
       }
+      phase = 'save';
       let finalEstado;
       
       if (profile.role === 'admin') {
@@ -272,14 +313,19 @@ const SubirMod = ({ isOpen, onClose }) => {
       }
       setHasChanges(false);
 
-      const isDraft = action === 'draft';
+      if (isDraft) {
+        closeModal();
+        showToast('Borrador guardado correctamente.', 'success');
+        onClose?.();
+        return;
+      }
       const isPublished = finalEstado === 'aceptado';
 
       setModal({
         isOpen: true,
         type: 'success',
-        title: isDraft ? '¡Borrador guardado!' : (finalEstado === 'revision' ? '¡Enviado a revisión!' : '¡Publicación aceptada!'),
-        message: isDraft ? 'Tu contenido se ha guardado como borrador.' : (finalEstado === 'revision' ? 'Tu mod está en revisión por los administradores.' : 'Tu contenido ha sido aceptado y publicado.'),
+        title: finalEstado === 'revision' ? '¡Enviado a revisión!' : '¡Publicación aceptada!',
+        message: finalEstado === 'revision' ? 'Tu mod está en revisión por los administradores.' : 'Tu contenido ha sido aceptado y publicado.',
         showCancel: true,
         confirmText: 'Ver contenido',
         cancelText: profile.role === 'admin' ? 'Ir al panel' : 'Ir a mis mods',
@@ -307,12 +353,8 @@ const SubirMod = ({ isOpen, onClose }) => {
       });
     } catch (error) { 
       console.error('Error al guardar el mod:', error);
-      const message = error?.code === '42501'
-        ? 'Tu cuenta no tiene los permisos necesarios para guardar este mod. Vuelve a iniciar sesión e inténtalo de nuevo.'
-        : error?.code === '23503' || error?.code === '23505'
-          ? 'No se pudo asociar el mod a tu perfil. Abre tu configuración de perfil y vuelve a intentarlo.'
-          : 'No se pudo guardar el mod. Verifica tu conexión y vuelve a intentarlo. Los datos siguen en el formulario.';
-      setModal({ isOpen: true, type: 'error', title: 'Error al guardar', message, confirmText: 'Aceptar' });
+      const { message, reference } = getSubmissionError(error, phase);
+      setModal({ isOpen: true, type: 'error', title: errorTitle, message, reference, confirmText: 'Aceptar' });
     } finally { 
       submitting.current = false;
       setLoading(false); 
@@ -619,6 +661,7 @@ const SubirMod = ({ isOpen, onClose }) => {
                 <div className="flex-1">
                   <h3 className="text-lg font-black text-gray-900 dark:text-white mb-1">{modal.title}</h3>
                   <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{modal.message}</p>
+                  {modal.reference && <p translate="no" className="mt-2 break-all font-mono text-xs text-gray-500 dark:text-gray-400">{modal.reference}</p>}
                 </div>
               </div>
 
