@@ -1,7 +1,6 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import { useVisibleViewport } from '../hooks/useVisibleViewport';
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Save, Plus, Trash2, Image as ImageIcon, Tag, User, CheckCircle, X, ChevronRight, ChevronLeft, AlertTriangle, PlayCircle, FileText, Upload, Globe, Eye, Sparkles, Gamepad2, Edit3 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { createContent, updateContent } from '../services/api';
@@ -62,7 +61,6 @@ function getSubmissionError(error, phase) {
 const SubirMod = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const navigate = useNavigate();
   
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
@@ -77,10 +75,8 @@ const SubirMod = ({ isOpen, onClose }) => {
     creadores: false
   });
 
-  // --- MODAL CONFIRMACIONES ---
-  const [modal, setModal] = useState({
-    isOpen: false, type: 'success', title: '', message: '', showCancel: false, confirmText: 'Aceptar', cancelText: 'Cancelar', onConfirm: null, onCancel: null, secondaryText: '', onSecondary: null
-  });
+  // --- MODAL DE ERRORES ---
+  const [modal, setModal] = useState({ isOpen: false, title: '', message: '', reference: '' });
   const closeModal = () => setModal(prev => ({ ...prev, isOpen: false }));
   const [confirmLeaving, setConfirmLeaving] = useState(false);
 
@@ -90,7 +86,6 @@ const SubirMod = ({ isOpen, onClose }) => {
     descripcion: '',
     tipo: 'complemento',
     imagen: '',
-    estado: 'borrador',
     visibilidad: 'publico',
     tags: [],
     galeria: [], 
@@ -159,7 +154,6 @@ const SubirMod = ({ isOpen, onClose }) => {
         descripcion: '',
         tipo: 'complemento',
         imagen: '',
-        estado: 'borrador',
         visibilidad: 'publico',
         tags: [],
         galeria: [],
@@ -246,10 +240,8 @@ const SubirMod = ({ isOpen, onClose }) => {
       setErrors({ titulo: hasTituloError, imagen: hasImagenError, creadores: hasCreadoresError });
       setModal({ 
         isOpen: true, 
-        type: 'error', 
         title: 'Campos incompletos', 
-        message: `Completa los siguientes campos (${missingFields.join(', ')}) antes de guardar. Tus datos siguen en el formulario.`,
-        confirmText: 'Aceptar'
+        message: `Completa los siguientes campos (${missingFields.join(', ')}) antes de guardar. Tus datos siguen en el formulario.`
       });
       return;
     }
@@ -261,7 +253,7 @@ const SubirMod = ({ isOpen, onClose }) => {
       const { data: { user: authenticatedUser }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (!authenticatedUser || authenticatedUser.id !== user?.id) {
-        setModal({ isOpen: true, type: 'error', title: errorTitle, message: 'La sesión ya no está disponible o la cuenta ha cambiado. Vuelve a iniciar sesión. Tus datos siguen en el formulario.', confirmText: 'Aceptar' });
+        setModal({ isOpen: true, title: errorTitle, message: 'La sesión ya no está disponible o la cuenta ha cambiado. Vuelve a iniciar sesión. Tus datos siguen en el formulario.' });
         return;
       }
 
@@ -269,21 +261,12 @@ const SubirMod = ({ isOpen, onClose }) => {
       phase = 'profile';
       const profile = await fetchUserProfile(authenticatedUser);
       if (savedSubmission.current && savedSubmission.current.ownerId !== authenticatedUser.id) {
-        setModal({ isOpen: true, type: 'error', title: errorTitle, message: 'La cuenta ha cambiado desde que se guardó el mod. Abre un nuevo formulario para publicar con esta cuenta.', confirmText: 'Aceptar' });
+        setModal({ isOpen: true, title: errorTitle, message: 'La cuenta ha cambiado desde que se guardó el mod. Abre un nuevo formulario para publicar con esta cuenta.' });
         return;
       }
       phase = 'save';
-      let finalEstado;
-      
-      if (profile.role === 'admin') {
-        if (action === 'draft') finalEstado = 'borrador';
-        else if (action === 'publish') finalEstado = 'aceptado';
-        else finalEstado = formData.estado || 'revision';
-      } else {
-        if (action === 'draft') finalEstado = 'borrador';
-        else if (formData.visibilidad === 'privado') finalEstado = 'aceptado';
-        else finalEstado = 'revision';
-      }
+      const finalEstado = isDraft ? 'borrador'
+        : profile.role === 'admin' || formData.visibilidad === 'privado' ? 'aceptado' : 'revision';
 
       const processedDescargas = formData.descargas
         .filter(d => d.url?.trim())
@@ -313,48 +296,19 @@ const SubirMod = ({ isOpen, onClose }) => {
       }
       setHasChanges(false);
 
-      if (isDraft) {
-        closeModal();
-        showToast('Borrador guardado correctamente.', 'success');
-        onClose?.();
-        return;
-      }
-      const isPublished = finalEstado === 'aceptado';
+      let message = 'Mod publicado correctamente.';
+      if (finalEstado === 'borrador') message = 'Borrador guardado correctamente.';
+      else if (finalEstado === 'revision') message = 'Mod enviado a revisión correctamente.';
+      else if (formData.visibilidad === 'privado') message = 'Mod privado guardado correctamente.';
+      else if (formData.visibilidad === 'no-listado') message = 'Mod no listado publicado correctamente.';
 
-      setModal({
-        isOpen: true,
-        type: 'success',
-        title: finalEstado === 'revision' ? '¡Enviado a revisión!' : '¡Publicación aceptada!',
-        message: finalEstado === 'revision' ? 'Tu mod está en revisión por los administradores.' : 'Tu contenido ha sido aceptado y publicado.',
-        showCancel: true,
-        confirmText: 'Ver contenido',
-        cancelText: profile.role === 'admin' ? 'Ir al panel' : 'Ir a mis mods',
-        secondaryText: isPublished ? 'Guardar como borrador' : '',
-        onConfirm: () => {
-          closeModal();
-          // La inserción fue confirmada por Supabase.
-          if (contentId) {
-            navigate(`/view/${contentId}`);
-          }
-          if (onClose) onClose();
-        },
-        onCancel: () => {
-          closeModal();
-          // Esperar un momento para asegurar que el contenido se procesó correctamente
-          setTimeout(() => {
-            navigate(profile.role === 'admin' ? '/admin' : '/mis-mods');
-            if (onClose) onClose();
-          }, 500);
-        },
-        onSecondary: isPublished ? () => {
-          closeModal();
-          handleSubmitForm('draft');
-        } : null
-      });
+      closeModal();
+      showToast(message, finalEstado === 'revision' ? 'info' : 'success');
+      onClose?.();
     } catch (error) { 
       console.error('Error al guardar el mod:', error);
       const { message, reference } = getSubmissionError(error, phase);
-      setModal({ isOpen: true, type: 'error', title: errorTitle, message, reference, confirmText: 'Aceptar' });
+      setModal({ isOpen: true, title: errorTitle, message, reference });
     } finally { 
       submitting.current = false;
       setLoading(false); 
@@ -646,17 +600,8 @@ const SubirMod = ({ isOpen, onClose }) => {
             <div className="p-6">
               {/* Icono y Título */}
               <div className="flex items-start gap-4 mb-4">
-                <div className={clsx(
-                  "p-3 rounded-xl shrink-0",
-                  modal.type === 'success' ? "bg-green-100 dark:bg-green-900/30" :
-                  modal.type === 'error' ? "bg-red-100 dark:bg-red-900/30" :
-                  modal.type === 'warning' ? "bg-yellow-100 dark:bg-yellow-900/30" :
-                  "bg-blue-100 dark:bg-blue-900/30"
-                )}>
-                  {modal.type === 'success' && <CheckCircle size={24} className="text-green-500" />}
-                  {modal.type === 'error' && <AlertTriangle size={24} className="text-red-500" />}
-                  {modal.type === 'warning' && <AlertTriangle size={24} className="text-yellow-500" />}
-                  {modal.type === 'info' && <Info size={24} className="text-blue-500" />}
+                <div className="p-3 rounded-xl shrink-0 bg-red-100 dark:bg-red-900/30">
+                  <AlertTriangle size={24} className="text-red-500" />
                 </div>
                 <div className="flex-1">
                   <h3 className="text-lg font-black text-gray-900 dark:text-white mb-1">{modal.title}</h3>
@@ -665,43 +610,14 @@ const SubirMod = ({ isOpen, onClose }) => {
                 </div>
               </div>
 
-              {/* Botones */}
-              <div className={clsx(
-                "flex gap-2 mt-6",
-                modal.secondaryText ? "flex-col" : "flex"
-              )}>
-                {modal.secondaryText && (
-                  <button 
-                    onClick={modal.onSecondary || closeModal}
-                    className="w-full px-4 py-2.5 bg-primary-50 dark:bg-primary-950/20 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-800 rounded-xl text-xs font-bold hover:bg-primary-100 dark:hover:bg-primary-950/40 transition-colors"
-                  >
-                    {modal.secondaryText}
-                  </button>
-                )}
+              <div className="mt-6">
                 <button 
-                  onClick={modal.onConfirm || closeModal}
-                  className={clsx(
-                    "px-4 py-2.5 rounded-xl text-white text-xs font-bold transition-colors",
-                    modal.secondaryText ? "w-full" : "flex-1",
-                    modal.type === 'success' ? "bg-green-600 hover:bg-green-700" :
-                    modal.type === 'error' ? "bg-red-600 hover:bg-red-700" :
-                    modal.type === 'warning' ? "bg-yellow-600 hover:bg-yellow-700" :
-                    "bg-primary-600 hover:bg-primary-700"
-                  )}
+                  type="button"
+                  onClick={closeModal}
+                  className="w-full px-4 py-2.5 rounded-xl text-white text-xs font-bold bg-red-600 hover:bg-red-700 transition-colors"
                 >
-                  {modal.confirmText}
+                  Aceptar
                 </button>
-                {modal.showCancel && (
-                  <button 
-                    onClick={modal.onCancel || closeModal}
-                    className={clsx(
-                      "px-4 py-2.5 bg-gray-100 dark:bg-[#1D1F23] text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors",
-                      modal.secondaryText ? "w-full" : "flex-1"
-                    )}
-                  >
-                    {modal.cancelText}
-                  </button>
-                )}
               </div>
             </div>
           </div>
