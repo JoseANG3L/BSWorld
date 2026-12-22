@@ -1,13 +1,12 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import { useVisibleViewport } from '../hooks/useVisibleViewport';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Save, Plus, Trash2, Image as ImageIcon, Tag, User, CheckCircle, X, ChevronRight, ChevronLeft, AlertTriangle, PlayCircle, FileText, Upload, Globe, Eye, Sparkles, Gamepad2, Edit3 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { 
-  createContent
-} from '../services/api';
+import { createContent, updateContent } from '../services/api';
 import { supabase } from '../services/supabaseClient';
+import { fetchUserProfile } from '../services/authProfile';
 import { useAuth } from '../context/AuthContext';
 import SimpleEditor from "../components/SimpleEditor";
 import AvatarRenderer from '../components/AvatarRenderer';
@@ -32,6 +31,8 @@ const SubirMod = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   
   const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
+  const savedSubmission = useRef(null);
   const [currentStep, setCurrentStep] = useState(0);
   const visibleViewport = useVisibleViewport(isOpen);
 
@@ -57,7 +58,6 @@ const SubirMod = ({ isOpen, onClose }) => {
     imagen: '',
     estado: 'borrador',
     visibilidad: 'publico',
-    aporte: user?.id || '', 
     tags: [],
     galeria: [], 
     descargas: [{ presetLabel: DEFAULT_DOWNLOAD_LABEL, label: DEFAULT_DOWNLOAD_LABEL, url: '' }]
@@ -127,12 +127,12 @@ const SubirMod = ({ isOpen, onClose }) => {
         imagen: '',
         estado: 'borrador',
         visibilidad: 'publico',
-        aporte: user?.id || '',
         tags: [],
         galeria: [],
         descargas: []
       });
       setHasChanges(false);
+      savedSubmission.current = null;
       setConfirmLeaving(false);
       setSelectedCreators([]);
       setErrors({ titulo: false, imagen: false, creadores: false });
@@ -200,6 +200,7 @@ const SubirMod = ({ isOpen, onClose }) => {
   };
 
   const handleSubmitForm = async (action) => {
+    if (submitting.current) return;
     const hasTituloError = !formData.titulo.trim();
     const hasImagenError = !formData.imagen.trim();
     const hasCreadoresError = selectedCreators.length === 0;
@@ -210,16 +211,30 @@ const SubirMod = ({ isOpen, onClose }) => {
         isOpen: true, 
         type: 'error', 
         title: 'Campos incompletos', 
-        message: 'Asegúrate de haber ingresado un nombre, al menos un creador y la imagen principal.' 
+        message: 'Asegúrate de haber ingresado un nombre, al menos un creador y la imagen principal.',
+        confirmText: 'Aceptar'
       });
       return;
     }
     
+    submitting.current = true;
     setLoading(true);
     try {
+      const { data: { user: authenticatedUser }, error: authError } = await supabase.auth.getUser();
+      if (authError || !authenticatedUser || authenticatedUser.id !== user?.id) {
+        setModal({ isOpen: true, type: 'error', title: 'Sesión no disponible', message: 'Vuelve a iniciar sesión para publicar tu mod.', confirmText: 'Aceptar' });
+        return;
+      }
+
+      // La sesión puede estar disponible antes de que se haya creado el perfil público.
+      const profile = await fetchUserProfile(authenticatedUser);
+      if (savedSubmission.current && savedSubmission.current.ownerId !== authenticatedUser.id) {
+        setModal({ isOpen: true, type: 'error', title: 'La cuenta ha cambiado', message: 'Abre un nuevo formulario para publicar con esta cuenta.', confirmText: 'Aceptar' });
+        return;
+      }
       let finalEstado;
       
-      if (user.role === 'admin') {
+      if (profile.role === 'admin') {
         if (action === 'draft') finalEstado = 'borrador';
         else if (action === 'publish') finalEstado = 'aceptado';
         else finalEstado = formData.estado || 'revision';
@@ -230,8 +245,8 @@ const SubirMod = ({ isOpen, onClose }) => {
       }
 
       const processedDescargas = formData.descargas
-        .filter(d => d.url !== '')
-        .map((d) => ({ label: d.nombre, url: d.url }));
+        .filter(d => d.url?.trim())
+        .map(d => ({ id: d.id, label: (d.label ?? d.nombre ?? DEFAULT_DOWNLOAD_LABEL).trim() || DEFAULT_DOWNLOAD_LABEL, url: d.url.trim(), count: 0 }));
 
       const payload = {
         titulo: formData.titulo,
@@ -243,67 +258,22 @@ const SubirMod = ({ isOpen, onClose }) => {
         creadores: selectedCreators.map(c => ({ nombre: c.nombre, uid: c.uid || null })),
         tags: [formData.tipo, ...formData.tags],
         descargas: processedDescargas,
-        aporte: formData.aporte, 
+        aporte: authenticatedUser.id,
         estado: finalEstado,
         visibilidad: formData.visibilidad
       };
 
-      let result = await createContent(payload, false);
-      const contentId = result?.id || result;
+      let contentId = savedSubmission.current?.id;
+      if (contentId) {
+        await updateContent(contentId, payload);
+      } else {
+        contentId = await createContent(payload);
+        savedSubmission.current = { id: contentId, ownerId: authenticatedUser.id };
+      }
       setHasChanges(false);
 
       const isDraft = action === 'draft';
       const isPublished = finalEstado === 'aceptado';
-
-      // Esperar y verificar que el contenido existe en Supabase
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      
-      // Verificar que el contenido existe antes de mostrar el modal
-      let contentExists = false;
-      let retryCount = 0;
-      const maxRetries = 3;
-      
-      while (!contentExists && retryCount < maxRetries) {
-        try {
-          const { data: checkContent } = await supabase
-            .from('content')
-            .select('id')
-            .eq('id', contentId)
-            .single();
-          
-          if (checkContent) {
-            contentExists = true;
-          } else {
-            retryCount++;
-            if (retryCount < maxRetries) {
-              await new Promise(resolve => setTimeout(resolve, 1000));
-            }
-          }
-        } catch {
-          retryCount++;
-          if (retryCount < maxRetries) {
-            await new Promise(resolve => setTimeout(resolve, 1000));
-          }
-        }
-      }
-
-      if (!contentExists) {
-        setLoading(false);
-        setModal({
-          isOpen: true,
-          type: 'error',
-          title: 'Error de sincronización',
-          message: 'El contenido se guardó pero aún no está disponible. Por favor, espera unos segundos y verifica en "Mis mods".',
-          showCancel: false,
-          confirmText: 'Ir a mis mods',
-          onConfirm: () => {
-            closeModal();
-            navigate(user.role === 'admin' ? '/admin' : '/mis-mods');
-            if (onClose) onClose();
-          }
-        });
-        return;
-      }
 
       setModal({
         isOpen: true,
@@ -312,11 +282,11 @@ const SubirMod = ({ isOpen, onClose }) => {
         message: isDraft ? 'Tu contenido se ha guardado como borrador.' : (finalEstado === 'revision' ? 'Tu mod está en revisión por los administradores.' : 'Tu contenido ha sido aceptado y publicado.'),
         showCancel: true,
         confirmText: 'Ver contenido',
-        cancelText: user.role === 'admin' ? 'Ir al panel' : 'Ir a mis mods',
+        cancelText: profile.role === 'admin' ? 'Ir al panel' : 'Ir a mis mods',
         secondaryText: isPublished ? 'Guardar como borrador' : '',
         onConfirm: () => {
           closeModal();
-          // Navegar directamente sin esperar más, ya verificamos que existe
+          // La inserción fue confirmada por Supabase.
           if (contentId) {
             navigate(`/view/${contentId}`);
           }
@@ -326,7 +296,7 @@ const SubirMod = ({ isOpen, onClose }) => {
           closeModal();
           // Esperar un momento para asegurar que el contenido se procesó correctamente
           setTimeout(() => {
-            navigate(user.role === 'admin' ? '/admin' : '/mis-mods');
+            navigate(profile.role === 'admin' ? '/admin' : '/mis-mods');
             if (onClose) onClose();
           }, 500);
         },
@@ -336,9 +306,15 @@ const SubirMod = ({ isOpen, onClose }) => {
         } : null
       });
     } catch (error) { 
-      console.error(error); 
-      setModal({ isOpen: true, type: 'error', title: 'Error', message: 'No se pudo procesar la solicitud.' }); 
+      console.error('Error al guardar el mod:', error);
+      const message = error?.code === '42501'
+        ? 'Tu cuenta no tiene los permisos necesarios para guardar este mod. Vuelve a iniciar sesión e inténtalo de nuevo.'
+        : error?.code === '23503' || error?.code === '23505'
+          ? 'No se pudo asociar el mod a tu perfil. Abre tu configuración de perfil y vuelve a intentarlo.'
+          : 'No se pudo guardar el mod. Verifica tu conexión y vuelve a intentarlo. Los datos siguen en el formulario.';
+      setModal({ isOpen: true, type: 'error', title: 'Error al guardar', message, confirmText: 'Aceptar' });
     } finally { 
+      submitting.current = false;
       setLoading(false); 
     }
   };

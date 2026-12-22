@@ -97,7 +97,7 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/login-page" element={<LoginPage />} />
             <Route path={PASSWORD_RECOVERY_PATH} element={<RecuperarContrasena />} />
-            <Route path="/subir" element={<SubirModPage />} />
+            <Route path="/subir" element={<ProtectedRoute><SubirModPage /></ProtectedRoute>} />
 
             {/* RUTAS ENVUELTAS EN EL LAYOUT (Llevan Sidebar y Header) */}
             <Route path="/" element={<Layout toggleTheme={toggleTheme} isDarkMode={isDarkMode} />}>

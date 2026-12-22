@@ -488,23 +488,16 @@ export const createContent = async (data, isUserSubmission = false) => {
   if (finalStatus === 'revision' || finalStatus === 'pending') {
     const uploaderUid = data.aporte?.uid || data.aporte;
     if (uploaderUid) {
-      await createStatusNotification(
-        uploaderUid,
-        newId,
-        data.titulo,
-        data.imagen,
-        data.tipo,
-        finalStatus
-      );
-      
-      // Notificar a los administradores sobre el contenido pendiente de revisión
-      await createAdminReviewNotification(
-        newId,
-        data.titulo,
-        data.imagen,
-        data.tipo,
-        uploaderUid
-      );
+      // El mod ya está guardado. Un fallo en los avisos no debe provocar otro envío.
+      const notifications = await Promise.allSettled([
+        createStatusNotification(uploaderUid, newId, data.titulo, data.imagen, data.tipo, finalStatus),
+        createAdminReviewNotification(newId, data.titulo, data.imagen, data.tipo, uploaderUid)
+      ]);
+      for (const notification of notifications) {
+        if (notification.status === 'rejected') {
+          console.error('No se pudo enviar una notificación del mod guardado:', notification.reason);
+        }
+      }
     }
   }
   
