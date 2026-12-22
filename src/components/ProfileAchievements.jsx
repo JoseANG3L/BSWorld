@@ -1,4 +1,4 @@
-import { BadgeCheck, Check, Download, Eye, Gamepad2, Heart, LibraryBig, Lock, Trophy, Users } from 'lucide-react';
+import { BadgeCheck, Check, Download, Eye, Gamepad2, Heart, Layers3, LibraryBig, Lock, MessageCircle, Trophy, UserPlus, Users } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Placeholder, PlaceholderGroup } from './Placeholder';
 
@@ -10,6 +10,9 @@ const METRIC_ICONS = {
   views: Eye,
   likes: Heart,
   followers: Users,
+  following: UserPlus,
+  comments: MessageCircle,
+  collection_mods: Layers3,
 };
 
 const TIER_STYLES = {

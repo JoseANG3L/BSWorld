@@ -88,6 +88,7 @@ const ProfileContent = ({ username, currentUser }) => {
   const [followCounts, setFollowCounts] = useVisitState('profile-follow-counts', null);
   const [followListMode, setFollowListMode] = useState(null);
   const [followersListRevision, setFollowersListRevision] = useState(0);
+  const [followingRevision, setFollowingRevision] = useState(0);
   const followCountsRequest = useRef(0);
   const profileId = profile?.uid;
   const collectionsVersion = useSyncExternalStore(subscribeCollectionRevision, collectionRevision);
@@ -201,7 +202,7 @@ const ProfileContent = ({ username, currentUser }) => {
     return currentUser.id === profile.uid || currentUser.username?.toLowerCase() === username?.toLowerCase();
   }, [currentUser, profile, username]);
 
-  const achievements = useProfileAchievements(profileId, isOwnProfile, `${collectionsVersion}:${collectionEngagementVersion}:${followersListRevision}`);
+  const achievements = useProfileAchievements(profileId, isOwnProfile, `${collectionsVersion}:${collectionEngagementVersion}:${followersListRevision}:${followingRevision}`);
 
   const handleFollowChange = (following, targetUserId = profileId) => {
     const metric = targetUserId === profileId ? 'followers' : isOwnProfile ? 'following' : null;
@@ -212,6 +213,7 @@ const ProfileContent = ({ username, currentUser }) => {
       [metric]: Math.max(0, previous[metric] + (following ? 1 : -1))
     });
     if (metric === 'followers') setFollowersListRevision(previous => previous + 1);
+    else setFollowingRevision(previous => previous + 1);
     return refreshFollowCounts();
   };
 
