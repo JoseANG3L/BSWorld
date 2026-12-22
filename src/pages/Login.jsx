@@ -19,10 +19,12 @@ const AVATAR_COLORS = [
 const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oauthReturnTo }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, signup, signInWithProvider } = useAuth();
+  const { login, signup, signInWithProvider, requestPasswordReset } = useAuth();
   const { showToast } = useToast();
 
   const [isRegistering, setIsRegistering] = useState(initialRegister);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [recoverySent, setRecoverySent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -65,6 +67,8 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
     }
 
     setError("");
+    setIsRecovering(false);
+    setRecoverySent(false);
     setFormData({
       email: '',
       password: '',
@@ -88,12 +92,26 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
     }
   };
 
+  const changeRecoveryMode = recovering => {
+    setIsRecovering(recovering);
+    setRecoverySent(false);
+    setError('');
+    setShowPassword(false);
+    setFormData(previous => ({ ...previous, password: '', confirmPassword: '' }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError("");
     setLoading(true);
 
     try {
+      if (isRecovering) {
+        await requestPasswordReset(formData.email);
+        setRecoverySent(true);
+        return;
+      }
       if (isRegistering) {
         if (formData.password !== formData.confirmPassword) {
           throw { code: 'password-mismatch' };
@@ -121,6 +139,11 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
         navigate("/");
       }
     } catch (err) {
+      if (isRecovering) {
+        setError(err.status === 429 ? 'Has solicitado demasiados correos. Espera unos minutos antes de volver a intentarlo.'
+          : 'No se pudo enviar la solicitud de recuperación. Inténtalo de nuevo.');
+        return;
+      }
       console.error(err);
       let msg = "Ocurrió un error inesperado.";
       
@@ -168,7 +191,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
   return createPortal(
     <dialog
       ref={dialogRef}
-      aria-label={isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
+      aria-label={isRecovering ? 'Recuperar contraseña' : isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
       onCancel={event => { event.preventDefault(); handleClose(); }}
       className="fixed inset-0 m-0 flex h-dvh w-full max-h-none max-w-none flex-col overflow-x-hidden overflow-y-auto border-0 bg-gray-50 p-0 dark:bg-dark-bg dark:text-white animate-fade-in"
       style={{ animationDuration: '200ms' }}
@@ -200,10 +223,10 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
           
           <div className="relative z-10 space-y-4 max-w-lg">
             <h1 className="text-4xl lg:text-5xl font-extrabold leading-tight">
-              {isRegistering ? "Sé parte de algo grande" : "¡Qué bueno verte de nuevo!"}
+              {isRecovering ? 'Recupera el acceso a tu cuenta' : isRegistering ? "Sé parte de algo grande" : "¡Qué bueno verte de nuevo!"}
             </h1>
             <p className="text-white/90 text-base leading-relaxed">
-              {isRegistering 
+              {isRecovering ? 'Solicita un enlace para establecer una nueva contraseña.' : isRegistering
                 ? "Regístrate para interactuar con la comunidad, subir tus propios proyectos y personalizar tu perfil al máximo." 
                 : "Inicia sesión para volver a tu panel de administración, revisar tus mods cargados y recibir notificaciones de moderación."}
             </p>
@@ -220,22 +243,22 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
 
             <div className="text-center md:text-left mb-6">
               <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                {isRegistering ? "Crear Cuenta" : "Iniciar Sesión"}
+                {isRecovering ? 'Recuperar contraseña' : isRegistering ? "Crear Cuenta" : "Iniciar Sesión"}
               </h2>
               <p className="text-gray-500 dark:text-gray-400 text-sm">
-                {isRegistering ? "Únete a la gran comunidad de mods" : "Ingresa tus datos para continuar"}
+                {isRecovering ? 'Ingresa el correo de tu cuenta.' : isRegistering ? "Únete a la gran comunidad de mods" : "Ingresa tus datos para continuar"}
               </p>
             </div>
 
             {error && (
-              <div className="mb-5 p-3.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-300 text-sm rounded-xl flex items-center gap-3">
+              <div role="alert" className="mb-5 p-3.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-300 text-sm rounded-xl flex items-center gap-3">
                 <AlertCircle size={18} className="shrink-0" /> 
                 <span className="font-medium">{error}</span>
               </div>
             )}
 
             {/* LOGIN SOCIAL */}
-            <div className="space-y-2.5 mb-5">
+            {!isRecovering && <div className="space-y-2.5 mb-5">
               <button 
                 type="button"
                 disabled={loading}
@@ -269,12 +292,17 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                 <span className="flex-shrink mx-3 text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider">O mediante correo</span>
                 <div className="flex-grow border-t border-gray-200 dark:border-gray-800"></div>
               </div>
-            </div>
+            </div>}
 
             {/* FORMULARIO */}
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+            {isRecovering && recoverySent ? (
+              <div role="status" className="space-y-2 rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-800 dark:border-primary-800 dark:bg-primary-500/10 dark:text-primary-200">
+                <p className="font-semibold">Revisa tu correo electrónico.</p>
+                <p>Si hay una cuenta asociada a ese correo, recibirás un enlace para establecer una nueva contraseña.</p>
+              </div>
+            ) : <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
               
-              {isRegistering && (
+              {isRegistering && !isRecovering && (
                 <div className="relative group">
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={18} />
                   <input 
@@ -288,19 +316,20 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
               <div className="relative group">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={18} />
                 <input 
-                  type="email" name="email" placeholder="Correo electrónico" required
+                  type="email" name="email" placeholder="Correo electrónico" required autoComplete="email"
                   value={formData.email} onChange={handleChange}
                   className="w-full pl-11 pr-4 py-3 rounded-xl dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
                 />
               </div>
 
-              <div className="relative group">
+              {!isRecovering && <div className="relative group">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={18} />
                 <input 
                   type={showPassword ? "text" : "password"} 
                   name="password" 
                   placeholder="Contraseña" 
                   required
+                  autoComplete={isRegistering ? 'new-password' : 'current-password'}
                   value={formData.password} 
                   onChange={handleChange}
                   className="w-full pl-11 pr-11 py-3 rounded-xl dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
@@ -312,9 +341,9 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
-              </div>
+              </div>}
 
-              {isRegistering && (
+              {isRegistering && !isRecovering && (
                 <div className="relative group">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={18} />
                   <input 
@@ -322,6 +351,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                     name="confirmPassword" 
                     placeholder="Confirmar contraseña" 
                     required
+                    autoComplete="new-password"
                     value={formData.confirmPassword} 
                     onChange={handleChange}
                     className="w-full pl-11 pr-11 py-3 rounded-xl dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
@@ -336,11 +366,17 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                 </div>
               )}
 
+              {!isRegistering && !isRecovering && (
+                <button type="button" disabled={loading} onClick={() => changeRecoveryMode(true)} className="self-end text-sm font-semibold text-primary-600 hover:underline disabled:opacity-50 dark:text-primary-400">
+                  No recuerdo mi contraseña
+                </button>
+              )}
+
               <button 
                 type="submit" 
                 disabled={loading}
                 aria-busy={loading}
-                aria-label={loading ? (isRegistering ? 'Creando cuenta' : 'Iniciando sesión') : undefined}
+                aria-label={loading ? (isRecovering ? 'Enviando solicitud de recuperación' : isRegistering ? 'Creando cuenta' : 'Iniciando sesión') : undefined}
                 className={clsx(
                   "mt-2 w-full py-3 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all",
                   loading 
@@ -350,12 +386,16 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                       : "bg-primary-600 hover:bg-primary-700 shadow-primary-600/10"
                 )}
               >
-                {loading ? <InlinePlaceholder size={18} width={110} /> : (isRegistering ? "Crear Cuenta" : "Iniciar Sesión")}
+                {loading ? <InlinePlaceholder size={18} width={110} /> : (isRecovering ? 'Enviar enlace de recuperación' : isRegistering ? "Crear Cuenta" : "Iniciar Sesión")}
                 {!loading && <ArrowRight size={18} />}
               </button>
-            </form>
+            </form>}
 
-            <div className="mt-6 pt-4 pb-4 border-t border-gray-100 dark:border-gray-800 text-center">
+            {isRecovering ? (
+              <button type="button" disabled={loading} onClick={() => changeRecoveryMode(false)} className="mt-6 w-full rounded-xl py-3 text-sm font-bold text-primary-600 hover:underline disabled:opacity-50 dark:text-primary-400">
+                Volver a iniciar sesión
+              </button>
+            ) : <div className="mt-6 pt-4 pb-4 border-t border-gray-100 dark:border-gray-800 text-center">
               <p className="text-gray-500 dark:text-gray-400 text-xs mb-1">
                 {isRegistering ? "¿Ya eres parte del equipo?" : "¿Aún no tienes cuenta?"}
               </p>
@@ -374,7 +414,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
               >
                 {isRegistering ? "Inicia Sesión" : "Regístrate Ahora"}
               </button>
-            </div>
+            </div>}
 
           </div>
         </div>

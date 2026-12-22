@@ -1,6 +1,7 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthProvider';
+import { useAuth } from './context/AuthContext';
 
 // Componentes
 import Layout from './components/Layout';
@@ -8,6 +9,7 @@ import HistoryScroll from './components/HistoryScroll';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ToastProvider } from './components/Toast';
 import { FEATURES } from './config/features';
+import { PASSWORD_RECOVERY_PATH } from './config/authRoutes';
 import { restoreSavedTranslation } from './services/siteTranslation';
 
 // Componente de carga único de la app
@@ -16,6 +18,7 @@ import { PageSkeleton } from './components/LoadingSkeletons';
 // Lazy loading de páginas
 const Inicio = lazy(() => import('./pages/Inicio'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RecuperarContrasena = lazy(() => import('./pages/RecuperarContrasena'));
 const AcercaDe = lazy(() => import('./pages/AcercaDe'));
 const Contacto = lazy(() => import('./pages/Contacto'));
 const Mods = lazy(() => import('./pages/Mods'));
@@ -45,6 +48,13 @@ const Terminos = lazy(() => import('./pages/Terminos'));
 const Privacidad = lazy(() => import('./pages/Privacidad'));
 const Cookies = lazy(() => import('./pages/Cookies'));
 const Licencias = lazy(() => import('./pages/Licencias'));
+
+function PasswordRecoveryRedirect() {
+  const { passwordRecovery } = useAuth();
+  const { pathname } = useLocation();
+  return passwordRecovery && pathname !== PASSWORD_RECOVERY_PATH
+    ? <Navigate to={PASSWORD_RECOVERY_PATH} replace /> : null;
+}
 
 function App() {
   useEffect(restoreSavedTranslation, []);
@@ -81,10 +91,12 @@ function App() {
       <BrowserRouter>
         <Suspense fallback={<PageSkeleton fullscreen label="Cargando página" />}>
           <HistoryScroll />
+          <PasswordRecoveryRedirect />
           <Routes>
             {/* RUTAS INDEPENDIENTES: Fuera del Layout principal */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/login-page" element={<LoginPage />} />
+            <Route path={PASSWORD_RECOVERY_PATH} element={<RecuperarContrasena />} />
             <Route path="/subir" element={<SubirModPage />} />
 
             {/* RUTAS ENVUELTAS EN EL LAYOUT (Llevan Sidebar y Header) */}

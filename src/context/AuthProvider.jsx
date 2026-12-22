@@ -1,10 +1,42 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AuthContext, NotificationsContext } from "./AuthContext";
-import { supabase } from "../services/supabaseClient";
+import { initialRecoveryCallback, initialRecoveryLink, supabase, takeInitialRecoveryUser } from "../services/supabaseClient";
 import { getUnreadNotificationsCount, invalidateNotificationsCache } from "../services/api";
 import { fetchUserProfile, registerUser } from '../services/authProfile';
+import { PASSWORD_RECOVERY_PATH } from '../config/authRoutes';
 
 const oauthReturnKey = 'bsworld.oauthReturnTo';
+const recoveryKey = 'bsworld.passwordRecovery';
+let openedRecoveryLink = initialRecoveryLink;
+
+function readPasswordRecovery() {
+  try {
+    if (initialRecoveryCallback) {
+      sessionStorage.removeItem(recoveryKey);
+      return null;
+    }
+    return JSON.parse(sessionStorage.getItem(recoveryKey) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function storePasswordRecovery(recovery) {
+  try {
+    if (recovery) sessionStorage.setItem(recoveryKey, JSON.stringify(recovery));
+    else sessionStorage.removeItem(recoveryKey);
+  } catch { /* A recovery session can still be used until the tab is reloaded. */ }
+}
+
+function matchesRecovery(recovery, authUser) {
+  return Boolean(recovery && authUser && recovery.id === authUser.id && recovery.signedInAt === (authUser.last_sign_in_at ?? null));
+}
+
+function recoveryFor(authUser) {
+  return { id: authUser.id, signedInAt: authUser.last_sign_in_at ?? null };
+}
+
+let recoveryBeforeMount = readPasswordRecovery();
 
 function readOAuthReturn() {
   const saved = sessionStorage.getItem(oauthReturnKey);
@@ -24,6 +56,38 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const pendingProfile = useRef(null);
   const [loading, setLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const recoveryRef = useRef(recoveryBeforeMount);
+
+  const clearPasswordRecovery = useCallback(() => {
+    recoveryBeforeMount = null;
+    recoveryRef.current = null;
+    storePasswordRecovery(null);
+    setPasswordRecovery(false);
+  }, []);
+
+  const requestPasswordReset = async (email) => {
+    sessionStorage.removeItem(oauthReturnKey);
+    const redirectTo = new URL(PASSWORD_RECOVERY_PATH, window.location.origin).href;
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+    if (error) throw error;
+  };
+
+  const resetPassword = async password => {
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !matchesRecovery(recoveryRef.current, session?.user)) {
+      throw new Error('El enlace de recuperación ha caducado. Solicita uno nuevo.');
+    }
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    clearPasswordRecovery();
+  };
+
+  const cancelPasswordRecovery = async () => {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) throw error;
+    clearPasswordRecovery();
+  };
   
   // Estado global de notificaciones para evitar duplicados
   const [unreadCount, setUnreadCount] = useState(0);
@@ -31,6 +95,7 @@ export const AuthProvider = ({ children }) => {
   const refreshUnread = useRef(() => {});
 
   const signInWithProvider = async (provider, returnTo) => {
+    clearPasswordRecovery();
     const target = returnTo ? new URL(returnTo, window.location.origin) : null;
     const redirectUrl = target?.origin === window.location.origin ? target : new URL(window.location.origin);
     sessionStorage.removeItem(oauthReturnKey);
@@ -51,12 +116,14 @@ export const AuthProvider = ({ children }) => {
 
   // --- FUNCIÓN SIGNUP (Registro tradicional por Email/Password) ---
   const signup = async (email, password, username, avatarUrl) => {
+    clearPasswordRecovery();
     sessionStorage.removeItem(oauthReturnKey);
     return registerUser(email, password, username, avatarUrl);
   };
 
   // --- LOGIN / LOGOUT ---
   const login = async (email, password) => {
+    clearPasswordRecovery();
     sessionStorage.removeItem(oauthReturnKey);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
@@ -66,6 +133,7 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    clearPasswordRecovery();
   };
 
   const updateUserProfile = async (updates) => {
@@ -81,11 +149,30 @@ export const AuthProvider = ({ children }) => {
     let retryProfile = false;
     const safetyTimeout = setTimeout(() => setLoading(false), 8000);
 
+    const earlyRecoveryUser = takeInitialRecoveryUser();
+    if (earlyRecoveryUser) {
+      openedRecoveryLink = false;
+      recoveryBeforeMount = recoveryFor(earlyRecoveryUser);
+      recoveryRef.current = recoveryBeforeMount;
+      storePasswordRecovery(recoveryBeforeMount);
+    }
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       clearTimeout(safetyTimeout);
       const authUser = session?.user;
       const oauthReturn = event === 'INITIAL_SESSION' ? readOAuthReturn() : null;
+      const recoveryPage = window.location.pathname === PASSWORD_RECOVERY_PATH || openedRecoveryLink;
+      if (event === 'PASSWORD_RECOVERY' && authUser && recoveryPage) {
+        openedRecoveryLink = false;
+        recoveryBeforeMount = recoveryFor(authUser);
+        recoveryRef.current = recoveryBeforeMount;
+        storePasswordRecovery(recoveryRef.current);
+        sessionStorage.removeItem(oauthReturnKey);
+      }
+      const recovering = matchesRecovery(recoveryRef.current, authUser);
+      if (recovering) setPasswordRecovery(true);
+      else clearPasswordRecovery();
       if (!authUser) {
         sessionUser = null;
         retryProfile = false;
@@ -95,8 +182,8 @@ export const AuthProvider = ({ children }) => {
         return;
       }
 
-      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') limpiarHashUrl();
-      if (oauthReturn && oauthReturn.href !== window.location.href) {
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'PASSWORD_RECOVERY') limpiarHashUrl();
+      if (oauthReturn && !recoveryPage && !recovering && oauthReturn.href !== window.location.href) {
         window.location.replace(oauthReturn.href);
         return;
       }
@@ -127,7 +214,7 @@ export const AuthProvider = ({ children }) => {
       clearTimeout(safetyTimeout);
       subscription.unsubscribe();
     };
-  }, []);
+  }, [clearPasswordRecovery]);
 
   // --- NOTIFICACIONES GLOBALES ---
 
@@ -203,7 +290,7 @@ export const AuthProvider = ({ children }) => {
   }, [userId]);
 
   return (
-    <AuthContext.Provider value={{ user, login, signup, logout, loading, signInWithProvider, updateUserProfile }}>
+    <AuthContext.Provider value={{ user, login, signup, logout, loading, signInWithProvider, updateUserProfile, passwordRecovery, requestPasswordReset, resetPassword, cancelPasswordRecovery }}>
       <NotificationsContext.Provider value={{ unreadCount, notifications, setNotifications, refreshNotifications }}>
         {children}
       </NotificationsContext.Provider>

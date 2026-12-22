@@ -3,7 +3,9 @@ import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { getUserByUsername, searchUsers } from '../services/api';
 import AvatarRenderer from './AvatarRenderer';
-import { ListSkeleton } from './LoadingSkeletons';
+import { Placeholder, PlaceholderGroup } from './Placeholder';
+
+const suggestionRowClass = 'flex w-full items-center gap-2 rounded-lg p-2';
 
 const CreatorsInput = ({ 
   creators = [], 
@@ -45,13 +47,14 @@ const CreatorsInput = ({
       return;
     }
     let active = true;
+    setIsSearching(true);
+    setShowSuggestions(true);
     const timerId = setTimeout(async () => {
-      setIsSearching(true);
-      setShowSuggestions(true);
       try {
         const results = await searchUsers(input);
         if (active) setSuggestions(results.filter(u => !creators.some(c => c.uid === u.uid)));
       } catch (err) {
+        if (active) setSuggestions([]);
         console.error(err);
       } finally {
         if (active) setIsSearching(false);
@@ -179,7 +182,10 @@ const CreatorsInput = ({
       {showSuggestions && input.length > 1 && (
         <div ref={suggestionsRef} className={clsx('mt-2 max-h-48 overflow-y-auto overflow-x-hidden rounded-xl border border-gray-300 bg-white p-1 dark:border-0 dark:bg-[#1D1F23]', !inlineSuggestions && 'absolute left-0 right-0 top-full z-50 shadow-lg')}>
           {isSearching || isAddingCreator ? (
-            <ListSkeleton label="Buscando creadores" count={2} className="p-2" />
+            <PlaceholderGroup label="Buscando creadores" className={suggestionRowClass}>
+              <Placeholder className="h-6 w-6 shrink-0 rounded-full" />
+              <Placeholder className="h-3.5 w-28 max-w-[60%] rounded" />
+            </PlaceholderGroup>
           ) : suggestions.length > 0 ? (
             <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {suggestions.map((u) => (
@@ -187,9 +193,9 @@ const CreatorsInput = ({
                   <button 
                     type="button" 
                     onClick={() => addUserCreator(u)} 
-                    className="w-full flex rounded-lg items-center gap-2 p-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-left transition-colors"
+                    className={clsx(suggestionRowClass, 'hover:bg-gray-100 dark:hover:bg-gray-700 text-left transition-colors')}
                   >
-                    <div className="w-6 h-6 rounded-full">
+                    <div className="w-6 h-6 shrink-0 rounded-full">
                       <AvatarRenderer avatar={u.imagen} name={u.nombre} />
                     </div>
                     <span className="text-sm font-bold text-gray-800 dark:text-gray-200">{u.nombre || u.username}</span>
