@@ -657,22 +657,19 @@ export function getUserPublicProfile(uid) {
 
 export const prefetchUserProfiles = uids => Promise.all((uids || []).map(getUserPublicProfile));
 
-export const getUserByUsername = async (username) => {
+export const getUserByUsername = async (username, { refresh = false } = {}) => {
   const lowerUser = username.trim().toLowerCase();
   const cachedId = usernameMap[lowerUser];
-  if (cachedId && userCacheExpiry[cachedId] > Date.now() && userCache[cachedId]?.nombre?.toLowerCase() === lowerUser) {
+  if (!refresh && cachedId && userCacheExpiry[cachedId] > Date.now() && userCache[cachedId]?.nombre?.toLowerCase() === lowerUser) {
     return userCache[cachedId];
   }
 
   const requestVersion = profileInvalidationVersion;
-  const { data, error } = await supabase.
-    from('users')
-    .select(PUBLIC_USER_COLUMNS)
-    .filter('username', 'imatch', `^${literalPattern([username.trim()])}$`)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc('get_profile_by_username', { p_username: username });
+  if (error && refresh) throw error;
 
   if (data && !error) {
-    if ((profileInvalidatedAt.get(data.id) ?? 0) > requestVersion) return getUserByUsername(username);
+    if ((profileInvalidatedAt.get(data.id) ?? 0) > requestVersion) return getUserByUsername(username, { refresh: true });
     return cacheProfile(data);
   }
   return null;

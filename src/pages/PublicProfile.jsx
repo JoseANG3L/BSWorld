@@ -5,7 +5,7 @@ import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
 import { useProfileLikedCollections } from '../hooks/useProfileLikedCollections';
 import { useProfileAchievements } from '../hooks/useProfileAchievements';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useContext, useSyncExternalStore } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { getContentByCreator, getUserByUsername, getUserLikedContent, getFollowCounts } from '../services/api';
 import Card from '../components/Card';
 import CollectionCard from '../components/CollectionCard';
@@ -72,6 +72,8 @@ const PublicProfile = () => {
 
 const ProfileContent = ({ username, currentUser }) => {
   const visit = useContext(VisitContext);
+  const navigate = useNavigate();
+  const { search, hash, state: locationState } = useLocation();
   const cacheKey = JSON.stringify([username.toLowerCase(), currentUser?.id, currentUser?.role]);
   const [restoredProfile] = useState(() => {
     const saved = visit?.get('public-profile-data');
@@ -283,32 +285,45 @@ const ProfileContent = ({ username, currentUser }) => {
       setLoadingLikes(cached.liked == null);
       setLoading(false);
       visit?.set('public-profile-data', { ...cached, cacheKey });
-      if (cached.liked != null) return;
     } else {
       setLoading(true);
       setLoadingLikes(true);
       setLikedContent([]);
     }
-    const stamp = cached?.stamp ?? catalogStamp();
     async function loadProfile() {
       try {
-        let profile = cached?.profile;
-        let content = cached?.content;
-        if (!cached) {
-          [profile, content] = await Promise.all([getUserByUsername(username), getContentByCreator(username)]);
-          if (!active) return;
-          setProfile(profile);
-          setContent(content);
-          setExists(Boolean(profile || content.length));
-          setLoading(false);
-          if (isCatalogVersionCurrent(stamp)) {
-            visit?.set('public-profile-data', { cacheKey, profile, content, liked: null, stamp });
-          }
+        const profileRequest = getUserByUsername(username, { refresh: true });
+        const contentRequest = cached ? null : getContentByCreator(username);
+        const profile = await profileRequest;
+        if (!active) return;
+
+        if (profile?.nombre && profile.nombre !== username) {
+          active = false;
+          navigate({ pathname: `/u/${encodeURIComponent(profile.nombre)}`, search, hash }, { replace: true, state: locationState });
+          return;
         }
 
-        const likes = profile?.uid ? await getUserLikedContent(profile.uid) : [];
+        const sameProfile = cached && cached.profile?.uid === profile?.uid;
+        const content = sameProfile ? cached.content : await (contentRequest ?? getContentByCreator(username));
         if (!active) return;
-        const liked = likes.map(row => row.content).filter(Boolean);
+
+        const stamp = sameProfile ? cached.stamp : catalogStamp();
+        let liked = sameProfile ? cached.liked : null;
+        setProfile(profile);
+        setContent(content);
+        setExists(Boolean(profile || content.length));
+        setLoading(false);
+        setLikedContent(liked ?? []);
+        setLoadingLikes(liked == null);
+        if (isCatalogVersionCurrent(stamp)) {
+          visit?.set('public-profile-data', { cacheKey, profile, content, liked, stamp });
+        }
+
+        if (liked == null) {
+          const likes = profile?.uid ? await getUserLikedContent(profile.uid) : [];
+          if (!active) return;
+          liked = likes.map(row => row.content).filter(Boolean);
+        }
         setLikedContent(liked);
         const snapshot = { cacheKey, profile, content, liked, stamp };
         if (isCatalogVersionCurrent(stamp)) visit?.set('public-profile-data', snapshot);
@@ -327,7 +342,7 @@ const ProfileContent = ({ username, currentUser }) => {
     }
     loadProfile();
     return () => { active = false; };
-  }, [username, cacheKey, restoredProfile, visit]);
+  }, [username, cacheKey, restoredProfile, visit, navigate, search, hash, locationState]);
 
   // Actualizar perfil localmente cuando el usuario actual cambia sus datos y es su propio perfil
   useEffect(() => {

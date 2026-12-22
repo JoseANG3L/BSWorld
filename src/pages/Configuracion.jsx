@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabaseClient';
 import { invalidateUserProfile } from '../services/api';
-import { literalPattern } from '../services/catalog';
 import {
   User, Camera, Palette, Link as LinkIcon, Youtube, Twitter, Instagram, Linkedin,
   Github, Globe, MessageCircle, Eye, EyeOff, Check, Lock
@@ -238,10 +237,9 @@ function ProfileSettings({ user, updateUserProfile }) {
         const changes = { [field]: field === 'username' ? value.trim() : value };
         if (field === 'username') {
           if (!changes.username || changes.username.length > 20) throw new Error('El nombre de usuario debe tener entre 1 y 20 caracteres');
-          const { data: existingUser, error: lookupError } = await supabase.from('users')
-            .select('username').filter('username', 'imatch', `^${literalPattern([changes.username])}$`).neq('id', user.id).maybeSingle();
+          const { data: available, error: lookupError } = await supabase.rpc('is_profile_username_available', { p_username: changes.username });
           if (lookupError) throw lookupError;
-          if (existingUser) throw new Error('El nombre de usuario ya está en uso');
+          if (!available) throw new Error('El nombre de usuario ya está en uso o pertenece a un perfil anterior');
         }
         if (field === 'avatar') {
           const { error: authError } = await supabase.auth.updateUser({ data: changes });

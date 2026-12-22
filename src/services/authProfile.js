@@ -75,13 +75,9 @@ export async function registerUser(email, password, username, avatarUrl, client 
   if (!name) throw { code: 'custom/username-required' };
   if (name.length > 20) throw { code: 'custom/username-too-long' };
 
-  const { data: existingUser, error: lookupError } = await client
-    .from('users')
-    .select('username')
-    .ilike('username', name)
-    .maybeSingle();
+  const { data: available, error: lookupError } = await client.rpc('is_profile_username_available', { p_username: name, p_allow_own: false });
   if (lookupError) throw lookupError;
-  if (existingUser) throw { code: 'custom/username-taken' };
+  if (!available) throw { code: 'custom/username-taken' };
 
   const { data: authData, error: authError } = await client.auth.signUp({
     email,
