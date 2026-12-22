@@ -588,7 +588,7 @@ const ProfileContent = ({ username, currentUser }) => {
       )}
 
       {/* SECCIÓN 2: TABS */}
-      <div ref={tabsRef} className="sticky top-[var(--sticky-header-height)] z-30 -mx-2 mb-2 bg-white px-2 motion-safe:transition-[top] motion-safe:duration-200 dark:bg-dark-bg md:-mx-4 md:mb-4 md:px-4">
+      <div ref={tabsRef} className="sticky top-[var(--sticky-header-height,0px)] z-30 -mx-2 mb-2 bg-white px-2 pt-1.5 shadow-sm dark:bg-dark-bg dark:shadow-black/30 md:-mx-4 md:mb-4 md:px-4 motion-safe:max-lg:transition-[top] motion-safe:max-lg:duration-200 motion-safe:max-lg:ease-out">
         <ContentTabs tabs={tabs} active={activeTab} onChange={selectTab} label="Contenido del perfil" idPrefix="profile-tab" panelId="profile-content-panel" />
       </div>
 
