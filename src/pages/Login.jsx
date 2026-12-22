@@ -299,6 +299,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
               <div role="status" className="space-y-2 rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-800 dark:border-primary-800 dark:bg-primary-500/10 dark:text-primary-200">
                 <p className="font-semibold">Revisa tu correo electrónico.</p>
                 <p>Si hay una cuenta asociada a ese correo, recibirás un enlace para establecer una nueva contraseña.</p>
+                <p>Si no encuentras el correo en tu bandeja de entrada, revisa también la carpeta de correo no deseado (spam).</p>
               </div>
             ) : <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
               
