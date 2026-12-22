@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabaseClient';
+import { invalidateUserProfile } from '../services/api';
+import { literalPattern } from '../services/catalog';
 import {
   User, Camera, Palette, Link as LinkIcon, Youtube, Twitter, Instagram, Linkedin,
   Github, Globe, MessageCircle, Eye, EyeOff, Check, Lock
@@ -233,23 +235,35 @@ function ProfileSettings({ user, updateUserProfile }) {
         window.location.href = '/';
         return;
       } else {
+        const changes = { [field]: field === 'username' ? value.trim() : value };
         if (field === 'username') {
-          if (!value.trim() || value.length > 20) throw new Error('El nombre de usuario debe tener entre 1 y 20 caracteres');
+          if (!changes.username || changes.username.length > 20) throw new Error('El nombre de usuario debe tener entre 1 y 20 caracteres');
           const { data: existingUser, error: lookupError } = await supabase.from('users')
-            .select('username').ilike('username', value).neq('id', user.id).maybeSingle();
+            .select('username').filter('username', 'imatch', `^${literalPattern([changes.username])}$`).neq('id', user.id).maybeSingle();
           if (lookupError) throw lookupError;
           if (existingUser) throw new Error('El nombre de usuario ya está en uso');
         }
-        const changes = { [field]: value };
-        if (field === 'username' || field === 'avatar') {
+        if (field === 'avatar') {
           const { error: authError } = await supabase.auth.updateUser({ data: changes });
           if (authError) throw authError;
         }
         const { data: saved, error: dbError } = await supabase.from('users').update(changes).eq('id', user.id).select('id').maybeSingle();
         if (dbError) throw dbError;
         if (!saved) throw new Error('No se pudo actualizar el perfil. Verifica tus permisos.');
+        if (field === 'username') invalidateUserProfile(user.id);
         await updateUserProfile(changes);
-        showToast('Perfil actualizado correctamente');
+        if (field === 'username') {
+          // La actualización del perfil y sus créditos ya se confirmó en la misma transacción.
+          try {
+            const { error: authError } = await supabase.auth.updateUser({ data: changes });
+            if (authError) throw authError;
+          } catch (authError) {
+            console.error('No se pudo sincronizar el nombre en los datos de autenticación:', authError);
+          }
+          showToast('Nombre de usuario y créditos actualizados correctamente.');
+        } else {
+          showToast('Perfil actualizado correctamente');
+        }
       }
       setEditing(null);
     } catch (failure) {

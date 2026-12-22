@@ -7,7 +7,10 @@ import { PUBLIC_USER_COLUMNS } from '../config/publicUserFields';
 
 // --- SISTEMA DE CACHÉ ---
 const userCache = Object.create(null);
+const userCacheExpiry = Object.create(null);
 const usernameMap = Object.create(null);
+const profileInvalidatedAt = new Map();
+let profileInvalidationVersion = 0;
 const notificationsCache = new Map(); // Cache para notificaciones
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutos de TTL para cache
 
@@ -588,6 +591,8 @@ export const getGlobalStats = async (forceRefresh = false) => {
 // ---------------------------------------------------------
 
 function cacheProfile(data) {
+  const previousName = userCache[data.id]?.nombre?.toLowerCase();
+  if (previousName && usernameMap[previousName] === data.id) delete usernameMap[previousName];
   const profile = {
     uid: data.id, nombre: data.username, imagen: data.avatar || null,
     banner: data.banner || null, verificado: !!data.verificado, role: data.role,
@@ -597,7 +602,19 @@ function cacheProfile(data) {
     website: data.website || null
   };
   userCache[data.id] = profile;
+  userCacheExpiry[data.id] = Date.now() + CACHE_TTL;
+  if (profile.nombre) usernameMap[profile.nombre.toLowerCase()] = data.id;
   return profile;
+}
+
+export function invalidateUserProfile(uid) {
+  profileInvalidatedAt.set(uid, ++profileInvalidationVersion);
+  delete userCache[uid];
+  delete userCacheExpiry[uid];
+  for (const [name, id] of Object.entries(usernameMap)) {
+    if (id === uid) delete usernameMap[name];
+  }
+  invalidateContentCache();
 }
 
 // Las tarjetas montadas juntas comparten la consulta de sus avatares.
@@ -609,16 +626,20 @@ async function flushProfiles() {
   for (let start = 0; start < entries.length; start += 50) {
     const batch = entries.slice(start, start + 50);
     const ids = batch.map(([id]) => id);
+    const requestVersion = profileInvalidationVersion;
     try {
       const response = await supabase.from('users').select(PUBLIC_USER_COLUMNS).in('id', ids);
       if (response.error) throw response.error;
-      response.data?.forEach(cacheProfile);
+      response.data?.forEach(profile => {
+        if ((profileInvalidatedAt.get(profile.id) ?? 0) <= requestVersion) cacheProfile(profile);
+      });
     } catch (error) {
       console.error('Error cargando perfiles:', error);
     } finally {
       for (const [id, resolve] of batch) {
         pendingProfiles.delete(id);
-        resolve(userCache[id] || null);
+        if ((profileInvalidatedAt.get(id) ?? 0) > requestVersion) getUserPublicProfile(id).then(resolve);
+        else resolve(userCache[id] || null);
       }
     }
   }
@@ -626,7 +647,7 @@ async function flushProfiles() {
 
 export function getUserPublicProfile(uid) {
   if (!uid || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uid)) return Promise.resolve(null);
-  if (userCache[uid]) return Promise.resolve(userCache[uid]);
+  if (userCache[uid] && userCacheExpiry[uid] > Date.now()) return Promise.resolve(userCache[uid]);
   if (!pendingProfiles.has(uid)) {
     if (!queuedProfiles.size) queueMicrotask(flushProfiles);
     pendingProfiles.set(uid, new Promise(resolve => queuedProfiles.set(uid, resolve)));
@@ -637,17 +658,21 @@ export function getUserPublicProfile(uid) {
 export const prefetchUserProfiles = uids => Promise.all((uids || []).map(getUserPublicProfile));
 
 export const getUserByUsername = async (username) => {
-  const lowerUser = username.toLowerCase();
-  if (usernameMap[lowerUser]) return getUserPublicProfile(usernameMap[lowerUser]);
+  const lowerUser = username.trim().toLowerCase();
+  const cachedId = usernameMap[lowerUser];
+  if (cachedId && userCacheExpiry[cachedId] > Date.now() && userCache[cachedId]?.nombre?.toLowerCase() === lowerUser) {
+    return userCache[cachedId];
+  }
 
+  const requestVersion = profileInvalidationVersion;
   const { data, error } = await supabase.
     from('users')
     .select(PUBLIC_USER_COLUMNS)
-    .ilike('username', username)
+    .filter('username', 'imatch', `^${literalPattern([username.trim()])}$`)
     .maybeSingle();
 
   if (data && !error) {
-    usernameMap[lowerUser] = data.id;
+    if ((profileInvalidatedAt.get(data.id) ?? 0) > requestVersion) return getUserByUsername(username);
     return cacheProfile(data);
   }
   return null;
@@ -1021,20 +1046,23 @@ export const markAllNotificationsAsRead = async (userId) => {
   }
 };
 
-// BUSCAR CONTENIDO POR CREADOR (Buscando dentro del array JSONB 'creadores')
+// Buscar créditos vinculados por ID y créditos externos por nombre.
 export const getContentByCreator = async (creatorName) => {
   try {
-    // En Supabase, usamos el operador @> para buscar elementos en un array JSONB
-    const { data, error } = await supabase
-      .from('content')
-      .select(CARD_COLUMNS)
-      .contains('creadores', JSON.stringify([{ nombre: creatorName }]))
-      .eq('estado', 'aceptado')
-      .eq('visibilidad', 'publico')
-      .is('parent_id', null);
-
-    if (error) throw error;
-    return data || [];
+    const items = [];
+    const pageSize = 500;
+    while (true) {
+      const { data, error } = await supabase
+        .rpc('get_content_by_creator', { p_creator_name: creatorName })
+        .select(CARD_COLUMNS)
+        .order('id')
+        .range(items.length, items.length + pageSize - 1);
+      if (error?.code === 'PGRST103' && items.length) break;
+      if (error) throw error;
+      items.push(...data);
+      if (data.length < pageSize) break;
+    }
+    return items;
   } catch (error) {
     console.error("Error buscando por creador:", error);
     return [];
