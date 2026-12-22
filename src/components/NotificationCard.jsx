@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import AvatarRenderer from './AvatarRenderer';
 import CardActionsMenu from './CardActionsMenu';
 import PlaceholderImage from './PlaceholderImage';
-import { getNotificationView, getTimeAgo } from '../utils/notifications';
+import { getNotificationDestination, getNotificationView, getTimeAgo } from '../utils/notifications';
 import { fallbackToOriginalImage, thumbUrl } from '../utils/image';
 
 /**
@@ -15,6 +15,7 @@ const NotificationCard = ({
   notification,
   actor = null,
   userRole = null,
+  profileUsername,
   onOpen,
   onToggleRead,
   onDelete,
@@ -25,7 +26,8 @@ const NotificationCard = ({
   const view = getNotificationView(notification, actor, userRole);
   const Icon = view.Icon;
   const isUnread = !notification.leida;
-  const canOpen = Boolean(notification.modid && onOpen);
+  const destination = getNotificationDestination(notification, profileUsername);
+  const canOpen = Boolean(destination && onOpen);
 
   return (
     <article
@@ -45,7 +47,7 @@ const NotificationCard = ({
       {/* CONTENIDO ABRIBLE */}
       <button
         type="button"
-        onClick={canOpen ? () => onOpen(notification) : undefined}
+        onClick={canOpen ? () => onOpen(notification, destination) : undefined}
         disabled={!canOpen}
         className={clsx(
           'flex min-w-0 flex-1 items-start text-left disabled:cursor-default',
@@ -121,7 +123,7 @@ const NotificationCard = ({
             </p>
           )}
 
-          {notification.modtitle ? (
+          {notification.modtitle && notification.type !== 'achievement' ? (
             <div className="mt-0.5 flex items-center gap-1.5 sm:mt-1.5">
               {notification.modimage ? (
                 <span className="relative hidden h-5 w-5 shrink-0 overflow-hidden rounded sm:block">

@@ -246,15 +246,14 @@ const Notificaciones = () => {
   };
 
   // --- ABRIR NOTIFICACIÓN ---
-  const handleOpen = (notif) => {
-    if (!notif.modid) return;
+  const handleOpen = (notif, destination) => {
     if (!notif.leida) {
       setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, leida: true } : n)));
       markNotificationAsRead(notif.id, user?.id)
         .then(() => refreshNotifications())
         .catch(() => {});
     }
-    navigate(`/view/${notif.modid}`);
+    navigate(destination);
   };
 
   // --- LEÍDA / NO LEÍDA ---
@@ -347,6 +346,7 @@ const Notificaciones = () => {
       notif.type,
       view.label,
       view.title,
+      view.body,
       actor?.nombre
     ]
       .filter(Boolean)
@@ -434,6 +434,7 @@ const Notificaciones = () => {
                     notification={notif}
                     actor={getActor(notif)}
                     userRole={user?.role}
+                    profileUsername={user?.username}
                     onOpen={handleOpen}
                     onToggleRead={handleToggleRead}
                     onDelete={setPendingDelete}

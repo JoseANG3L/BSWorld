@@ -130,7 +130,8 @@ const ProfileContent = ({ username, currentUser }) => {
     return () => { followCountsRequest.current += 1; };
   }, [refreshFollowCounts]);
 
-  const [activeTab, setActiveTab] = useVisitState('activeTab', 'todos');
+  const linkedTab = new URLSearchParams(search).get('tab') === 'logros' || hash === '#logros' ? 'logros' : 'todos';
+  const [activeTab, setActiveTab] = useVisitState('activeTab', linkedTab);
   const [modSearch, setModSearch] = useVisitState('busqueda', '');
   const [modSort, setModSort] = useVisitState('orden', 'recientes');
   const [modTypes, setModTypes] = useVisitState('selectedTypes', []);

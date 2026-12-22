@@ -123,7 +123,7 @@ const NotificationBell = ({ variant = 'default', onOpenChange }) => {
     }
   };
 
-  const handleOpenNotification = async (notif) => {
+  const handleOpenNotification = async (notif, destination) => {
     setIsOpen(false);
     if (!notif.leida) {
       try {
@@ -135,7 +135,7 @@ const NotificationBell = ({ variant = 'default', onOpenChange }) => {
         console.error('Error marcando notificación como leída:', error);
       }
     }
-    if (notif.modid) leaveOverlayEntry(() => navigate(`/view/${notif.modid}`));
+    leaveOverlayEntry(() => navigate(destination));
   };
 
   useOverlayBack(isOpen && Boolean(user), () => setIsOpen(false));
@@ -219,6 +219,7 @@ const NotificationBell = ({ variant = 'default', onOpenChange }) => {
                     notification={notif}
                     actor={actorCache[notif.actorid] || null}
                     userRole={user?.role}
+                    profileUsername={user?.username}
                     compact
                     onOpen={handleOpenNotification}
                   />
@@ -234,7 +235,7 @@ const NotificationBell = ({ variant = 'default', onOpenChange }) => {
                 </div>
                 <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">No tienes notificaciones sin leer</p>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 sm:text-xs">
-                  Aquí verás los likes, comentarios y novedades de tu contenido.
+                  Aquí verás tus logros, likes, comentarios y novedades de tu contenido.
                 </p>
               </div>
             )}

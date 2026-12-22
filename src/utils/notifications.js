@@ -1,7 +1,7 @@
 import {
   Heart, MessageCircle, Download, Globe, Lock, Eye, EyeOff, Bell,
   CheckCircle2, Clock, Hourglass, XCircle, AlertTriangle,
-  Wrench, Map, Gamepad2, Boxes, Package, User
+  Wrench, Map, Gamepad2, Boxes, Package, User, Trophy
 } from 'lucide-react';
 
 // Etiquetas legibles para el tipo de contenido
@@ -67,6 +67,13 @@ const TONES = {
   }
 };
 
+export const getNotificationDestination = (notification, profileUsername) => {
+  if (notification?.type === 'achievement') {
+    return profileUsername ? `/u/${encodeURIComponent(profileUsername)}?tab=logros` : null;
+  }
+  return notification?.modid ? `/view/${notification.modid}` : null;
+};
+
 /**
  * Devuelve la vista unificada de una notificación:
  * icono, colores, etiqueta, título, cita y subtítulo.
@@ -79,6 +86,17 @@ export const getNotificationView = (notification, actor = null, userRole = null)
   const actorName = actor?.nombre || notification?.actorname || 'Alguien';
   const isAdmin = userRole === 'admin';
   const ContentIcon = CONTENT_TYPE_ICONS[notification?.modtype] || Package;
+
+  if (type === 'achievement') {
+    return {
+      ...TONES.amber,
+      Icon: Trophy,
+      label: 'Logro',
+      title: '¡Logro desbloqueado!',
+      body: notification.achievementtitle || 'Consulta tus logros en el perfil.',
+      hasActor: false
+    };
+  }
 
   if (type === 'like') {
     return {
