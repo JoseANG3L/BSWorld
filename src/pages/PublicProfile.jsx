@@ -3,12 +3,13 @@ import MobileFilterSheet from '../components/MobileFilterSheet';
 import { VisitContext, useVisitState } from '../hooks/useVisitState';
 import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
 import { useProfileLikedCollections } from '../hooks/useProfileLikedCollections';
+import { useProfileAchievements } from '../hooks/useProfileAchievements';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useContext, useSyncExternalStore } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getContentByCreator, getUserByUsername, getUserLikedContent, getFollowCounts } from '../services/api';
 import Card from '../components/Card';
 import CollectionCard from '../components/CollectionCard';
-import { Calendar, Shield, UserX, Heart, Youtube, Twitter, Instagram, Linkedin, Github, Globe, MessageCircle, Download, Grid, Boxes, Gamepad2, Package, Wrench, User, Search, ChevronDown, Edit3, Settings, X, Eye, Pencil, LibraryBig } from 'lucide-react';
+import { Calendar, Shield, UserX, Heart, Youtube, Twitter, Instagram, Linkedin, Github, Globe, MessageCircle, Download, Grid, Boxes, Gamepad2, Package, Wrench, User, Search, ChevronDown, Edit3, Settings, X, Eye, Pencil, LibraryBig, Trophy } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from '../components/AvatarRenderer';
 import FollowButton from '../components/FollowButton';
@@ -23,6 +24,7 @@ import { getTotalDownloads } from '../utils/downloadCount';
 import FilterOptionButton, { FilterLeadingIcon } from '../components/FilterOptionButton';
 import { getSortFilterIcon, getTypeFilterProps } from '../config/filterIcons';
 import ProfileCollections from '../components/ProfileCollections';
+import ProfileAchievements from '../components/ProfileAchievements';
 import ContentTabs from '../components/ContentTabs';
 import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import { collectionEngagementRevision, collectionRevision, getPublishedCollectionStats, subscribeCollectionEngagementRevision, subscribeCollectionRevision } from '../services/collections';
@@ -197,6 +199,8 @@ const ProfileContent = ({ username, currentUser }) => {
     return currentUser.id === profile.uid || currentUser.username?.toLowerCase() === username?.toLowerCase();
   }, [currentUser, profile, username]);
 
+  const achievements = useProfileAchievements(profileId, isOwnProfile, `${collectionsVersion}:${collectionEngagementVersion}:${followersListRevision}`);
+
   const handleFollowChange = (following, targetUserId = profileId) => {
     const metric = targetUserId === profileId ? 'followers' : isOwnProfile ? 'following' : null;
     if (!metric) return;
@@ -339,7 +343,7 @@ const ProfileContent = ({ username, currentUser }) => {
 
   // --- LÓGICA DE FILTRADO ---
   const filteredContent = useMemo(() => {
-    if (activeTab === 'colecciones') return [];
+    if (activeTab === 'colecciones' || activeTab === 'logros') return [];
     // Determinar qué contenido usar según el tab activo
     let sourceContent = activeTab === 'likes' ? likedEntries : content;
     
@@ -408,6 +412,7 @@ const ProfileContent = ({ username, currentUser }) => {
     { id: 'todos', label: 'Mods', icon: Grid, count: content.length },
     { id: 'colecciones', label: 'Colecciones', icon: LibraryBig, count: profileId ? collectionCount : 0 },
     { id: 'likes', label: 'Me gusta', icon: Heart, count: loadingLikes || likedCollections.count === null ? null : likedCollections.count === undefined ? undefined : likedContent.length + likedCollections.count },
+    { id: 'logros', label: 'Logros', icon: Trophy, count: achievements.count },
   ];
 
   const selectTab = id => {
@@ -572,6 +577,8 @@ const ProfileContent = ({ username, currentUser }) => {
       <div ref={panelRef} id="profile-content-panel" role="tabpanel" aria-labelledby={`profile-tab-${activeTab}`}>
       {activeTab === 'colecciones' ? (
         <ProfileCollections profileId={profileId} own={isOwnProfile} revision={collectionsVersion} count={collectionCount} />
+      ) : activeTab === 'logros' ? (
+        <ProfileAchievements profileId={profileId} own={isOwnProfile} achievements={achievements} />
       ) : (
         <>
       {/* SECCIÓN 3: BARRA DE BÚSQUEDA Y ORDENAMIENTO */}
