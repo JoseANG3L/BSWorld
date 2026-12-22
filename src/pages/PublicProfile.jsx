@@ -203,7 +203,7 @@ const ProfileContent = ({ username, currentUser }) => {
     return currentUser.id === profile.uid || currentUser.username?.toLowerCase() === username?.toLowerCase();
   }, [currentUser, profile, username]);
 
-  const achievements = useProfileAchievements(profileId, isOwnProfile, `${collectionsVersion}:${collectionEngagementVersion}:${followersListRevision}:${followingRevision}`);
+  const achievements = useProfileAchievements(profileId, `${collectionsVersion}:${collectionEngagementVersion}:${followersListRevision}:${followingRevision}`);
 
   const handleFollowChange = (following, targetUserId = profileId) => {
     const metric = targetUserId === profileId ? 'followers' : isOwnProfile ? 'following' : null;

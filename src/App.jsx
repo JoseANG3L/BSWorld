@@ -8,6 +8,7 @@ import Layout from './components/Layout';
 import HistoryScroll from './components/HistoryScroll';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ToastProvider } from './components/Toast';
+import AchievementToasts from './components/AchievementToasts';
 import { FEATURES } from './config/features';
 import { PASSWORD_RECOVERY_PATH } from './config/authRoutes';
 import { restoreSavedTranslation } from './services/siteTranslation';
@@ -89,6 +90,7 @@ function App() {
     <ToastProvider>
     <AuthProvider>
       <BrowserRouter>
+        <AchievementToasts />
         <Suspense fallback={<PageSkeleton fullscreen label="Cargando página" />}>
           <HistoryScroll />
           <PasswordRecoveryRedirect />

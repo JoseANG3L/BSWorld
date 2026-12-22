@@ -8,3 +8,10 @@ export async function getProfileAchievements(profileId, signal) {
   if (!Array.isArray(data)) throw new Error('No se pudieron interpretar los logros.');
   return data;
 }
+
+export async function claimAchievementToasts() {
+  const { data, error } = await supabase.rpc('claim_achievement_toasts');
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error('No se pudieron interpretar los avisos de logros.');
+  return data;
+}

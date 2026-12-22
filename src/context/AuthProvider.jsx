@@ -92,6 +92,7 @@ export const AuthProvider = ({ children }) => {
   // Estado global de notificaciones para evitar duplicados
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
+  const [achievementRevision, setAchievementRevision] = useState(0);
   const refreshUnread = useRef(() => {});
 
   const signInWithProvider = async (provider, returnTo) => {
@@ -270,11 +271,17 @@ export const AuthProvider = ({ children }) => {
           table: "notifications",
           filter: `userid=eq.${userId}`
         },
-        scheduleRefresh
+        (payload) => {
+          scheduleRefresh();
+          if (active && payload.eventType === 'INSERT' && payload.new?.type === 'achievement') {
+            setAchievementRevision(previous => previous + 1);
+          }
+        }
       )
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           scheduleRefresh();
+          if (active) setAchievementRevision(previous => previous + 1);
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.error(`Error en la suscripción al conteo de notificaciones: ${status}`);
         }
@@ -291,7 +298,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={{ user, login, signup, logout, loading, signInWithProvider, updateUserProfile, passwordRecovery, requestPasswordReset, resetPassword, cancelPasswordRecovery }}>
-      <NotificationsContext.Provider value={{ unreadCount, notifications, setNotifications, refreshNotifications }}>
+      <NotificationsContext.Provider value={{ unreadCount, notifications, setNotifications, refreshNotifications, achievementRevision }}>
         {children}
       </NotificationsContext.Provider>
     </AuthContext.Provider>
