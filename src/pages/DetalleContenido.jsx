@@ -1,11 +1,11 @@
 import { leaveOverlayEntry, useOverlayBack } from '../hooks/useOverlayBack';
 // VERSIÓN CORRECTA - SMART MARKDOWN RENDERER CON BLOQUEO DE SCROLL
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useContext } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, lazy, Suspense } from 'react';
 import { VisitContext } from '../hooks/useVisitState';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
 import { getDownloadCount } from '../utils/downloadCount';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Download, Calendar, Tag, User, Users, Share2, ShieldCheck, MessageCircle, Facebook, Twitter, Eye, Layers, ChevronLeft, ChevronRight, PlayCircle, Link as LinkIcon, Mail, Send, Check, Copy, AlertCircle, Code, Info, Heart, X, Edit, Trash2, Wrench, Map, Gamepad2, Boxes, Package } from 'lucide-react';
+import { Download, Tag, User, Users, Share2, ShieldCheck, MessageCircle, Facebook, Twitter, Layers, ChevronLeft, ChevronRight, PlayCircle, Link as LinkIcon, Mail, Send, Check, Copy, AlertCircle, Code, Info, X, Edit, Trash2, Wrench, Map, Gamepad2, Boxes, Package, FolderPlus } from 'lucide-react';
 import { clsx } from 'clsx';
 import { deleteContent, getContentById, registerDownload, registerView, getUserPublicProfile, toggleLike, isLikedByUser, getRecommendedContent } from '../services/api';
 import AvatarRenderer from '../components/AvatarRenderer';
@@ -16,6 +16,8 @@ import { canManageContent } from '../utils/contentPermissions';
 import { formatContentDate } from '../utils/contentDate';
 import { lockPageScroll } from '../utils/lockPageScroll';
 import CardActionsMenu from '../components/CardActionsMenu';
+import ContentListLink from '../components/ContentListLink';
+import DetailStats from '../components/DetailStats';
 import Modal from '../components/Modal';
 import CreatorsModal from '../components/CreatorsModal';
 import ContentDescription from '../components/ContentDescription';
@@ -23,9 +25,11 @@ import CommentSection from '../components/CommentSection';
 import { fallbackToOriginalImage, imageSources, thumbSrcSet, thumbUrl } from '../utils/image';
 import YouTubePreview from '../components/YouTubePreview';
 import { createPortal } from 'react-dom';
-import { ListSkeleton, PageSkeleton } from '../components/LoadingSkeletons';
+import { ListSkeleton, PageSkeleton, ModalSkeleton } from '../components/LoadingSkeletons';
 import { InlinePlaceholder } from '../components/Placeholder';
 import PlaceholderImage from '../components/PlaceholderImage';
+
+const AddToCollectionDialog = lazy(() => import('../components/AddToCollectionDialog'));
 
 const CATEGORIAS = {
     complemento: { nombre: 'Complemento', icon: Wrench, color: 'text-blue-600 dark:text-blue-400' },
@@ -163,7 +167,7 @@ const RecommendedItem = ({ content }) => {
 };
 
 // --- SUB-COMPONENTE: FILA DE USUARIO INTELIGENTE ---
-const SmartUserRow = ({ user, type = "default" }) => {
+const SmartUserRow = ({ user, type = "default", onReturn }) => {
     const [profile, setProfile] = useState(() => {
         if (typeof user === 'string') {
             return { uid: user, nombre: null, imagen: null, verificado: false };
@@ -206,9 +210,10 @@ const SmartUserRow = ({ user, type = "default" }) => {
 
     return (
         type === "list" ? (
-            <Link 
+            <ContentListLink
                 data-return-anchor="creators"
-                to={profile.nombre ? `/u/${profile.nombre}` : '#'} 
+                to={profile.nombre ? `/u/${encodeURIComponent(profile.nombre)}` : '#'}
+                onReturn={onReturn}
                 className="flex items-center gap-3 group p-2 -mx-2 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-700 transition-all"
             >
                 <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden relative">
@@ -225,11 +230,11 @@ const SmartUserRow = ({ user, type = "default" }) => {
                         )}
                     </div>
                 </div>
-            </Link>
+            </ContentListLink>
         ) : (
-            <Link
+            <ContentListLink
                 data-scroll-anchor="uploader"
-                to={profile.nombre ? `/u/${profile.nombre}` : '#'}
+                to={profile.nombre ? `/u/${encodeURIComponent(profile.nombre)}` : '#'}
                 className="group flex min-w-0 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
             >
                 <div className="h-7 w-7 shrink-0 overflow-hidden rounded-full">
@@ -243,7 +248,7 @@ const SmartUserRow = ({ user, type = "default" }) => {
                     </span>
                 </div>
                 <ChevronRight size={14} aria-hidden="true" className="ml-auto shrink-0 text-gray-500 group-hover:text-primary-600 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 dark:text-gray-400" />
-            </Link>
+            </ContentListLink>
         )
     );
 };
@@ -319,6 +324,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
     const [showCreatorsModal, setShowCreatorsModal] = useState(false);
     const [showShareModal, setShowShareModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [showCollectionDialog, setShowCollectionDialog] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [recommendedContent, setRecommendedContent] = useState(restored?.recommended ?? []);
     const [loadingRecommended, setLoadingRecommended] = useState(restored?.recommended == null);
@@ -553,6 +559,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
     };
 
     const canManage = canManageContent(user, item?.aporte);
+    const canCollect = item?.estado === 'aceptado' && item.visibilidad === 'publico' && !item.parent_id;
     const handleDelete = async () => {
         if (!canManage || isDeleting || !item) return;
         setIsDeleting(true);
@@ -727,55 +734,21 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                 </span>
                             </button>
 
-                            <button
-                                aria-label="Compartir contenido"
-                                onClick={() => setShowShareModal(true)}
-                                className="col-start-2 row-start-1 flex items-center justify-self-end gap-1.5 px-3 py-2 rounded-md text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-primary-100 dark:hover:bg-primary-800/30 hover:text-primary-600 dark:hover:text-primary-400 transition-all xl:col-start-3"
-                            >
-                                <Share2 size={18} />
-                            </button>
-
-                            <div role="group" aria-label="Estadísticas del contenido"
-                                className={clsx(
-                                    "col-span-full mt-2 grid grid-cols-3 gap-1.5 text-center text-[13px] leading-4 font-semibold tabular-nums text-gray-700 dark:text-gray-300 sm:gap-3",
-                                    "[&>*]:flex [&>*]:min-w-0 [&>*]:flex-col [&>*]:items-center [&>*]:justify-center [&>*]:gap-1 [&>*]:px-1 [&>*]:py-2 md:[&>*]:flex-row md:[&>*]:gap-1.5",
-                                    "xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:mt-0 xl:grid-cols-[repeat(3,auto)] xl:gap-4 xl:whitespace-nowrap xl:[&>*]:py-0"
-                                )}>
-                                <div>
-                                    <span className="inline-flex items-center gap-1 font-medium">
-                                        <Eye size={14} aria-hidden="true" className="text-sky-600 dark:text-sky-400" />
-                                        <span className="md:sr-only">Vistas</span>
-                                    </span>
-                                    <span>{formatNumber(item.vistas || 0)}</span>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={handleLike}
-                                    disabled={likeLoading}
-                                    aria-busy={likeLoading}
-                                    aria-pressed={isLiked}
-                                    aria-label={`Me gusta, ${item.likes_count || 0} en total`}
-                                    className="group min-h-11 w-full cursor-pointer rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 disabled:cursor-wait [&>*]:pointer-events-none"
-                                >
-                                    <span className="inline-flex items-center gap-1 font-medium">
-                                        {likeLoading ? <InlinePlaceholder size={14} /> : <Heart size={14} aria-hidden="true" className={clsx(
-                                            "origin-center text-rose-600 motion-safe:transition-[fill,transform] motion-safe:duration-150 motion-safe:group-hover:scale-110 motion-safe:group-active:scale-95 dark:text-rose-400",
-                                            isLiked ? "fill-current" : "fill-transparent group-hover:fill-rose-500/15"
-                                        )} />}
-                                        <span className="md:sr-only">Me gusta</span>
-                                    </span>
-                                    <span>{formatNumber(item.likes_count || 0)}</span>
+                            <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-1 xl:col-start-3">
+                                {canCollect && (
+                                    <button type="button" aria-label="Añadir a colección" title="Añadir a colección"
+                                        onClick={() => user ? setShowCollectionDialog(true) : openLogin()}
+                                        className="grid h-9 w-9 place-items-center rounded-md text-gray-700 transition-colors hover:bg-primary-100 hover:text-primary-600 dark:text-gray-300 dark:hover:bg-primary-800/30 dark:hover:text-primary-400">
+                                        <FolderPlus size={19} aria-hidden="true" />
+                                    </button>
+                                )}
+                                <button type="button" aria-label="Compartir contenido" onClick={() => setShowShareModal(true)}
+                                    className="grid h-9 w-9 place-items-center rounded-md text-gray-700 transition-colors hover:bg-primary-100 hover:text-primary-600 dark:text-gray-300 dark:hover:bg-primary-800/30 dark:hover:text-primary-400">
+                                    <Share2 size={18} aria-hidden="true" />
                                 </button>
-                                <div>
-                                    <span className="inline-flex items-center gap-1 font-medium">
-                                        <Calendar size={14} aria-hidden="true" className="text-violet-600 dark:text-violet-400" />
-                                        <span className="md:sr-only">Fecha</span>
-                                    </span>
-                                    <time dateTime={item.creado}>
-                                        {formatContentDate(item.creado)}
-                                    </time>
-                                </div>
                             </div>
+
+                            <DetailStats views={item.vistas} likes={item.likes_count} liked={isLiked} saving={likeLoading} onLike={handleLike} createdAt={item.creado} />
                         </div>
                     </div>
 
@@ -961,11 +934,17 @@ const DetalleMod = ({ id, user, authLoading }) => {
                     onConfirm={handleDelete} onClose={() => !isDeleting && setShowDeleteModal(false)} />
             )}
 
+            {showCollectionDialog && canCollect && user && (
+                <Suspense fallback={<ModalSkeleton topLayer onClose={() => setShowCollectionDialog(false)} />}>
+                    <AddToCollectionDialog mod={item} userId={user.id} onClose={() => setShowCollectionDialog(false)} />
+                </Suspense>
+            )}
+
             {/* MODAL DE CREADORES */}
             {showCreatorsModal && (
                 <CreatorsModal onClose={() => setShowCreatorsModal(false)}>
                     {creadoresList.map((creador, idx) => (
-                        <SmartUserRow key={idx} user={creador} type="list" />
+                        <SmartUserRow key={idx} user={creador} type="list" onReturn={() => setShowCreatorsModal(false)} />
                     ))}
                 </CreatorsModal>
             )}

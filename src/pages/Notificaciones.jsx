@@ -22,6 +22,7 @@ import { ListSkeleton } from '../components/LoadingSkeletons';
 import { InlinePlaceholder } from '../components/Placeholder';
 import NotificationCard from '../components/NotificationCard';
 import NotificationFilters from '../components/NotificationFilters';
+import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import PageHeader from '../components/PageHeader';
 import { useToast } from '../hooks/useToast';
 import { getNotificationView } from '../utils/notifications';
@@ -60,6 +61,7 @@ const Notificaciones = () => {
   const [notifications, setNotifications] = useVisitState('notifications', []);
   const [loading, setLoading] = useState(!notifications.length);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [filter, setFilter] = useVisitState('filter', 'all');
   const [dateFilter, setDateFilter] = useVisitState('dateFilter', 'all');
   const [searchTerm, setSearchTerm] = useVisitState('searchTerm', '');
@@ -87,6 +89,7 @@ const Notificaciones = () => {
     setPage(0);
     setHasMore(false);
     setLoadingMore(false);
+    setLoadMoreFailed(false);
     setLoading(true);
   };
 
@@ -218,6 +221,7 @@ const Notificaciones = () => {
   const loadMore = async () => {
     if (!user?.id || loading || loadingMore || !hasMore) return;
     setLoadingMore(true);
+    setLoadMoreFailed(false);
     const requestId = ++notificationsRequestRef.current;
     try {
       const nextPage = page + 1;
@@ -232,7 +236,10 @@ const Notificaciones = () => {
       setHasMore(more);
     } catch (error) {
       console.error('Error cargando más notificaciones:', error);
-      showToast('No se pudieron cargar más notificaciones', 'error');
+      if (requestId === notificationsRequestRef.current) {
+        setLoadMoreFailed(true);
+        showToast('No se pudieron cargar más notificaciones', 'error');
+      }
     } finally {
       if (requestId === notificationsRequestRef.current) setLoadingMore(false);
     }
@@ -463,7 +470,7 @@ const Notificaciones = () => {
                   : 'Bandeja vacía'}
           </h2>
           <p className="relative mt-1.5 max-w-sm text-sm text-gray-500 dark:text-gray-400">
-            {hasMore ? 'Carga más notificaciones para continuar buscando.' : searchTerm
+            {hasMore ? 'Se cargarán más notificaciones al continuar desplazándote.' : searchTerm
               ? `No encontramos notificaciones para “${searchTerm}”.`
               : dateFilter !== 'all'
                 ? 'Prueba con otro periodo o limpia los filtros.'
@@ -486,19 +493,20 @@ const Notificaciones = () => {
         </div>
       )}
 
-      {!loading && hasMore && (
+      {loadingMore && <ListSkeleton count={3} label="Cargando más notificaciones" />}
+      {!loading && hasMore && loadMoreFailed && (
         <div className="flex justify-center pt-4">
           <button
             type="button"
             onClick={loadMore}
-            disabled={loadingMore}
             className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-xs font-bold text-gray-600 transition-all hover:border-primary-300 hover:text-primary-600 disabled:cursor-wait disabled:opacity-60 dark:border-white/10 dark:bg-[#1a1b1e] dark:text-gray-300 dark:hover:border-primary-500/40 dark:hover:text-primary-400"
           >
-            {loadingMore ? <InlinePlaceholder size={14} /> : <RefreshCw size={14} />}
-            {loadingMore ? 'Cargando...' : 'Cargar más'}
+            <RefreshCw size={14} /> Reintentar
           </button>
         </div>
       )}
+      <InfiniteScrollTrigger enabled={!loading && hasMore && !loadingMore && !loadMoreFailed && !pendingDelete}
+        onLoadMore={loadMore} cursor={`${filter}:${dateFilter}:${page}:${notifications.length}`} />
 
       {/* MODAL DE ELIMINACIÓN */}
       {pendingDelete && createPortal(

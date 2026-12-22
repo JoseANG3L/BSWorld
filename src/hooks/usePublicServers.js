@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCachedServers, getPublicServers, SERVER_REFRESH_INTERVAL, subscribeToServerVersions } from '../services/publicServers';
 
-export function usePublicServers() {
-  const [snapshot, setSnapshot] = useState(getCachedServers);
+export function usePublicServers({ restoreSnapshot = null } = {}) {
+  const [restored] = useState(restoreSnapshot);
+  const [snapshot, setSnapshot] = useState(() => restored ?? getCachedServers());
   const [loading, setLoading] = useState(!snapshot);
   const [error, setError] = useState(false);
   const request = useRef({ generation: 0 });
@@ -23,10 +24,14 @@ export function usePublicServers() {
 
   useEffect(() => {
     const activeRequest = request.current;
-    const unsubscribe = subscribeToServerVersions(setSnapshot);
-    refresh();
+    const resumedAt = Date.now();
+    const unsubscribe = subscribeToServerVersions(next => {
+      setSnapshot(previous => !previous || previous.fetchedAt === next.fetchedAt ? next : previous);
+    });
+    // A history visit retains its listing until the next regular refresh.
+    if (!restored) refresh();
     const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState === 'visible' && (!restored || Date.now() - resumedAt >= SERVER_REFRESH_INTERVAL)) refresh();
     };
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') refresh(true);
@@ -38,7 +43,7 @@ export function usePublicServers() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', refreshIfVisible);
     };
-  }, [refresh]);
+  }, [refresh, restored]);
 
   return { snapshot, loading, error, refresh: () => refresh(true) };
 }

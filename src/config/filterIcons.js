@@ -1,6 +1,6 @@
 import {
   ArrowDownAZ, ArrowDownZA, ArrowUpDown, CalendarClock, Coffee, CircleHelp, Download,
-  Eye, Folder, Heart, History, Layers, Megaphone, MessageCircle, MessagesSquare,
+  Eye, Folder, Heart, History, Layers, LibraryBig, Megaphone, MessageCircle, MessagesSquare,
   ShieldCheck, Tags, User, Users
 } from 'lucide-react';
 import { MOD_TYPES } from './modTypes';
@@ -35,6 +35,7 @@ export function getSortFilterIcon(value) {
 export function getTypeFilterProps(value, typeKey) {
   if (!value) return { icon: typeKey === 'role' ? Users : Layers };
   const type = String(value).toLowerCase();
+  if (type === 'coleccion') return { icon: LibraryBig, iconClassName: 'text-purple-600 dark:text-purple-400' };
   const modType = MOD_TYPES.find(option => option.id === type);
   if (modType) return { icon: modType.icon, iconClassName: modType.iconColor };
   return { icon: Object.hasOwn(TYPE_ICONS, type) ? TYPE_ICONS[type] : Tags };

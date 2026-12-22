@@ -4,7 +4,7 @@ import ContentListLink from './ContentListLink';
 import logoLight from '../assets/logo-light.webp?no-inline';
 import logoDark from '../assets/logo-dark.webp?no-inline';
 import {
-  Home, Gamepad2, Server, Upload, Info, Mail, HelpCircle, FileText, Shield, Cookie,
+  Home, Gamepad2, Server, Upload, Info, Mail, HelpCircle, FileText, Shield, Cookie, LibraryBig,
   Scale, Heart, Github, Twitter, Instagram, Facebook, Youtube,
 } from 'lucide-react';
 
@@ -14,6 +14,7 @@ const groups = [
     links: [
       { label: 'Inicio', to: '/', icon: Home },
       { label: 'Mods', to: '/mods', icon: Gamepad2 },
+      { label: 'Colecciones', to: '/colecciones', icon: LibraryBig },
       { label: 'Servidores', to: '/servidores', icon: Server },
       { label: 'Subir Mod', to: '/subir', icon: Upload },
     ],

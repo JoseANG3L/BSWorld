@@ -76,7 +76,8 @@ const ContentTable = ({
   onBulkUpdate,
   mobileCardLayout = false,
   mobileBulkActionsMenu = false,
-  hideHeaderTitleOnMobile = false
+  hideHeaderTitleOnMobile = false,
+  showHeaderTitle = true
 }) => {
   const [busqueda, setBusqueda] = useVisitState('busqueda', '');
   const [orden, setOrden] = useVisitState('orden', 'recientes');
@@ -453,13 +454,13 @@ const ContentTable = ({
   return (
     <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
       <div className="mb-3 flex min-w-0 flex-nowrap items-center gap-1 md:mb-4 md:gap-3 xl:items-start">
-        <PageHeader
+        {showHeaderTitle && <PageHeader
           title={title}
           icon={Icon}
           gradientClass={gradientClass}
           hideTitleOnMobile={hideHeaderTitleOnMobile}
           className="shrink-0"
-        />
+        />}
 
       {/* BARRA DE FILTROS */}
       <div className="flex min-w-0 flex-1 basis-0 flex-nowrap items-center gap-1 md:gap-3 xl:flex-wrap xl:justify-end">

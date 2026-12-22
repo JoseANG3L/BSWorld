@@ -1,8 +1,8 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import { useVisibleViewport } from '../hooks/useVisibleViewport';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Save, Plus, Trash2, Image as ImageIcon, Tag, User, CheckCircle, X, ChevronRight, ChevronLeft, AlertTriangle, PlayCircle, ChevronDown, FileText, Upload, Lock, Globe, Eye, Sparkles, Gamepad2, Edit3 } from 'lucide-react';
+import { Save, Plus, Trash2, Image as ImageIcon, Tag, User, CheckCircle, X, ChevronRight, ChevronLeft, AlertTriangle, PlayCircle, FileText, Upload, Globe, Eye, Sparkles, Gamepad2, Edit3 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { 
   createContent
@@ -21,16 +21,15 @@ import PageHeader from '../components/PageHeader';
 import ModTypeSelector from '../components/ModTypeSelector';
 import VisibilitySelector from '../components/VisibilitySelector';
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
+import PublicationSteps from '../components/PublicationSteps';
+import { PublicationSummary, PublicationSummaryRow } from '../components/PublicationSummary';
 import { DEFAULT_DOWNLOAD_LABEL } from '../config/downloadLabels';
 
 const RECOMMENDED_TAGS = ["api 9", "api 8", "api 7", "api 6", "api 4", "divertido", "multijugador", "pvp"];
-const SUMMARY_CHANGE_BUTTON_CLASS = 'inline-flex min-h-9 min-w-[5rem] shrink-0 items-center justify-center rounded-lg border border-gray-200 px-3 text-xs font-semibold text-primary-600 transition-colors hover:border-primary-200 hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-transparent dark:text-primary-400 dark:hover:border-primary-500/30 dark:hover:bg-primary-500/10';
 
 const SubirMod = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  
-  const pasosDropdownRef = useRef(null);
   
   const [loading, setLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
@@ -68,19 +67,6 @@ const SubirMod = ({ isOpen, onClose }) => {
   const [selectedCreators, setSelectedCreators] = useState([]);
   const [imagenUrlError, setImagenUrlError] = useState(false);
 
-  const [openDropdowns, setOpenDropdowns] = useState({});
-
-  // Cierre de dropdowns al dar clic fuera
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (pasosDropdownRef.current && !pasosDropdownRef.current.contains(event.target)) {
-        setOpenDropdowns(prev => ({ ...prev, pasos: false }));
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   const isValidUrl = (url) => {
     if (!url) return true; // URLs vacías son válidas (opcional)
     try {
@@ -101,21 +87,17 @@ const SubirMod = ({ isOpen, onClose }) => {
   const handleStepClick = (index) => {
     if (index > 0 && !formData.titulo.trim()) {
       setErrors(prev => ({ ...prev, titulo: true }));
-      setOpenDropdowns(prev => ({ ...prev, pasos: false }));
       return;
     }
     if (index > 2 && selectedCreators.length === 0) {
       setErrors(prev => ({ ...prev, creadores: true }));
-      setOpenDropdowns(prev => ({ ...prev, pasos: false }));
       return;
     }
     if (index > 4 && !formData.imagen.trim()) {
       setErrors(prev => ({ ...prev, imagen: true }));
-      setOpenDropdowns(prev => ({ ...prev, pasos: false }));
       return;
     }
     setCurrentStep(index);
-    setOpenDropdowns(prev => ({ ...prev, pasos: false }));
   };
 
   const steps = [
@@ -129,8 +111,6 @@ const SubirMod = ({ isOpen, onClose }) => {
     { id: 'resumen', label: 'Finalizar', icon: CheckCircle },
   ];
 
-  const CurrentStepIcon = steps[currentStep].icon;
-  
   // Bloqueo estricto del scroll en el cuerpo y documento
   useEffect(() => {
     if (isOpen) {
@@ -391,96 +371,8 @@ const SubirMod = ({ isOpen, onClose }) => {
             </button>
           </div>
           
-          {/* Dropdown de navegación movil */}
-          <div className="sm:hidden w-full relative mb-2" ref={pasosDropdownRef}>
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setOpenDropdowns(prev => ({
-                    ...prev,
-                    pasos: !prev.pasos,
-                    tipo: false
-                  }));
-                }}
-                className="w-full pl-3 pr-8 py-2.5 h-10 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left flex items-center gap-2.5"
-              >
-                <CurrentStepIcon size={18} className="text-primary-600 dark:text-primary-400 shrink-0" strokeWidth={2.5} />
-                <span className="truncate block font-bold">
-                  {currentStep + 1}. {steps[currentStep].label}
-                </span>
-              </button>
-              <ChevronDown size={16} className={clsx("absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200", openDropdowns.pasos && "rotate-180")} />
-
-              {openDropdowns.pasos && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-0 rounded-xl shadow-lg z-50 p-1 overflow-y-auto custom-scrollbar transition-all duration-300 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
-                  <div className="flex flex-col gap-0.5">
-                    {steps.map((step, idx) => {
-                      const StepIconComp = step.icon;
-                      const isLocked = !canNavigateToStep(idx) && idx > currentStep;
-                      const isCurrent = currentStep === idx;
-
-                      return (
-                        <button
-                          key={step.id}
-                          type="button"
-                          disabled={isLocked}
-                          onClick={() => handleStepClick(idx)}
-                          className={clsx(
-                            "w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-between",
-                            isCurrent
-                              ? "text-gray-800 dark:text-white bg-gray-200 dark:bg-gray-700 font-semibold"
-                              : isLocked
-                                ? "text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-50"
-                                : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-                          )}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <StepIconComp size={16} strokeWidth={isCurrent ? 2.5 : 2} />
-                            <span>{idx + 1}. {step.label}</span>
-                          </div>
-                          {isLocked && <Lock size={14} className="text-gray-400 dark:text-gray-600" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Tabs de navegación */}
-          <div className="hidden sm:flex w-full overflow-x-auto scrollbar-hide scrollbar-thin scrollbar-track-transparent scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600">
-            {steps.map((step, index) => {
-              const StepIcon = step.icon;
-              const hasError = 
-                (step.id === 'titulo' && errors.titulo) ||
-                (step.id === 'imagenes' && errors.imagen) ||
-                (step.id === 'creadores' && errors.creadores);
-              const isLocked = !canNavigateToStep(index) && index > currentStep;
-              return (
-                <button
-                  key={step.id}
-                  type="button"
-                  onClick={() => handleStepClick(index)}
-                  disabled={isLocked}
-                  className={clsx(
-                    "flex-1 px-3 py-2 text-xs font-medium transition-all whitespace-nowrap flex flex-col items-center justify-center gap-2 border-b-2",
-                    currentStep === index
-                      ? "text-primary-600 dark:text-primary-400 border-primary-500 font-semibold"
-                      : hasError
-                        ? "text-red-500 border-red-500"
-                        : isLocked
-                          ? "text-gray-400 dark:text-gray-600 border-transparent cursor-not-allowed opacity-50"
-                          : "text-gray-500 dark:text-gray-400 border-transparent hover:text-gray-700 dark:hover:text-gray-300 cursor-pointer"
-                  )}
-                >
-                  <StepIcon size={20} strokeWidth={currentStep === index ? 2.0 : 1.5} />
-                  {step.label}
-                </button>
-              );
-            })}
-          </div>
+          <PublicationSteps steps={steps} currentStep={currentStep} onChange={handleStepClick}
+            canNavigate={canNavigateToStep} errors={errors} />
         </div>
 
         {/* CONTENIDO PRINCIPAL POR PASO */}
@@ -617,83 +509,32 @@ const SubirMod = ({ isOpen, onClose }) => {
                 <p className="text-sm text-gray-500 dark:text-gray-400">Revisa la lista de modificaciones y presiona publicar si todo está correcto.</p>
               </div>
 
-              <div className="bg-white dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-800 rounded-2xl p-5 space-y-4 shadow-sm">
-                
-                {/* Ítem 1: Título */}
-                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
-                  <div className="min-w-0 break-words">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Nombre</span>
-                    <h3 className="text-base font-bold text-gray-900 dark:text-white">{formData.titulo || 'Sin nombre'}</h3>
-                  </div>
-                  <button type="button" onClick={() => setCurrentStep(0)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar nombre">
-                    Cambiar
-                  </button>
-                </div>
-
-                {/* Ítem 1.5: Categoría */}
-                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
-                  <div className="min-w-0 break-words">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Categoría</span>
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-white capitalize">{formData.tipo || 'Sin categoría'}</h3>
-                  </div>
-                  <button type="button" onClick={() => setCurrentStep(1)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar categoría">
-                    Cambiar
-                  </button>
-                </div>
-
-                {/* Ítem 2: Creadores */}
-                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
-                  <div className="min-w-0 break-words">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Creadores</span>
-                    <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-0.5">
-                      {selectedCreators.map(c => c.nombre).join(', ') || 'Sin creadores asignados'}
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => setCurrentStep(2)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar creadores">
-                    Cambiar
-                  </button>
-                </div>
-
-                {/* Ítem 3: Multimedia y Portada */}
-                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
-                  <div className="min-w-0 break-words">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Multimedia</span>
-                    <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-0.5">
-                      Portada: {formData.imagen ? 'Configurada' : 'Falta configurar'} • Galería: {formData.galeria.length} elementos
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => setCurrentStep(4)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar multimedia">
-                    Cambiar
-                  </button>
-                </div>
-
-                {/* Ítem 4: Archivos y Etiquetas */}
-                <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
-                  <div className="min-w-0 break-words">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Descargas & Tags</span>
-                    <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-0.5">
-                      {formData.descargas.filter(d => d.url).length} enlaces directos • {formData.tags.length} etiquetas
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => setCurrentStep(5)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar descargas y etiquetas">
-                    Cambiar
-                  </button>
-                </div>
-
-                {/* Ítem 5: Privacidad */}
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 break-words">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Visibilidad</span>
-                    <p className="text-sm font-bold text-gray-800 dark:text-gray-200 capitalize mt-0.5">
-                      {formData.visibilidad}
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => setCurrentStep(6)} className={SUMMARY_CHANGE_BUTTON_CLASS} aria-label="Cambiar visibilidad">
-                    Cambiar
-                  </button>
-                </div>
-
-              </div>
+              <PublicationSummary>
+                <PublicationSummaryRow label="Nombre" onChange={() => setCurrentStep(0)}>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">{formData.titulo || 'Sin nombre'}</h3>
+                </PublicationSummaryRow>
+                <PublicationSummaryRow label="Categoría" onChange={() => setCurrentStep(1)}>
+                  <h3 className="text-sm font-bold capitalize text-gray-900 dark:text-white">{formData.tipo || 'Sin categoría'}</h3>
+                </PublicationSummaryRow>
+                <PublicationSummaryRow label="Creadores" onChange={() => setCurrentStep(2)}>
+                  <p className="mt-0.5 text-sm font-semibold text-gray-800 dark:text-gray-200">
+                    {selectedCreators.map(c => c.nombre).join(', ') || 'Sin creadores asignados'}
+                  </p>
+                </PublicationSummaryRow>
+                <PublicationSummaryRow label="Multimedia" onChange={() => setCurrentStep(4)}>
+                  <p className="mt-0.5 text-sm font-semibold text-gray-800 dark:text-gray-200">
+                    Portada: {formData.imagen ? 'Configurada' : 'Falta configurar'} • Galería: {formData.galeria.length} elementos
+                  </p>
+                </PublicationSummaryRow>
+                <PublicationSummaryRow label="Descargas & Tags" changeLabel="Cambiar descargas y etiquetas" onChange={() => setCurrentStep(5)}>
+                  <p className="mt-0.5 text-sm font-semibold text-gray-800 dark:text-gray-200">
+                    {formData.descargas.filter(d => d.url).length} enlaces directos • {formData.tags.length} etiquetas
+                  </p>
+                </PublicationSummaryRow>
+                <PublicationSummaryRow label="Visibilidad" onChange={() => setCurrentStep(6)} last>
+                  <p className="mt-0.5 text-sm font-bold capitalize text-gray-800 dark:text-gray-200">{formData.visibilidad}</p>
+                </PublicationSummaryRow>
+              </PublicationSummary>
             </div>
           )}
         </div>

@@ -18,7 +18,6 @@ const Mods = () => {
       typeKey="tipo"
       customTypes={['complemento', 'mapa', 'personaje', 'minijuego', 'modpack', 'paquete']}
       hideHeaderTitleOnMobile
-      compactPagination
       renderItem={(item, index) => (
         <Card {...item} priority={index === 0} />
       )}

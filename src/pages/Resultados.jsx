@@ -137,7 +137,6 @@ const Resultados = () => {
           {visibleTab === 'contenido' && (
             <DataContainer
               key="contenido"
-              compactPagination
               title="Buscar"
               icon={Search}
               gradientClass="from-primary-500 to-primary-700"
@@ -177,7 +176,6 @@ const Resultados = () => {
           {visibleTab === 'usuarios' && (
             <DataContainer
               key="usuarios"
-              compactPagination
               title="Buscar"
               icon={Search}
               gradientClass="from-primary-500 to-primary-700"

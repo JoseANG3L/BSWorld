@@ -5,7 +5,7 @@ import { Search, Users, X } from 'lucide-react';
 import AvatarRenderer from './AvatarRenderer';
 import FollowButton from './FollowButton';
 import { ListSkeleton } from './LoadingSkeletons';
-import { InlinePlaceholder } from './Placeholder';
+import InfiniteScrollTrigger from './InfiniteScrollTrigger';
 import { getFollowers, getFollowing } from '../services/api';
 import { leaveOverlayEntry, useOverlayBack } from '../hooks/useOverlayBack';
 import { lockPageScroll } from '../utils/lockPageScroll';
@@ -197,11 +197,8 @@ export default function FollowListDialog({ profileId, mode, total, ownProfile, r
             </div>
           )}
 
-          {hasMore && failedOffset == null && (
-            <button type="button" onClick={() => loadPage(rows.length)} disabled={loading} className="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-gray-100 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-wait dark:bg-[#252525] dark:text-gray-200 dark:hover:bg-gray-800">
-              {loading ? <InlinePlaceholder size={14} width={68} label="Cargando usuarios" /> : 'Ver más'}
-            </button>
-          )}
+          <InfiniteScrollTrigger enabled={hasMore && !loading && failedOffset == null}
+            rootRef={listRef} onLoadMore={() => loadPage(rows.length)} cursor={`${searchQuery.term}:${rows.length}`} />
         </div>
       </section>
     </dialog>, document.body

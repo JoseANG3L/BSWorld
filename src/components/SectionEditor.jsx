@@ -48,13 +48,14 @@ export function SummaryRow({ field, label, onEdit, wide = false, children, actio
   );
 }
 
-export function EditSectionDialog({ title, wide, saving, hasChanges, hasUnsavedChanges = hasChanges, error, onClose, onSubmit, children, confirmText = 'Guardar cambios', savingText = 'Guardando...', danger = false, noValidate = true }) {
+export function EditSectionDialog({ title, wide, saving, hasChanges, hasUnsavedChanges = hasChanges, error, onClose, onSubmit, children, confirmText = 'Guardar cambios', savingText = 'Guardando...', confirmIcon, showConfirm = true, cancelText = 'Cancelar', danger = false, noValidate = true }) {
   const dialogRef = useRef(null);
   const scrollAreaRef = useRef(null);
   const titleId = useId();
   const visibleViewport = useVisibleViewport();
   const viewportHeight = visibleViewport?.height;
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const ConfirmIcon = confirmIcon ?? (danger ? Trash2 : Save);
 
   const requestClose = () => {
     if (saving) return;
@@ -129,16 +130,16 @@ export function EditSectionDialog({ title, wide, saving, hasChanges, hasUnsavedC
             onClick={requestClose}
             className="inline-flex min-h-10 min-w-fit flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-gray-200 px-3 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-transparent dark:text-gray-300 dark:hover:bg-white/5 sm:flex-none sm:px-4"
           >
-            Cancelar
+            {cancelText}
           </button>
-          <button
+          {showConfirm && <button
             type="submit"
             disabled={saving || !hasChanges}
             className={clsx("inline-flex min-h-10 min-w-fit flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-4", danger ? "bg-red-600 enabled:hover:bg-red-700" : "whitespace-nowrap bg-primary-600 enabled:hover:bg-primary-700")}
           >
-            {saving ? <InlinePlaceholder size={14} /> : danger ? <Trash2 size={15} /> : <Save size={15} />}
+            {saving ? <InlinePlaceholder size={14} /> : <ConfirmIcon size={15} />}
             {saving ? savingText : confirmText}
-          </button>
+          </button>}
         </footer>
       </form>
     </dialog>,

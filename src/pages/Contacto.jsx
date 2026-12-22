@@ -118,6 +118,7 @@ const Contacto = () => {
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Completa los datos para abrir un borrador en tu aplicación de correo y enviarlo a BSWorld.</p>
                 </div>
 
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-5">
                   <InputGroup icon={User} label="Nombre o usuario" name="name" type="text" required autoComplete="name" placeholder="Tu nombre" />
                   <InputGroup icon={Mail} label="Correo de contacto" name="email" type="email" required autoComplete="email" placeholder="tu@email.com" />
@@ -129,8 +130,8 @@ const Contacto = () => {
                     <div className="pointer-events-none absolute left-3 top-2.5 text-gray-400">
                         <HelpCircle size={20} />
                     </div>
-                    <select name="topic" required className="search-field w-full cursor-pointer appearance-none bg-gray-50 px-10 py-2.5 text-sm text-gray-900 dark:bg-dark-bg dark:text-white">
-                        {CONTACT_TOPICS.map(topic => <option key={topic}>{topic}</option>)}
+                    <select name="topic" defaultValue={CONTACT_TOPICS[0]} required className="search-field w-full cursor-pointer appearance-none bg-gray-50 px-10 py-2.5 text-sm text-gray-900 dark:bg-dark-bg dark:text-white">
+                        {CONTACT_TOPICS.map(topic => <option key={topic} value={topic}>{topic}</option>)}
                     </select>
                     <ChevronDown className="absolute right-3 top-3 text-gray-400 pointer-events-none" size={18} />
                   </div>
@@ -204,7 +205,7 @@ const Contacto = () => {
                 />
                 <FAQItem 
                   question="¿Cómo reporto un enlace roto o archivo sospechoso?"
-                  answer="Envía el enlace de la ficha, la etiqueta de descarga y una descripción del problema. Los archivos proceden de servicios externos."
+                  answer="Inicia sesión, abre el menú de la tarjeta del mod, pulsa Reportar y selecciona el motivo. Puedes indicar cuál enlace de descarga presenta el problema."
                 />
                 <FAQItem 
                   question="¿Dónde gestiono mi cuenta?"

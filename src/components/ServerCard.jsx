@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Activity, ChevronRight, Copy, Globe2, Server, Users } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useToast } from '../hooks/useToast';
@@ -60,20 +60,23 @@ export function CopyServerValue({ value, label = 'Copiar dirección', className,
 }
 
 export default function ServerCard({ server }) {
+  const { pathname, search, hash } = useLocation();
   const detailUrl = `/servidor/${encodeURIComponent(server.id)}`;
+  const detailState = { contentList: { pathname, search, hash } };
+  const anchor = `server-card-${server.id}`;
   return (
-    <article className={clsx(cardClass, 'border-primary-300 dark:border-transparent')}>
+    <article data-scroll-anchor={anchor} data-scroll-stable="" className={clsx(cardClass, 'border-primary-300 dark:border-transparent')}>
       <div className="flex h-[52px] shrink-0 min-w-0 items-center gap-2.5">
         <div aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-300">
           <Server size={21} strokeWidth={2} />
         </div>
         <div className="min-w-0 flex-1">
-          <Link to={detailUrl} className="block text-sm font-bold leading-tight text-gray-900 hover:text-primary-600 dark:text-white dark:hover:text-primary-300">
+          <Link to={detailUrl} state={detailState} data-return-anchor={anchor} className="block text-sm font-bold leading-tight text-gray-900 hover:text-primary-600 dark:text-white dark:hover:text-primary-300">
             <h2 className="line-clamp-2 break-words" title={server.name}>{server.name}</h2>
           </Link>
           <ServerStatus status={server.status} />
         </div>
-        <Link to={detailUrl} aria-label={`Detalles de ${server.name}`} className="grid h-8 w-7 shrink-0 place-items-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-white/5 dark:hover:text-primary-300">
+        <Link to={detailUrl} state={detailState} data-return-anchor={anchor} aria-label={`Detalles de ${server.name}`} className="grid h-8 w-7 shrink-0 place-items-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-white/5 dark:hover:text-primary-300">
           <ChevronRight size={17} aria-hidden="true" />
         </Link>
       </div>

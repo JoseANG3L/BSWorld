@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   Search, Sun, Moon, User, LogOut, ShieldCheck, Settings, Upload,
-  LayoutGrid, Gamepad2, ChevronDown, Home, Crown, Bell, Info, Mail, Earth, Server
+  LayoutGrid, Gamepad2, ChevronDown, Home, Crown, Bell, Info, Mail, Earth, Server, LibraryBig
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
@@ -22,15 +22,17 @@ const SubirMod = lazy(() => import('../pages/SubirMod'));
 const menuItems = [
   { to: "/", icon: Home, label: "Inicio" },
   { to: "/mods", icon: Gamepad2, label: "Mods" },
+  { to: "/colecciones", icon: LibraryBig, label: "Colecciones" },
   { to: "/servidores", icon: Server, label: "Servidores" },
   { to: "/comunidad", icon: Crown, label: "Comunidad" },
 ].filter((item) => item.to !== "/comunidad" || FEATURES.comunidad);
 
-const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin }) => {
+const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin, headerRef }) => {
   const { user, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+  const viewingCollectionMod = location.pathname.startsWith('/view/') && location.state?.contentList?.pathname?.startsWith('/colecciones/');
 
   const [isFocused, setIsFocused] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -88,7 +90,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
 
   return (
     <>
-    <header className={clsx(
+    <header ref={headerRef} className={clsx(
       'flex items-center gap-1.5 md:gap-4 lg:gap-5 sticky top-0 z-40 px-1.5 md:px-3 lg:px-5 py-1.5 md:py-2 bg-white dark:bg-dark-bg transition-colors duration-300 border-b border-gray-200 dark:border-gray-800 shadow-sm',
       'motion-safe:max-lg:transition-[transform,opacity,background-color,border-color,color] max-lg:duration-200 max-lg:ease-out motion-reduce:transition-none',
       isHidden && 'max-lg:-translate-y-full max-lg:opacity-0 max-lg:pointer-events-none max-lg:has-[:focus-visible]:translate-y-0 max-lg:has-[:focus-visible]:opacity-100 max-lg:has-[:focus-visible]:pointer-events-auto'
@@ -127,7 +129,8 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
       {/* MENÚ DE NAVEGACIÓN (DESKTOP) */}
       <div className="hidden lg:flex items-center gap-1">
         {menuItems.map((item) => {
-          const isActive = location.pathname === item.to || (item.to === '/servidores' && location.pathname.startsWith('/servidor/'));
+          const isActive = location.pathname === item.to || (item.to === '/servidores' && location.pathname.startsWith('/servidor/')) ||
+            (item.to === '/colecciones' && (location.pathname.startsWith('/colecciones/') || viewingCollectionMod));
           return (
             <ContentListLink
               key={item.to}
@@ -151,7 +154,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
       </div>
 
       {/* SEARCH BAR (Desktop) */}
-      <div className="hidden md:block relative transition-all duration-300 ease-out flex-1 max-w-2xl">
+      <div className="hidden md:block relative transition-all duration-300 ease-out min-w-0 flex-1 max-w-2xl">
         <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
           <Search size={18} className={clsx("transition-colors duration-300", isFocused ? "text-primary-600 dark:text-primary-400" : "text-gray-400")} />
         </div>
@@ -270,11 +273,12 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
 
               {/* Enlaces de Navegación del Usuario */}
               {[
-                { to: `/u/${user.username}`, icon: User, label: 'Mi Perfil' },
+                { to: `/u/${encodeURIComponent(user.username)}`, icon: User, label: 'Mi Perfil' },
                 { to: '/mis-mods', icon: LayoutGrid, label: 'Mis Mods' },
+                { to: '/colecciones?mias=1', icon: LibraryBig, label: 'Mis colecciones' },
                 ...(user?.role === 'admin' ? [{ to: '/admin', icon: ShieldCheck, label: 'Panel Admin' }] : [])
               ].map((item) => (
-                <Link
+                <ContentListLink
                   key={item.to}
                   to={item.to}
                   onClick={() => setIsProfileOpen(false)}
@@ -282,7 +286,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
                 >
                   <item.icon size={16} />
                   <span>{item.label}</span>
-                </Link>
+                </ContentListLink>
               ))}
 
               <div className="h-px bg-gray-100 dark:bg-gray-800 my-1"></div>

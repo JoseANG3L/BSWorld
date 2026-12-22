@@ -22,7 +22,18 @@ const Layout = ({ toggleTheme, isDarkMode }) => {
   const [headerPinned, setHeaderPinned] = useState(false);
   const [bottomNavPinned, setBottomNavPinned] = useState(false);
   const [loginMode, setLoginMode] = useState(null);
+  const headerRef = React.useRef(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const hideNavigation = useHideOnScroll(location.key, headerPinned || bottomNavPinned || loginMode !== null);
+  React.useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const measure = () => setHeaderHeight(header.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   const openLogin = useCallback((register = false) => setLoginMode(register ? 'register' : 'login'), []);
   const closeLogin = () => setLoginMode(null);
   const handleLoginSuccess = () => {
@@ -35,6 +46,7 @@ const Layout = ({ toggleTheme, isDarkMode }) => {
   return (
     <div className="relative flex min-h-screen flex-col transition-colors duration-300">
       <Header 
+        headerRef={headerRef}
         toggleTheme={toggleTheme} 
         isDarkMode={isDarkMode} 
         isHidden={hideNavigation}
@@ -42,7 +54,8 @@ const Layout = ({ toggleTheme, isDarkMode }) => {
         onOpenLogin={openLogin}
       />
       
-      <main className="relative z-0 flex-1 transition-colors duration-300">
+      <main className={`relative z-0 flex-1 transition-colors duration-300 [--sticky-header-height:var(--header-height)] ${hideNavigation ? 'max-lg:[--sticky-header-height:0px]' : ''}`}
+        style={{ '--header-height': `${headerHeight}px` }}>
         <LoginDialogContext.Provider value={openLogin}>
           <VisitContext.Provider key={formRoute ? location.key : key} value={visit}><Outlet /></VisitContext.Provider>
         </LoginDialogContext.Provider>

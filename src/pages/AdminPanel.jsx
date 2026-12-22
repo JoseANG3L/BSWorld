@@ -1,15 +1,19 @@
 import { useVisitState } from '../hooks/useVisitState';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
 import React, { useState, useEffect, useCallback } from 'react';
-import { LayoutDashboard, FileBox, Users, Download, Heart, Wrench, UserRound, Map, Gamepad2, Boxes, Package } from 'lucide-react';
+import { LayoutDashboard, FileBox, Users, Download, Heart, Wrench, UserRound, Map, Gamepad2, Boxes, Package, Flag } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
 import { deleteContent, getAdminContent } from '../services/api';
 import ContentTable from '../components/ContentTable';
 import { PageSkeleton } from '../components/LoadingSkeletons';
 import { getPublishedContentStats } from '../utils/publishedContentStats';
 import { getTotalDownloads } from '../utils/downloadCount';
+import AdminReports from '../components/AdminReports';
+import ContentTabs from '../components/ContentTabs';
+import PageHeader from '../components/PageHeader';
+import { getPendingReportCount } from '../services/reports';
 
-const AdminPanel = () => {
+const AdminContent = () => {
   const [content, setContent] = useVisitState('content', []);
   const [stats, setStats] = useVisitState('stats', { published: 0, publishedTypes: {}, users: 0, downloads: 0, likes: 0, comments: 0 });
   const [savedVersion, setSavedVersion] = useVisitState('adminVersion', null);
@@ -72,7 +76,7 @@ const AdminPanel = () => {
         title="Panel Admin"
         icon={LayoutDashboard}
         gradientClass="from-blue-500 to-indigo-600"
-        hideHeaderTitleOnMobile
+        showHeaderTitle={false}
         showNewButton={false}
         headerStats={[
           { icon: FileBox, label: 'Publicado', value: stats.published, iconColor: 'text-blue-600 dark:text-blue-400', iconBgClass: 'bg-blue-50 dark:bg-blue-950/40' },
@@ -112,6 +116,39 @@ const AdminPanel = () => {
         mobileCardLayout
         mobileBulkActionsMenu
       />
+    </>
+  );
+};
+
+const AdminPanel = () => {
+  const [section, setSection] = useVisitState('admin-section', 'mods');
+  const [pendingCount, setPendingCount] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const refreshCount = useCallback(() => setRevision(value => value + 1), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getPendingReportCount(controller.signal).then(count => {
+      if (!controller.signal.aborted) setPendingCount(count);
+    }).catch(error => {
+      if (!controller.signal.aborted) {
+        console.error('Error consultando reportes pendientes:', error);
+        setPendingCount(undefined);
+      }
+    });
+    return () => controller.abort();
+  }, [revision, section]);
+
+  return (
+    <>
+      <div className="space-y-3 px-2 pt-2 md:px-4 md:pt-4">
+        <PageHeader title="Panel Admin" icon={LayoutDashboard} gradientClass="from-blue-500 to-indigo-600" />
+        <ContentTabs tabs={[{ id: 'mods', label: 'Mods', icon: FileBox }, { id: 'reports', label: 'Reportes', icon: Flag, count: pendingCount }]}
+          active={section} onChange={setSection} label="Secciones del panel de administración" idPrefix="admin-tab" panelId="admin-panel-content" />
+      </div>
+      <div id="admin-panel-content" role="tabpanel" aria-labelledby={`admin-tab-${section}`}>
+        {section === 'reports' ? <AdminReports onReviewed={refreshCount} /> : <AdminContent />}
+      </div>
     </>
   );
 };

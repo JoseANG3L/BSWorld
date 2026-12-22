@@ -1,13 +1,14 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Download, ChevronDown, AlertCircle, Eye, User, ShieldCheck, ExternalLink, Heart, Wrench, Map, Gamepad2, Boxes, Package, MoreVertical, Share2, Edit3, Trash2 } from 'lucide-react';
+import { Download, ChevronDown, AlertCircle, Eye, User, ShieldCheck, ExternalLink, Heart, Wrench, Map, Gamepad2, Boxes, Package, MoreVertical, Share2, Edit3, Trash2, FolderPlus, Flag } from 'lucide-react';
 import { clsx } from 'clsx';
 import AvatarRenderer from './AvatarRenderer';
 import PlaceholderImage from './PlaceholderImage';
 import { InlinePlaceholder } from './Placeholder';
-import { cardLayout, catalogCardSizes } from './cardLayout';
+import { cardLayout, cardOptionsIconSize, catalogCardSizes } from './cardLayout';
 import LikeButton from './LikeButton';
 import { useAuth } from '../context/AuthContext';
+import { useOpenLogin } from '../context/LoginDialogContext';
 import { registerDownload, getUserPublicProfile, deleteContent } from '../services/api';
 import { imageSources, thumbSrcSet } from '../utils/image';
 import { canManageContent } from '../utils/contentPermissions';
@@ -15,6 +16,10 @@ import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
 import CreatorsModal from './CreatorsModal';
 import { useToast } from '../hooks/useToast';
 import Modal from './Modal';
+import { ModalSkeleton } from './LoadingSkeletons';
+
+const AddToCollectionDialog = lazy(() => import('./AddToCollectionDialog'));
+const ReportContentDialog = lazy(() => import('./ReportContentDialog'));
 
 const COOLDOWN_TIME = 3600000;
 const EMPTY_DOWNLOADS = [];
@@ -325,10 +330,14 @@ const Card = ({
   vistas = 0,
   likes_count = 0,
   tipo,
+  estado,
+  visibilidad,
+  parent_id,
   priority = false,
   imageSizes = catalogCardSizes
 }) => {
   const { user } = useAuth();
+  const openLogin = useOpenLogin();
   const navigate = useNavigate();
   const { pathname, search, hash } = useLocation();
   const scrollAnchor = id ? `content-card-${id}` : undefined;
@@ -343,7 +352,10 @@ const Card = ({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleted, setIsDeleted] = useState(false);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [isCollectionDialogOpen, setIsCollectionDialogOpen] = useState(false);
+  const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
   const canManage = canManageContent(user, aporte);
+  const canCollect = Boolean(id && estado === 'aceptado' && visibilidad === 'publico' && !parent_id);
 
   // WebP, miniatura nativa de ImgBB, imagen original y alternativa local.
   const coverSources = useMemo(() => imageSources(imagen, 640), [imagen]);
@@ -421,6 +433,20 @@ const Card = ({
       console.error('Error compartiendo contenido:', error);
       showToast('No se pudo compartir el enlace.', 'error');
     }
+  };
+
+  const handleAddToCollection = () => {
+    optionsRef.current?.removeAttribute('open');
+    optionsRef.current?.querySelector('summary')?.focus({ preventScroll: true });
+    if (!user) { openLogin(); return; }
+    setIsCollectionDialogOpen(true);
+  };
+
+  const handleReport = () => {
+    optionsRef.current?.removeAttribute('open');
+    optionsRef.current?.querySelector('summary')?.focus({ preventScroll: true });
+    if (!user) { openLogin(); return; }
+    setIsReportDialogOpen(true);
   };
 
   const handleDelete = async () => {
@@ -552,24 +578,36 @@ const Card = ({
             >
               <summary
                 aria-label={`Opciones de ${titulo || 'contenido'}`}
-                className="flex cursor-pointer list-none rounded-lg px-1 py-1 -mr-1 text-gray-500 transition-colors hover:text-gray-800 dark:text-gray-400 dark:hover:text-white [&::-webkit-details-marker]:hidden"
+                className={cardLayout.optionsTrigger}
               >
-                <MoreVertical size={20} />
+                <MoreVertical size={cardOptionsIconSize} />
               </summary>
               <div
                 role="menu"
                 aria-label={`Opciones de ${titulo || 'contenido'}`}
-                className="absolute right-0 top-full z-[60] mt-1.5 w-44 max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-xl animate-fade-in-up sm:w-56 sm:border-gray-300 sm:py-2 dark:border-0 dark:bg-[#1e1e1e]"
+                className={clsx('absolute right-0 top-full z-[60] mt-1.5', cardLayout.optionsMenu)}
                 style={{ animationDuration: '200ms' }}
               >
                 <button
                   type="button"
                   role="menuitem"
                   onClick={handleShare}
-                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 sm:px-4 sm:py-2 dark:text-gray-200 dark:hover:bg-gray-700/60"
+                  className={clsx(cardLayout.optionsMenuItem, cardLayout.optionsMenuNormal)}
                 >
                   <Share2 size={16} /> Compartir
                 </button>
+                {canCollect && (
+                  <button type="button" role="menuitem" onClick={handleAddToCollection}
+                    className={clsx(cardLayout.optionsMenuItem, cardLayout.optionsMenuNormal)}>
+                    <FolderPlus size={16} className="shrink-0" aria-hidden="true" /> Añadir a colección
+                  </button>
+                )}
+                {canCollect && (
+                  <button type="button" role="menuitem" onClick={handleReport}
+                    className={clsx(cardLayout.optionsMenuItem, cardLayout.optionsMenuNormal)}>
+                    <Flag size={16} className="shrink-0" aria-hidden="true" /> Reportar
+                  </button>
+                )}
                 {canManage && (
                   <>
                     <button
@@ -579,7 +617,7 @@ const Card = ({
                         optionsRef.current?.removeAttribute('open');
                         navigate(`/edit/${id}`);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 sm:px-4 sm:py-2 dark:text-gray-200 dark:hover:bg-gray-700/60"
+                      className={clsx(cardLayout.optionsMenuItem, cardLayout.optionsMenuNormal)}
                     >
                       <Edit3 size={16} /> Editar
                     </button>
@@ -591,7 +629,7 @@ const Card = ({
                         optionsRef.current?.removeAttribute('open');
                         setIsDeleteModalOpen(true);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 sm:px-4 sm:py-2 dark:text-red-400 dark:hover:bg-red-950/30"
+                      className={clsx(cardLayout.optionsMenuItem, cardLayout.optionsMenuDanger)}
                     >
                       <Trash2 size={16} /> Eliminar
                     </button>
@@ -737,6 +775,16 @@ const Card = ({
       confirmText={isDeleting ? 'Eliminando...' : 'Eliminar'}
       confirming={isDeleting}
     />
+    {isCollectionDialogOpen && canCollect && user && (
+      <Suspense fallback={<ModalSkeleton topLayer onClose={() => setIsCollectionDialogOpen(false)} />}>
+        <AddToCollectionDialog mod={{ id, titulo, imagen }} userId={user.id} onClose={() => setIsCollectionDialogOpen(false)} />
+      </Suspense>
+    )}
+    {isReportDialogOpen && canCollect && user && (
+      <Suspense fallback={<ModalSkeleton topLayer onClose={() => setIsReportDialogOpen(false)} />}>
+        <ReportContentDialog contentId={id} title={titulo} onClose={() => setIsReportDialogOpen(false)} />
+      </Suspense>
+    )}
     </>
   );
 };

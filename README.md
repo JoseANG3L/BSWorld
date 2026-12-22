@@ -43,6 +43,15 @@ The application expects its Supabase tables and authentication providers to be c
 7. `migrations/download_count_concurrency.sql` keeps download counters consistent during concurrent content edits and downloads.
 8. `migrations/user_email_privacy.sql` restricts profile reads to public fields for anonymous and authenticated clients, keeping email addresses out of Data API queries.
 9. `migrations/mod_game_version_filters.sql` adds indexed read-only catalog queries for the game versions declared in mod download labels.
+10. `migrations/mod_collections.sql` adds public user collections of existing mods and owner-only transactional publication, editing and deletion.
+11. `migrations/mod_collection_append.sql` lets collection owners append a public mod atomically from its card or detail page.
+12. `migrations/mod_collection_sections.sql` enables owner-only edits of individual collection sections with concurrent-update checks.
+13. `migrations/content_reports.sql` enables authenticated content reports and administrator-only review.
+14. `migrations/collection_reports.sql` extends the existing report queue to collections and keeps moderation history for deleted collections.
+15. `migrations/collection_engagement.sql` adds collection views, account-specific likes and atomic counters.
+16. `migrations/collection_profile_likes.sql` exposes liked collections in public profiles through dedicated, read-only queries.
+17. `migrations/collection_profile_stats.sql` aggregates views and likes on collections published by each profile owner.
+18. `migrations/collection_timestamp_consistency.sql` preserves the original creation timestamp and advances the modification timestamp for every collection edit.
 
 Deploy the frontend with explicit profile-column selections before applying `user_email_privacy.sql` to an existing project. To verify it, use an anonymous or authenticated client to query `users(id, username, avatar)`, which should succeed, and `users(email)`, which should return a permission error. The email of a signed-in account remains available through Supabase Auth.
 

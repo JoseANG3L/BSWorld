@@ -11,11 +11,26 @@
 }
 
 .language-translator .goog-te-combo {
-  @apply mb-2 mt-0 block w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2.5 text-sm text-gray-800 outline-none dark:border-gray-700 dark:bg-[#252525] dark:text-gray-200;
+  display: none !important;
 }
 
-.dark .language-translator .goog-te-gadget {
+.language-translator .goog-te-gadget img {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.dark .language-translator .goog-te-gadget,
+.dark .language-translator .goog-te-gadget a {
   color: #9ca3af;
+}
+
+.language-menu-list {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
+.dark .language-menu-list {
+  scrollbar-color: #4b5563 transparent;
 }
 
 /* The header contains the language controls and the provider attribution. */

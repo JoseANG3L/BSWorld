@@ -172,7 +172,7 @@ const NotificationBell = ({ variant = 'default', onOpenChange }) => {
       {isOpen && (
         <div
           className={clsx(
-            'fixed inset-0 z-[70] flex h-dvh w-full flex-col overscroll-contain overflow-hidden bg-white shadow-lg shadow-black/5 animate-fade-in-up dark:bg-dark-bg sm:absolute sm:inset-auto sm:right-0 sm:h-auto sm:w-[min(23rem,calc(100vw-1.5rem))] sm:rounded-2xl sm:border sm:border-gray-200 sm:shadow-2xl sm:shadow-black/10 sm:dark:border-0',
+            'fixed inset-0 z-[70] flex h-dvh w-full flex-col overscroll-contain overflow-hidden bg-white shadow-lg shadow-black/5 animate-fade-in-up dark:bg-dark-bg md:dark:bg-[#1E1E1E] sm:absolute sm:inset-auto sm:right-0 sm:h-auto sm:w-[min(23rem,calc(100vw-1.5rem))] sm:rounded-2xl sm:border sm:border-gray-200 sm:shadow-2xl sm:shadow-black/10 sm:dark:border-0',
             variant === 'plain'
               ? 'sm:bottom-full sm:mb-3 sm:max-h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))]'
               : 'sm:top-full sm:mt-3'

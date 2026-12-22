@@ -14,7 +14,7 @@ const FAQS = [
   {
     icon: Search,
     q: '¿Cómo encuentro un mod o un creador?',
-    a: 'Explora las categorías desde Mods o usa la búsqueda general para encontrar contenido y usuarios. Puedes filtrar por tipo y ordenar por fecha, nombre, vistas o descargas. Pulsa Ver más contenido para continuar explorando el catálogo.',
+    a: 'Explora las categorías desde Mods o usa la búsqueda general para encontrar contenido y usuarios. Puedes filtrar por tipo y ordenar por fecha, nombre, vistas o descargas. Desplázate por el catálogo para que se cargue automáticamente más contenido.',
   },
   {
     icon: Download,
@@ -68,8 +68,8 @@ const FAQS = [
   },
   {
     icon: MessageSquare,
-    q: '¿Cómo reporto un problema con un mod o un usuario?',
-    a: 'Usa Contacto o el Discord de BSWorld. Indica el enlace de la ficha, el nombre del usuario y los detalles del problema. Para errores de la web, incluye el dispositivo, el navegador y los pasos para reproducir el fallo.',
+    q: '¿Cómo reporto un problema con un mod, colección o usuario?',
+    a: 'Para reportar un mod o una colección, inicia sesión, abre el menú de su tarjeta y selecciona Reportar. Elige un motivo, añade los detalles del problema y envía el reporte para que lo revise un administrador. Para reportar un usuario, usa Contacto o Discord e indica su nombre y los detalles del problema.',
   },
 ];
 

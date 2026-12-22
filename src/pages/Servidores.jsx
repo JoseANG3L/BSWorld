@@ -1,4 +1,4 @@
-import { createElement, useMemo, useState } from 'react';
+import { createElement, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowDownAZ, ArrowUpWideNarrow, Circle, CircleCheck, CircleDot, Filter, Gamepad2, Globe2, ListOrdered, RefreshCw, Search, Server, ServerOff, Users } from 'lucide-react';
 import { clsx } from 'clsx';
 import PageHeader from '../components/PageHeader';
@@ -7,10 +7,11 @@ import FilterOptionButton from '../components/FilterOptionButton';
 import MobileFilterButton from '../components/MobileFilterButton';
 import MobileFilterSheet from '../components/MobileFilterSheet';
 import ServerCard, { ServerCardSkeleton } from '../components/ServerCard';
+import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import { InlinePlaceholder } from '../components/Placeholder';
 import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
 import { usePublicServers } from '../hooks/usePublicServers';
-import { useVisitState } from '../hooks/useVisitState';
+import { VisitContext, useVisitState } from '../hooks/useVisitState';
 import { getServerVersion } from '../services/publicServers';
 
 const EMPTY = [];
@@ -59,11 +60,17 @@ function getVersionId(server) {
 }
 
 function resolveVersionSelection(values, versionsByBuild) {
-  return [...new Set(values.map(value => versionsByBuild.get(value) ?? getServerVersion(value) ?? value))];
+  return [...new Set(values.map(value => versionsByBuild.has(value)
+    ? versionsByBuild.get(value) ?? value
+    : getServerVersion(value) ?? value))];
 }
 
 export default function Servidores() {
-  const { snapshot, loading, error, refresh } = usePublicServers();
+  const visit = useContext(VisitContext);
+  const { snapshot, loading, error, refresh } = usePublicServers({ restoreSnapshot: visit?.get('server-snapshot') });
+  useLayoutEffect(() => {
+    if (snapshot) visit?.set('server-snapshot', snapshot);
+  }, [snapshot, visit]);
   const servers = snapshot?.servers ?? EMPTY;
   const [search, setSearch] = useVisitState('server-search', '');
   const [selectedStatuses, setSelectedStatuses] = useVisitState('server-statuses', EMPTY);
@@ -86,7 +93,7 @@ export default function Servidores() {
     }));
   }, [servers, selectedLanguages, draftLanguages]);
 
-  const versionsByBuild = useMemo(() => new Map(servers.filter(server => server.version).map(server => [server.build, server.version])), [servers]);
+  const versionsByBuild = useMemo(() => new Map(servers.filter(server => server.build != null).map(server => [server.build, server.version])), [servers]);
   // A selection made before a build was identified follows its resolved version.
   const selectedVersions = useMemo(() => resolveVersionSelection(savedVersions, versionsByBuild), [savedVersions, versionsByBuild]);
   const pendingVersions = draftFilters?.versions ?? EMPTY;
@@ -225,7 +232,9 @@ export default function Servidores() {
             {snapshot && <span className="sm:hidden">{stale ? 'Últimos datos' : 'Actualizado'} {timeFormat.format(snapshot.updatedAt)}</span>}
           </div>
           <div className={serverGrid}>{visible.map(server => <ServerCard key={server.id} server={server} />)}</div>
-          {hasMore && <button type="button" onClick={() => setVisiblePages(pages => pages + 1)} className="mx-auto flex min-h-10 items-center justify-center rounded-xl bg-primary-600 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700">Ver más servidores</button>}
+          <InfiniteScrollTrigger enabled={hasMore && !draftFilters}
+            onLoadMore={() => setVisiblePages(pages => pages + 1)}
+            cursor={JSON.stringify([search, selectedStatuses, selectedLanguages, selectedVersions, sort, visible.length, pageSize])} />
         </>
       ) : (
         <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-gray-200 p-6 text-center dark:border-white/10">

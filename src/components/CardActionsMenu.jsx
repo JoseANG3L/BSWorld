@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import { MoreVertical } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useOverlayBack } from '../hooks/useOverlayBack';
+import { cardLayout, cardOptionsIconSize } from './cardLayout';
 
-export default function CardActionsMenu({ label, actions }) {
+export default function CardActionsMenu({ label, actions, variant = 'default' }) {
   const [anchor, setAnchor] = useState(null);
   const menuRef = useRef(null);
   const startAtEnd = useRef(false);
   const menuId = useId();
+  const catalog = variant === 'catalog';
 
   const dismiss = () => {
     anchor?.focus({ preventScroll: true });
@@ -23,7 +25,8 @@ export default function CardActionsMenu({ label, actions }) {
       const rect = anchor.getBoundingClientRect();
       const top = rect.bottom + 6;
       menu.style.top = `${top + menu.offsetHeight <= window.innerHeight ? top : Math.max(4, rect.top - menu.offsetHeight - 6)}px`;
-      menu.style.left = `${Math.max(4, rect.right - menu.offsetWidth)}px`;
+      const right = catalog ? rect.right - 4 : rect.right;
+      menu.style.left = `${Math.max(4, Math.min(right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 4))}px`;
     };
     const closeOutside = (event) => {
       if (!menu.contains(event.target) && !anchor.contains(event.target)) setAnchor(null);
@@ -40,7 +43,7 @@ export default function CardActionsMenu({ label, actions }) {
       document.removeEventListener('scroll', positionMenu, true);
       window.removeEventListener('resize', positionMenu);
     };
-  }, [anchor]);
+  }, [anchor, catalog]);
 
   const handleMenuKey = (event) => {
     if (event.key === 'Tab') {
@@ -74,21 +77,22 @@ export default function CardActionsMenu({ label, actions }) {
           startAtEnd.current = event.key === 'ArrowUp';
           setAnchor(event.currentTarget);
         }}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 focus-visible:outline-primary-500 aria-expanded:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 dark:aria-expanded:bg-gray-800">
-        <MoreVertical size={18} aria-hidden="true" />
+        className={catalog ? clsx(cardLayout.optionsTrigger, 'shrink-0') : 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 focus-visible:outline-primary-500 aria-expanded:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 dark:aria-expanded:bg-gray-800'}>
+        <MoreVertical size={catalog ? cardOptionsIconSize : 18} aria-hidden="true" />
       </button>
       {anchor && createPortal(
         <div ref={menuRef} id={menuId} role="menu" aria-label={label} onKeyDown={handleMenuKey}
-          className="fixed z-[70] w-max min-w-44 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-xl dark:border-0 dark:bg-[#1e1e1e]">
+          className={clsx('fixed z-[70]', catalog ? cardLayout.optionsMenu : 'w-max min-w-44 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-xl dark:border-0 dark:bg-[#1e1e1e]')}
+          style={catalog ? { animationDuration: '200ms' } : undefined}>
           {actions.map(({ label: text, icon, onSelect, destructive }, index) => (
             <Fragment key={text}>
               {index > 0 && destructive && <div role="separator" className="my-0.5 h-px bg-gray-100 dark:bg-gray-800" />}
               <button type="button" role="menuitem" tabIndex={-1} onClick={() => { dismiss(); onSelect(); }}
                 className={clsx(
-                  'flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium transition-colors',
+                  catalog ? cardLayout.optionsMenuItem : 'flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium transition-colors',
                   destructive
-                    ? 'text-red-600 hover:bg-red-50 focus-visible:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30 dark:focus-visible:bg-red-950/30'
-                    : 'text-gray-700 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700/60 dark:focus-visible:bg-gray-700/60'
+                    ? clsx(cardLayout.optionsMenuDanger, 'focus-visible:bg-red-50 dark:focus-visible:bg-red-950/30')
+                    : clsx(cardLayout.optionsMenuNormal, 'focus-visible:bg-gray-100 dark:focus-visible:bg-gray-700/60')
                 )}>
                 {createElement(icon, { size: 16, className: 'shrink-0', 'aria-hidden': true })}
                 {text}

@@ -6,6 +6,7 @@ import CreatorCard from '../components/CreatorCard';
 import ForumPost from '../components/ForumPost';
 import { MessageSquare, Plus, X, Image as ImageIcon, Tag, Vote, ChevronDown, Check, Trash2, Crown, Users, Search } from 'lucide-react';
 import DataContainer from '../components/DataContainer';
+import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import PageHeader from '../components/PageHeader';
 import { useAuth } from '../context/AuthContext';
 import AvatarRenderer from '../components/AvatarRenderer';
@@ -526,11 +527,13 @@ const UsersSection = () => {
           </p>
         </div>
       )}
-      {error || (!loading && nextOffset < total) ? (
-        <button onClick={loadMore} className="self-center rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
-          {error ? 'Reintentar' : 'Ver más usuarios'}
+      {error && (
+        <button type="button" onClick={loadMore} className="self-center rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
+          Reintentar
         </button>
-      ) : null}
+      )}
+      <InfiniteScrollTrigger enabled={!loading && !error && nextOffset < total}
+        onLoadMore={loadMore} cursor={`${search}:${nextOffset}`} />
     </div>
   );
 };

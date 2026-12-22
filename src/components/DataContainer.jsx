@@ -1,6 +1,6 @@
 import MobileFilterButton from './MobileFilterButton';
 import MobileFilterSheet from './MobileFilterSheet';
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, Sparkles, ChevronDown, Gamepad2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
@@ -9,13 +9,13 @@ import { getTotalDownloads } from '../utils/downloadCount';
 import { useVisitState } from '../hooks/useVisitState';
 import { PAGE_SIZE, getCatalogVersionOptions } from '../services/catalog';
 import { CardGridSkeleton, CardSkeletonItems } from './CardSkeleton';
-import { InlinePlaceholder } from './Placeholder';
+import InfiniteScrollTrigger from './InfiniteScrollTrigger';
 import { catalogCardGrid } from './cardLayout';
 import PageHeader from './PageHeader';
 import FilterOptionButton, { FilterLeadingIcon } from './FilterOptionButton';
 import FilterDropdown from './FilterDropdown';
 import { getSortFilterIcon, getTypeFilterProps } from '../config/filterIcons';
-import { PRESET_GAME_VERSIONS, sortModGameVersions, UNSPECIFIED_GAME_VERSION } from '../config/modGameVersions';
+import { getModGameVersions, PRESET_GAME_VERSIONS, sortModGameVersions, UNSPECIFIED_GAME_VERSION } from '../config/modGameVersions';
 
 const capitalizeText = (str) => {
   if (!str) return '';
@@ -64,7 +64,7 @@ const DataContainer = ({
   customSortOptions = null,
   searchPlaceholder = null,
   showHeader = true,
-  compactPagination = false,
+  embedded = false,
   hideHeaderTitleOnMobile = false,
   headerClassName = 'shrink-0',
   headerTrailing = null,
@@ -99,7 +99,7 @@ const DataContainer = ({
   const [tempSelectedVersions, setTempSelectedVersions] = useState([]);
 
   useEffect(() => {
-    if (!enableVersionFilter) return;
+    if (!enableVersionFilter || !catalogMode) return;
     let active = true;
     getCatalogVersionOptions().then(versions => {
       if (active) setAvailableVersions(versions);
@@ -107,7 +107,7 @@ const DataContainer = ({
       if (active) setAvailableVersions([...PRESET_GAME_VERSIONS, UNSPECIFIED_GAME_VERSION]);
     });
     return () => { active = false; };
-  }, [enableVersionFilter]);
+  }, [enableVersionFilter, catalogMode]);
 
   const [search, setSearch] = useState(busqueda.trim());
   useEffect(() => {
@@ -128,18 +128,18 @@ const DataContainer = ({
 
   const typeDropdownRef = useRef(null);
   const ordenDropdownRef = useRef(null);
-  const gridRef = useRef(null);
-  const paginationRef = useRef(null);
-  const pendingScroll = useRef(null);
   const hasActiveFilters = selectedTypes.length > 0 || (enableVersionFilter && selectedVersions.length > 0) || orden !== initialSort;
   const sortOptions = customSortOptions || SORT_OPTIONS;
   const sortLabel = sortOptions.find(option => option.val === orden)?.label || orden;
   const typeLabel = selectedTypes.length === 0 ? allTypesLabel
     : selectedTypes.length === 1 ? capitalizeText(selectedTypes[0]) : `${selectedTypes.length} tipos`;
-  const versionOptions = useMemo(() => [
-    { id: 'all', label: 'Todas las versiones', shortLabel: 'Versión', icon: Gamepad2 },
-    ...sortModGameVersions([...availableVersions, ...selectedVersions]).map(version => ({ id: version, label: version, icon: Gamepad2 }))
-  ], [availableVersions, selectedVersions]);
+  const versionOptions = useMemo(() => {
+    const versions = !enableVersionFilter ? [] : catalogMode ? availableVersions : items.flatMap(item => getModGameVersions(item.descargas));
+    return [
+      { id: 'all', label: 'Todas las versiones', shortLabel: 'Versión', icon: Gamepad2 },
+      ...sortModGameVersions([...versions, ...selectedVersions]).map(version => ({ id: version, label: version, icon: Gamepad2 }))
+    ];
+  }, [availableVersions, selectedVersions, enableVersionFilter, catalogMode, items]);
 
   // Si hay customTypes usa esos, si no, los extrae de los items
   const availableTypes = useMemo(() => {
@@ -195,6 +195,10 @@ const DataContainer = ({
       });
     }
 
+    if (enableVersionFilter && selectedVersions.length > 0) {
+      resultado = resultado.filter(item => getModGameVersions(item.descargas).some(version => selectedVersions.includes(version)));
+    }
+
     resultado.sort((a, b) => {
       if (orden === 'recientes') return new Date(b[dateKey]) - new Date(a[dateKey]);
       if (orden === 'antiguos') return new Date(a[dateKey]) - new Date(b[dateKey]);
@@ -209,7 +213,7 @@ const DataContainer = ({
     });
 
     return resultado;
-  }, [items, busqueda, orden, searchKey, searchMatchMode, sortKey, dateKey, enableTypeFilter, selectedTypes, typeKey]);
+  }, [items, busqueda, orden, searchKey, searchMatchMode, sortKey, dateKey, enableTypeFilter, selectedTypes, typeKey, enableVersionFilter, selectedVersions]);
 
   const visibleItems = catalogQuery === '' ? [] : catalogMode ? page.items : itemsFiltrados.slice(0, visibleCount);
   const remaining = catalogMode ? page.total - page.nextOffset : itemsFiltrados.length - visibleCount;
@@ -236,48 +240,20 @@ const DataContainer = ({
   const itemsClassName = {
     vertical: 'flex flex-col gap-4 pb-4',
     'forum-columns': 'grid grid-cols-1 gap-4 pb-4 md:grid-cols-2 lg:grid-cols-3'
-  }[layout] || clsx(catalogCardGrid, 'pb-6');
+  }[layout] || clsx(catalogCardGrid, !embedded && 'pb-6');
   const waitingForPage = loading || (options && page.loading && !page.items.length);
   const loadingMore = Boolean(options && page.loading && page.items.length && remaining > 0);
   const unfilteredCount = !selectedTypes.length && (!enableVersionFilter || !selectedVersions.length) && catalogCount != null ? Math.min(catalogCount, pageSize) : null;
   const placeholderCount = page.placeholderCount ?? unfilteredCount;
 
   const handleLoadMore = () => {
-    pendingScroll.current = { index: visibleItems.length, options, filterKey, pageSize };
     if (catalogMode) page.loadMore();
     else setVisiblePages(prev => prev + 1);
   };
 
-  useLayoutEffect(() => {
-    const target = pendingScroll.current;
-    if (!target) return;
-    if (target.options !== options || target.filterKey !== filterKey || target.pageSize !== pageSize || page.error) {
-      pendingScroll.current = null;
-      return;
-    }
-    const firstNewCard = gridRef.current?.children[target.index];
-    if (!firstNewCard) {
-      if (!page.loading) pendingScroll.current = null;
-      return;
-    }
-
-    pendingScroll.current = null;
-    const headerHeight = document.querySelector('header')?.getBoundingClientRect().height ?? 0;
-    const top = window.scrollY + firstNewCard.getBoundingClientRect().top - headerHeight - 12;
-    const pagination = paginationRef.current;
-    // La última página retira el botón. Limita el destino al alto que quedará al terminar.
-    const disappearingSpace = loadingMore && remaining <= pageSize && pagination
-      ? pagination.getBoundingClientRect().height + parseFloat(getComputedStyle(pagination).marginTop)
-      : 0;
-    const viewport = document.scrollingElement;
-    const maxTop = viewport.scrollHeight - viewport.clientHeight - disappearingSpace;
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-    window.scrollTo({ top: Math.max(0, Math.min(top, maxTop)), behavior });
-  }, [filterKey, loadingMore, options, page.error, page.loading, pageSize, remaining, visibleItems.length]);
-
   return (
-    <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
-      <div className="mb-4 flex min-w-0 flex-row flex-nowrap items-center gap-1 md:mb-6 md:gap-3">
+    <div className={clsx('flex flex-col', !embedded && 'p-2 md:p-4 animate-fade-in-up')} style={embedded ? undefined : { animationDuration: '200ms' }}>
+      <div className={clsx('flex min-w-0 flex-row flex-nowrap items-center gap-1 md:gap-3', embedded ? 'mb-3' : 'mb-4 md:mb-6')}>
         {showHeader && (
           <PageHeader
             title={title}
@@ -387,7 +363,7 @@ const DataContainer = ({
       ) : visibleItems.length > 0 ? (
         <>
           {/* Contenido Cards */}
-          <div ref={gridRef} className={itemsClassName} aria-busy={loadingMore}>
+          <div className={itemsClassName} aria-busy={loadingMore}>
             {visibleItems.map((item, index) =>
                React.cloneElement(renderItem(item, index), { key: item.id || item._id })
             )}
@@ -396,20 +372,9 @@ const DataContainer = ({
             )}
           </div>
           <span className="sr-only" role="status">{loadingMore ? 'Cargando más contenido' : ''}</span>
-          {remaining > 0 && !page.error && (
-            <div ref={paginationRef} className={clsx("flex justify-center [overflow-anchor:none]", compactPagination ? "pb-5" : "mt-6")}>
-              <button
-                type="button"
-                disabled={loadingMore}
-                aria-busy={loadingMore}
-                aria-label={loadingMore ? 'Cargando más contenido' : undefined}
-                onClick={handleLoadMore}
-                className="inline-flex min-h-9 items-center justify-center rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition-colors hover:bg-primary-700 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-wait"
-              >
-                {loadingMore ? <InlinePlaceholder size={14} width={116} /> : 'Ver más contenido'}
-              </button>
-            </div>
-          )}
+          <InfiniteScrollTrigger
+            enabled={remaining > 0 && !loading && !loadingMore && !page.error && !isFiltersModalOpen}
+            onLoadMore={handleLoadMore} cursor={`${filterKey}:${catalogQuery ?? ''}:${catalogMode ? page.nextOffset : visibleCount}:${pageSize}`} />
         </>
       ) : (!options || !page.error) && (
         <div className="flex flex-col items-center justify-center py-20 text-gray-400 dark:text-gray-600">

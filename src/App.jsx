@@ -19,6 +19,9 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const AcercaDe = lazy(() => import('./pages/AcercaDe'));
 const Contacto = lazy(() => import('./pages/Contacto'));
 const Mods = lazy(() => import('./pages/Mods'));
+const Colecciones = lazy(() => import('./pages/Colecciones'));
+const DetalleColeccion = lazy(() => import('./pages/DetalleColeccion'));
+const EditarColeccion = lazy(() => import('./pages/EditarColeccion'));
 const Servidores = lazy(() => import('./pages/Servidores'));
 const DetalleServidor = lazy(() => import('./pages/DetalleServidor'));
 const Mapas = lazy(() => import('./pages/Mapas'));
@@ -92,6 +95,10 @@ function App() {
               
               {/* --- CATEGORÍAS --- */}
               <Route path="mods" element={<Mods />} />
+              <Route path="colecciones" element={<Colecciones />} />
+              <Route path="colecciones/nueva" element={<EditarColeccion />} />
+              <Route path="colecciones/:id" element={<DetalleColeccion />} />
+              <Route path="colecciones/:id/editar" element={<EditarColeccion />} />
               <Route path="servidores" element={<Servidores />} />
               <Route path="servidor/:id" element={<DetalleServidor />} />
               <Route path="mapas" element={<Mapas />} />
