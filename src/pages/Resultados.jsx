@@ -225,7 +225,7 @@ const Resultados = () => {
             <button
               type="button"
               onClick={() => setIsEmptyFilterOpen(true)}
-              className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 dark:border-white/10 dark:bg-[#1D1F23] dark:text-gray-300 md:hidden"
+              className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-600 dark:border-white/10 dark:bg-[#222529] dark:text-gray-300 md:hidden"
               aria-label="Abrir filtros"
             >
               <Filter size={18} />

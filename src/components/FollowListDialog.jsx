@@ -139,7 +139,7 @@ export default function FollowListDialog({ profileId, mode, total, ownProfile, r
               placeholder="Buscar por nombre de usuario..."
               value={searchInput}
               onChange={event => handleSearchChange(event.target.value)}
-              className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 pl-9 pr-10 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-primary-400 focus:ring-1 focus:ring-primary-400 dark:border-white/10 dark:bg-[#252525] dark:text-white"
+              className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 pl-9 pr-10 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-primary-400 focus:ring-1 focus:ring-primary-400 dark:border-white/10 dark:bg-[#222529] dark:text-white"
             />
             {searchInput && (
               <button type="button" aria-label="Limpiar búsqueda" onClick={() => { handleSearchChange(''); searchInputRef.current?.focus({ preventScroll: true }); }}

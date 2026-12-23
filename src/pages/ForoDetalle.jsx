@@ -258,13 +258,13 @@ const ForoDetalle = () => {
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
                 placeholder="Título del post..."
-                className="w-full px-4 py-3 text-base bg-gray-50 dark:bg-[#1D1F23] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white font-semibold"
+                className="w-full px-4 py-3 text-base bg-gray-50 dark:bg-[#222529] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white font-semibold"
               />
               <textarea
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
                 placeholder="Contenido del post..."
-                className="w-full px-4 py-3 text-base bg-gray-50 dark:bg-[#1D1F23] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white resize-none"
+                className="w-full px-4 py-3 text-base bg-gray-50 dark:bg-[#222529] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white resize-none"
                 rows={6}
                 required
                 autoFocus
@@ -357,7 +357,7 @@ const ForoDetalle = () => {
                   placeholder="Escribe una respuesta..." 
                   value={replyText} 
                   onChange={(e) => setReplyText(e.target.value)} 
-                  className="w-full px-4 py-3 text-sm bg-gray-50 dark:bg-[#1D1F23] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white resize-none"
+                  className="w-full px-4 py-3 text-sm bg-gray-50 dark:bg-[#222529] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white resize-none"
                   rows={3}
                   required 
                   autoFocus

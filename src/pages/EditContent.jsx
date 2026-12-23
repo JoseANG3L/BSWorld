@@ -363,7 +363,7 @@ function ContentEditor({ id, user }) {
               onChange={event => changeValue(event.target.value)}
               aria-invalid={invalid}
               required
-              className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none dark:bg-[#1D1F23] dark:text-white"
+              className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none dark:bg-[#222529] dark:text-white"
             />
           </div>
         );

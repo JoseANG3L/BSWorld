@@ -133,7 +133,7 @@ export default function LanguageSelector({ onOpenChange }) {
                 selectLanguage((popular[0] || other[0]).code);
               }
             }}
-            className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 pl-9 pr-9 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 [&::-webkit-search-cancel-button]:hidden dark:border-gray-700 dark:bg-[#252525] dark:text-gray-100 dark:placeholder:text-gray-400" />
+            className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 pl-9 pr-9 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 [&::-webkit-search-cancel-button]:hidden dark:border-gray-700 dark:bg-[#222529] dark:text-gray-100 dark:placeholder:text-gray-400" />
           {query && (
             <button type="button" aria-label="Limpiar búsqueda" onClick={() => { updateQuery(''); searchRef.current?.focus(); }} className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700">
               <X size={16} aria-hidden="true" />

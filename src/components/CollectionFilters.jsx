@@ -16,7 +16,7 @@ export default function CollectionFilters({ search, onSearchChange, filters, onC
         <div className="relative min-w-0 flex-1">
           <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
           <input type="search" value={search} onChange={event => onSearchChange(event.target.value)} placeholder="Buscar colecciones" aria-label={searchLabel}
-            className="search-field h-10 w-full min-w-0 bg-white pl-10 pr-3 text-sm text-gray-800 placeholder-gray-400 dark:bg-[#1D1F23] dark:text-gray-100" />
+            className="search-field h-10 w-full min-w-0 bg-white pl-10 pr-3 text-sm text-gray-800 placeholder-gray-400 dark:bg-[#222529] dark:text-gray-100" />
         </div>
         <MobileFilterButton className="md:hidden" open={draft !== null} onClick={() => setDraft(filters)} active={active} />
         {children}

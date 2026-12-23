@@ -21,7 +21,7 @@ import { createPortal } from 'react-dom';
 import { ListSkeleton } from './LoadingSkeletons';
 import { InlinePlaceholder } from './Placeholder';
 
-const commentInputStyle = "block h-10 w-full min-w-0 rounded-xl border border-gray-300 bg-white pl-3 text-sm text-gray-700 placeholder:text-gray-400 shadow-sm outline-none dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200";
+const commentInputStyle = "block h-10 w-full min-w-0 rounded-xl border border-gray-300 bg-white pl-3 text-sm text-gray-700 placeholder:text-gray-400 shadow-sm outline-none dark:border-transparent dark:bg-[#222529] dark:text-gray-200";
 const commentActionStyle = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full";
 const primaryCommentActionStyle = clsx(commentActionStyle, 'bg-primary-600 text-white shadow-sm');
 const submitCommentActionStyle = clsx(primaryCommentActionStyle, 'transition-colors enabled:hover:bg-primary-700 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:shadow-none dark:disabled:bg-gray-700 dark:disabled:text-gray-400');

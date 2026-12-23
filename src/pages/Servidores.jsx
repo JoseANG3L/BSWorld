@@ -200,7 +200,7 @@ export default function Servidores() {
           <div className="relative min-w-0 flex-1">
             <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
             <input type="search" value={search} onChange={event => changeFilter(setSearch)(event.target.value)} placeholder="Buscar servidor, IP o versión" aria-label="Buscar servidores"
-              className="search-field h-10 w-full min-w-0 bg-white py-2.5 pl-10 pr-2 text-sm text-gray-700 dark:bg-[#1D1F23] dark:text-gray-200 md:pr-4" />
+              className="search-field h-10 w-full min-w-0 bg-white py-2.5 pl-10 pr-2 text-sm text-gray-700 dark:bg-[#222529] dark:text-gray-200 md:pr-4" />
           </div>
           <MobileFilterButton className="md:hidden" open={draftFilters !== null} onClick={openFilters} active={hasActiveFilters} />
         </div>

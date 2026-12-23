@@ -607,7 +607,7 @@ const ProfileContent = ({ username, currentUser }) => {
               placeholder={isLikesTab ? 'Buscar mods o colecciones...' : 'Buscar por título o etiquetas...'}
               value={busqueda} 
               onChange={(e) => setBusqueda(e.target.value)} 
-              className="w-full pl-10 pr-4 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 outline-none transition-all text-sm"
+              className="w-full pl-10 pr-4 py-2.5 h-10 rounded-xl bg-white dark:bg-[#222529] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 outline-none transition-all text-sm"
             />
           </div>
 
@@ -625,7 +625,7 @@ const ProfileContent = ({ username, currentUser }) => {
                   type="button"
                   aria-expanded={isTypeDropdownOpen}
                   onClick={() => { setIsTypeDropdownOpen(!isTypeDropdownOpen); setIsOrdenDropdownOpen(false); }}
-                  className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
+                  className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#222529] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
                 >
                   <span className="truncate block">
                     {selectedTypes.length === 0 
@@ -672,7 +672,7 @@ const ProfileContent = ({ username, currentUser }) => {
                 type="button" 
                 aria-expanded={isOrdenDropdownOpen}
                 onClick={() => { setIsOrdenDropdownOpen(!isOrdenDropdownOpen); setIsTypeDropdownOpen(false); }}
-                className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
+                className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#222529] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
               >
                 <span className="truncate block">
                   {sortOptions.find(option => option.val === orden)?.label || 'Más Recientes'}

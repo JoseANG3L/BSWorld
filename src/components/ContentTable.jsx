@@ -27,7 +27,7 @@ const CATEGORIAS = {
   personaje: { nombre: 'Personaje', icon: User, color: 'text-purple-500', borderColor: 'border-purple-500/80' }
 };
 
-const TABLE_FILTER_TRIGGER_CLASS = 'w-full min-h-10 rounded-xl border border-gray-300 bg-white py-2 pl-9 pr-9 text-left text-sm font-medium text-gray-700 outline-none transition-colors focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200';
+const TABLE_FILTER_TRIGGER_CLASS = 'w-full min-h-10 rounded-xl border border-gray-300 bg-white py-2 pl-9 pr-9 text-left text-sm font-medium text-gray-700 outline-none transition-colors focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#222529] dark:text-gray-200';
 const TABLE_FILTER_MENU_CLASS = 'absolute top-full z-50 mt-2 w-full min-w-[13rem] rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]';
 const CATEGORY_IDS = Object.keys(CATEGORIAS);
 const VISIBILITY_ALIASES = { public: 'publico', private: 'privado', unlisted: 'no-listado' };
@@ -472,7 +472,7 @@ const ContentTable = ({
             placeholder="Buscar mods"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            className="search-field h-10 w-full bg-white py-2.5 pl-10 pr-4 text-sm text-gray-700 dark:bg-[#1D1F23] dark:text-gray-200"
+            className="search-field h-10 w-full bg-white py-2.5 pl-10 pr-4 text-sm text-gray-700 dark:bg-[#222529] dark:text-gray-200"
           />
         </div>
 
@@ -1412,7 +1412,7 @@ const ContentTable = ({
                       value={bulkValue}
                       onChange={(e) => setBulkValue(e.target.value)}
                       placeholder="Nuevo título..."
-                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
+                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#222529] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
                     />
                   )}
 
@@ -1420,7 +1420,7 @@ const ContentTable = ({
                     <select
                       value={bulkValue}
                       onChange={(e) => setBulkValue(e.target.value)}
-                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
+                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#222529] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
                     >
                       <option value="">Seleccionar categoría...</option>
                       {CATEGORY_IDS.map((type) => {
@@ -1438,7 +1438,7 @@ const ContentTable = ({
                     <select
                       value={bulkValue}
                       onChange={(e) => setBulkValue(e.target.value)}
-                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
+                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#222529] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
                     >
                       <option value="">Seleccionar visibilidad...</option>
                       <option value="publico">Público</option>
@@ -1451,7 +1451,7 @@ const ContentTable = ({
                     <select
                       value={bulkValue}
                       onChange={(e) => setBulkValue(e.target.value)}
-                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
+                      className="w-full p-3 rounded-xl bg-gray-50 dark:bg-[#222529] border border-gray-200 dark:border-gray-700 outline-none transition-all dark:text-white text-sm"
                     >
                       <option value="">Seleccionar estado...</option>
                       <option value="borrador">Borrador</option>

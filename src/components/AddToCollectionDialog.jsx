@@ -13,7 +13,7 @@ import { useVisibleViewport } from '../hooks/useVisibleViewport';
 import { lockPageScroll } from '../utils/lockPageScroll';
 import { addModToCollection, getCollectionChoices, saveCollection, MAX_COLLECTION_MODS, MAX_COLLECTION_TITLE, MAX_COLLECTION_DESCRIPTION } from '../services/collections';
 
-const field = 'w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#252525] dark:text-white dark:placeholder-gray-500';
+const field = 'w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#222529] dark:text-white dark:placeholder-gray-500';
 
 export default function AddToCollectionDialog({ mod, userId, onClose }) {
   const titleId = useId();

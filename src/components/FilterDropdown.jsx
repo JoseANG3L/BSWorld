@@ -38,7 +38,7 @@ export default function FilterDropdown({ label, value, options, onChange, icon: 
       }}>
       <button ref={triggerRef} type="button" aria-label={label + ': ' + selectedLabel}
         aria-expanded={open} onClick={() => setOpen(previous => !previous)}
-        className="flex h-10 w-full items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 text-left text-sm font-medium text-gray-700 outline-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200">
+        className="flex h-10 w-full items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 text-left text-sm font-medium text-gray-700 outline-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-[#222529] dark:text-gray-200">
         <Icon size={16} aria-hidden="true" className={clsx('shrink-0', selected?.iconClassName || 'text-primary-600 dark:text-primary-400')} />
         <span className="min-w-0 flex-1 truncate">{selected?.shortLabel || selectedLabel}</span>
         <ChevronDown size={16} aria-hidden="true" className={clsx('shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />

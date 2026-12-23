@@ -68,7 +68,7 @@ const NotificationFilters = ({
           value={searchTerm}
           onChange={(event) => onSearchChange(event.target.value)}
           className={clsx(
-            'block h-10 w-full rounded-xl border border-gray-300 bg-white pl-9 text-sm text-gray-700 outline-none transition-all placeholder:text-gray-400 dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200',
+            'block h-10 w-full rounded-xl border border-gray-300 bg-white pl-9 text-sm text-gray-700 outline-none transition-all placeholder:text-gray-400 dark:border-transparent dark:bg-[#222529] dark:text-gray-200',
             searchTerm ? 'pr-10' : 'pr-2'
           )}
         />

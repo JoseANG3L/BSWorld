@@ -105,7 +105,7 @@ export const CoverImageInput = ({
         onChange={(e) => onMainImageChange && onMainImageChange(e)}
         placeholder="https://i.imgur.com/tu-imagen.png"
         className={clsx(
-          "w-full px-4 py-2.5 text-sm bg-white dark:bg-[#1D1F23] border rounded-xl outline-none dark:text-white transition-colors",
+          "w-full px-4 py-2.5 text-sm bg-white dark:bg-[#222529] border rounded-xl outline-none dark:text-white transition-colors",
           mainImageError ? "border-red-500" : "border-gray-300 dark:border-transparent"
         )}
       />
@@ -201,7 +201,7 @@ export const SecondaryGalleryInput = ({
                   aria-invalid={invalid}
                   onChange={(e) => handleImageChange(index, e.target.value)}
                   placeholder={placeholder}
-                  className="w-full min-w-0 bg-white px-3 py-2 text-xs dark:bg-[#1D1F23] dark:text-white"
+                  className="w-full min-w-0 bg-white px-3 py-2 text-xs dark:bg-[#222529] dark:text-white"
                 />
                 <div className="flex items-center justify-between gap-1">
                   <div className="relative min-w-0">
@@ -210,7 +210,7 @@ export const SecondaryGalleryInput = ({
                       value={index}
                       disabled={gallery.length < 2}
                       onChange={(event) => moveItem(index, Number(event.target.value))}
-                      className="h-9 max-w-full cursor-pointer appearance-none bg-transparent pl-2 pr-6 text-xs font-medium text-gray-600 hover:bg-gray-100 disabled:cursor-default dark:text-gray-300 dark:hover:bg-white/5 dark:[color-scheme:dark]"
+                      className="h-9 max-w-full cursor-pointer appearance-none bg-transparent pl-2 pr-6 text-xs font-medium text-gray-600 hover:bg-gray-100 disabled:cursor-default dark:bg-[#222529] dark:text-gray-300 dark:hover:bg-white/5 dark:[color-scheme:dark]"
                     >
                       {gallery.map((_, i) => <option key={i} value={i}>Posición {i + 1}</option>)}
                     </select>

@@ -238,7 +238,7 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
             placeholder="Escribe una respuesta..." 
             value={replyText} 
             onChange={(e) => setReplyText(e.target.value)} 
-            className="w-full pl-3 pr-10 py-2 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white resize-none"
+            className="w-full pl-3 pr-10 py-2 text-sm bg-white dark:bg-[#222529] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white resize-none"
             rows={2}
             required 
             autoFocus

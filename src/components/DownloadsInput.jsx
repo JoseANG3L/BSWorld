@@ -223,7 +223,7 @@ const DownloadsInput = ({
                   aria-haspopup="listbox"
                   aria-expanded={isOpen}
                   aria-controls={isOpen ? menuId : undefined}
-                  className={clsx("relative w-full pl-3 pr-8 py-2 text-sm bg-white dark:bg-[#1D1F23] border border-gray-300 rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left", withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
+                  className={clsx("relative w-full pl-3 pr-8 py-2 text-sm bg-white dark:bg-[#222529] border border-gray-300 rounded-xl outline-none appearance-none cursor-pointer transition-all font-medium text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 text-left", withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
                 >
                   <span className="truncate block">
                     {currentPreset}
@@ -280,7 +280,7 @@ const DownloadsInput = ({
                   aria-label={`Etiqueta personalizada ${index + 1}`}
                   onChange={(e) => handleDownloadChange(index, 'label', e.target.value)}
                   placeholder={customPlaceholder}
-                  className={clsx("w-full px-3 py-2 text-sm bg-white dark:bg-[#1D1F23] transition-all duration-300 border border-gray-300 rounded-xl outline-none dark:text-white shadow-sm", inlineOptions ? 'col-span-2 min-w-0 md:col-span-1' : 'md:w-48 md:shrink-0', withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
+                  className={clsx("w-full px-3 py-2 text-sm bg-white dark:bg-[#222529] transition-all duration-300 border border-gray-300 rounded-xl outline-none dark:text-white shadow-sm", inlineOptions ? 'col-span-2 min-w-0 md:col-span-1' : 'md:w-48 md:shrink-0', withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
                 />
               )}
 
@@ -293,7 +293,7 @@ const DownloadsInput = ({
                 aria-label={`URL de descarga ${index + 1}`}
                 aria-invalid={Boolean(urlErrors[index])}
                 className={clsx(
-                  "w-full px-4 py-2 text-sm bg-white dark:bg-[#1D1F23] transition-all duration-300 border rounded-xl outline-none dark:text-white shadow-sm",
+                  "w-full px-4 py-2 text-sm bg-white dark:bg-[#222529] transition-all duration-300 border rounded-xl outline-none dark:text-white shadow-sm",
                   inlineOptions && 'min-w-0',
                   urlErrors[index] ? "border-red-500 dark:border-red-500" : withBorder ? "border-gray-300 dark:border-gray-700" : "border-gray-300 dark:border-transparent"
                 )}

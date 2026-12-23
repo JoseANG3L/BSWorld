@@ -58,7 +58,7 @@ export default function ReportContentDialog({ contentId, collectionId, title, on
       <label className="block space-y-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
         <span>Detalles {reason === 'other' ? '(obligatorio)' : '(opcional)'}</span>
         <textarea rows={3} maxLength={MAX_REPORT_DETAILS} value={details} onChange={event => setDetails(event.target.value)}
-          required={reason === 'other'} placeholder="Describe el problema que encontraste" className="w-full resize-y rounded-xl bg-gray-50 p-3 text-sm dark:bg-[#252525] dark:text-white" />
+          required={reason === 'other'} placeholder="Describe el problema que encontraste" className="w-full resize-y rounded-xl bg-gray-50 p-3 text-sm dark:bg-[#222529] dark:text-white" />
       </label>
       <p className="text-right text-xs text-gray-500 dark:text-gray-400">{details.length}/{MAX_REPORT_DETAILS}</p>
     </EditSectionDialog>

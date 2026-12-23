@@ -110,7 +110,7 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
             {isCatalogMenuOpen && (
               <div id="mobile-catalog-menu" role="group" aria-label="Catálogo"
                 className="absolute bottom-full left-1/2 z-50 mb-3 w-44 -translate-x-1/2">
-                <div className="rounded-2xl border border-gray-200 bg-white p-1 shadow-xl motion-safe:animate-[fadeInUp_150ms_ease-out_forwards] dark:border-gray-700 dark:bg-[#1e1e1e]">
+                <div className="rounded-2xl border border-gray-300 bg-white p-1 shadow-xl motion-safe:animate-[fadeInUp_150ms_ease-out_forwards] dark:border-transparent dark:bg-[#1e1e1e]">
                   {catalogItems.map(item => (
                     <ContentListLink key={item.to} to={item.to} aria-current={location.pathname === item.to ? 'page' : undefined}
                       onClick={() => setCatalogMenuRoute(null)}

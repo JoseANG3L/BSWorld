@@ -367,7 +367,7 @@ const SubirMod = ({ isOpen, onClose }) => {
                   autoFocus
                   placeholder="Ej: Mi Nuevo Super Mod..." 
                   className={clsx(
-                    "w-full px-4 py-3 text-base md:text-lg bg-white dark:bg-[#1D1F23] border rounded-2xl outline-none transition-all duration-300 shadow-sm font-medium",
+                    "w-full px-4 py-3 text-base md:text-lg bg-white dark:bg-[#222529] border rounded-2xl outline-none transition-all duration-300 shadow-sm font-medium",
                     errors.titulo ? "border-red-500" : "border-gray-300 dark:border-transparent dark:text-white"
                   )} 
                 />

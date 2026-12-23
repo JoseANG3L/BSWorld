@@ -110,7 +110,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
             onKeyDown={handleSearch}
             className={clsx(
               "search-field flex-1 py-2 px-4 text-sm font-medium",
-              "bg-white dark:bg-[#1D1F23] text-gray-700 dark:text-gray-200 placeholder-gray-400"
+              "bg-white dark:bg-[#222529] text-gray-700 dark:text-gray-200 placeholder-gray-400"
             )}
           />
         </div>
@@ -166,7 +166,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
           onKeyDown={handleSearch}
           className={clsx(
             "search-field w-full py-2 pl-11 pr-4 text-sm font-medium",
-            "bg-white dark:bg-[#1D1F23] text-gray-700 dark:text-gray-200 placeholder-gray-400"
+            "bg-white dark:bg-[#222529] text-gray-700 dark:text-gray-200 placeholder-gray-400"
           )}
         />
       </div>

@@ -24,7 +24,7 @@ import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import { PublicationSummary, PublicationSummaryRow } from '../components/PublicationSummary';
 import { SummaryPanel, SummaryRow, EditSectionDialog } from '../components/SectionEditor';
 
-const field = 'w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#252525] dark:text-white dark:placeholder-gray-500';
+const field = 'w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#222529] dark:text-white dark:placeholder-gray-500';
 const steps = [
   { id: 'name', label: 'Nombre', icon: FileText },
   { id: 'description', label: 'Detalles', icon: Edit3 },
@@ -307,7 +307,7 @@ function CollectionCreationForm() {
               <input type="text" aria-label="Nombre de la colección" aria-required="true" aria-invalid={errors.name}
                 aria-describedby={errors.name ? 'collection-name-error' : undefined} value={title}
                 onChange={event => setTitle(event.target.value)} maxLength={MAX_COLLECTION_TITLE} placeholder="Ej. Mis mapas favoritos"
-                className={clsx('w-full rounded-2xl border bg-white px-4 py-3 text-base font-medium outline-none shadow-sm transition-colors dark:bg-[#1D1F23] dark:text-white md:text-lg',
+                className={clsx('w-full rounded-2xl border bg-white px-4 py-3 text-base font-medium outline-none shadow-sm transition-colors dark:bg-[#222529] dark:text-white md:text-lg',
                   errors.name ? 'border-red-500' : 'border-gray-300 focus:border-primary-500 dark:border-transparent dark:focus:border-primary-500')} />
               {errors.name && <p id="collection-name-error" role="alert" className="mt-2 text-center text-xs font-semibold text-red-500 md:text-left">El nombre de la colección es obligatorio.</p>}
             </>
@@ -317,7 +317,7 @@ function CollectionCreationForm() {
               <StepHeading title="Descripción de la colección">Cuenta qué tienen en común los mods que quieres compartir.</StepHeading>
               <textarea aria-label="Descripción" value={description} onChange={event => setDescription(event.target.value)}
                 maxLength={MAX_COLLECTION_DESCRIPTION} placeholder="Describe tu colección…"
-                className={clsx(field, 'min-h-40 resize-y rounded-2xl px-4 py-3 dark:bg-[#1D1F23]')} />
+                className={clsx(field, 'min-h-40 resize-y rounded-2xl px-4 py-3')} />
               <p className="mt-1 text-right text-xs text-gray-500 dark:text-gray-400">{description.length} / {MAX_COLLECTION_DESCRIPTION}</p>
             </>
           )}

@@ -127,7 +127,7 @@ const SimpleEditor = ({ value = '', onChange, placeholder = 'Escribe la descripc
                     {modeButton}
                 </div>
             )}
-            <div className="field-group relative rounded-xl border border-gray-200 bg-white dark:border-transparent dark:bg-[#1D1F23]">
+            <div className="field-group relative rounded-xl border border-gray-200 bg-white dark:border-transparent dark:bg-[#222529]">
                 {!label && (
                     <div className="flex justify-end border-b border-gray-100 px-2 py-1.5 dark:border-gray-700">
                         {modeButton}

@@ -138,7 +138,7 @@ const CreatorsInput = ({
   return (
     <div ref={searchRef} className="relative">
       <div className={clsx(
-        "field-group creators-field p-2 rounded-2xl border flex flex-wrap gap-2 shadow-sm items-center bg-white dark:bg-[#1D1F23]",
+        "field-group creators-field p-2 rounded-2xl border flex flex-wrap gap-2 shadow-sm items-center bg-white dark:bg-[#222529]",
         error ? "border-red-500 dark:border-red-500" : withBorder ? "border-gray-300 dark:border-gray-700" : "border-gray-300 dark:border-transparent"
       )}>
         {creators.map((creator, idx) => (

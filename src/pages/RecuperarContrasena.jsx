@@ -88,7 +88,7 @@ export default function RecuperarContrasena() {
                   <div className="relative">
                     <input id={id} type={show ? 'text' : 'password'} autoComplete="new-password" required minLength={6} value={value}
                       onChange={event => setValue(event.target.value)} disabled={saving}
-                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 pr-11 text-sm outline-none dark:border-gray-700 dark:bg-dark-bg dark:text-white" />
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 pr-11 text-sm outline-none dark:border-gray-700 dark:bg-[#222529] dark:text-white" />
                     <button type="button" aria-label={`${show ? 'Ocultar' : 'Mostrar'} ${label.toLowerCase()}`} onClick={() => setShow(previous => !previous)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
                       {show ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>

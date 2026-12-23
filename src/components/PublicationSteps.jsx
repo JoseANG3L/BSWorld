@@ -36,7 +36,7 @@ export default function PublicationSteps({ steps, currentStep, onChange, canNavi
         }}>
         <button type="button" ref={triggerRef} disabled={disabled} aria-expanded={open}
           onClick={() => setOpen(value => !value)}
-          className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-gray-300 bg-white py-2.5 pl-3 pr-8 text-left text-sm font-medium text-gray-700 outline-none transition-all focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:opacity-50 dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200">
+          className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-gray-300 bg-white py-2.5 pl-3 pr-8 text-left text-sm font-medium text-gray-700 outline-none transition-all focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:opacity-50 dark:border-transparent dark:bg-[#222529] dark:text-gray-200">
           <CurrentIcon size={18} className="shrink-0 text-primary-600 dark:text-primary-400" strokeWidth={2.5} aria-hidden="true" />
           <span className="block truncate font-bold">{currentStep + 1}. {steps[currentStep].label}</span>
           <ChevronDown size={16} aria-hidden="true" className={clsx('pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition-transform duration-200', open && 'rotate-180')} />

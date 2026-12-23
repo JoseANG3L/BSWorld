@@ -39,7 +39,7 @@ const LABELS = {
 };
 
 const PROFILE_FIELDS = ['username', 'avatar', 'descripcion', ...SOCIAL_FIELDS.map(field => field.name)];
-const INPUT_CLASS = 'w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all placeholder:text-gray-400 dark:border-gray-600 dark:bg-white/5 dark:text-gray-100 dark:placeholder:text-gray-500';
+const INPUT_CLASS = 'w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all placeholder:text-gray-400 dark:border-gray-600 dark:bg-[#222529] dark:text-gray-100 dark:placeholder:text-gray-500';
 const LABEL_CLASS = 'mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300';
 
 const getPasswordStrength = (password) => {

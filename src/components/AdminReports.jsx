@@ -172,7 +172,7 @@ export default function AdminReports({ onReviewed }) {
         <div className="relative min-w-[10rem] flex-1">
           <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
           <input type="search" aria-label="Buscar reportes" placeholder="Buscar por título o detalles" value={search} maxLength={150}
-            onChange={event => { setSearch(event.target.value); setPage(0); }} className="search-field h-10 w-full bg-white pl-10 pr-3 text-sm dark:bg-[#1D1F23] dark:text-gray-200" />
+            onChange={event => { setSearch(event.target.value); setPage(0); }} className="search-field h-10 w-full bg-white pl-10 pr-3 text-sm dark:bg-[#222529] dark:text-gray-200" />
         </div>
         <div className="min-w-[10rem] flex-1 sm:max-w-[13rem]">
           <FilterDropdown label="Estado del reporte" value={status} options={REPORT_STATUS_FILTERS} icon={ListFilter}

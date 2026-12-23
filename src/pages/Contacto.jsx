@@ -75,7 +75,7 @@ const InputGroup = ({ icon: Icon, label, ...props }) => (
       </div>
       <input
         {...props}
-        className="search-field w-full bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 dark:bg-dark-bg dark:text-white placeholder:text-gray-400"
+        className="search-field w-full bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 dark:bg-[#222529] dark:text-white placeholder:text-gray-400"
       />
     </div>
   </label>
@@ -130,7 +130,7 @@ const Contacto = () => {
                     <div className="pointer-events-none absolute left-3 top-2.5 text-gray-400">
                         <HelpCircle size={20} />
                     </div>
-                    <select name="topic" defaultValue={CONTACT_TOPICS[0]} required className="search-field w-full cursor-pointer appearance-none bg-gray-50 px-10 py-2.5 text-sm text-gray-900 dark:bg-dark-bg dark:text-white">
+                    <select name="topic" defaultValue={CONTACT_TOPICS[0]} required className="search-field w-full cursor-pointer appearance-none bg-gray-50 px-10 py-2.5 text-sm text-gray-900 dark:bg-[#222529] dark:text-white">
                         {CONTACT_TOPICS.map(topic => <option key={topic} value={topic}>{topic}</option>)}
                     </select>
                     <ChevronDown className="absolute right-3 top-3 text-gray-400 pointer-events-none" size={18} />
@@ -146,7 +146,7 @@ const Contacto = () => {
                     <textarea 
                         name="message" rows="5" required
                         placeholder="Describe el problema e incluye el enlace del mod o la página, si corresponde."
-                        className="search-field w-full bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 dark:bg-dark-bg resize-y dark:text-white placeholder:text-gray-400"
+                        className="search-field w-full bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 dark:bg-[#222529] resize-y dark:text-white placeholder:text-gray-400"
                     ></textarea>
                   </div>
                 </label>

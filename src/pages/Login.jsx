@@ -263,7 +263,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                 type="button"
                 disabled={loading}
                 onClick={() => handleSocialLogin('google')} 
-                className="w-full py-2.5 flex items-center justify-center gap-3 border border-gray-300 dark:border-transparent bg-white dark:bg-[#1c1c1c] text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition-all disabled:opacity-50 shadow-sm"
+                className="w-full py-2.5 flex items-center justify-center gap-3 border border-gray-300 dark:border-transparent bg-white dark:bg-[#2b2e33] text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition-all disabled:opacity-50 shadow-sm"
               >
                 <FaGoogle className="text-red-500 text-base" /> Continuar con Google
               </button>
@@ -273,7 +273,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                   type="button"
                   disabled={loading}
                   onClick={() => handleSocialLogin('github')} 
-                  className="flex-1 py-2.5 flex items-center justify-center gap-2 border border-gray-300 dark:border-transparent bg-white dark:bg-[#1c1c1c] text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-all disabled:opacity-50 shadow-sm"
+                  className="flex-1 py-2.5 flex items-center justify-center gap-2 border border-gray-300 dark:border-transparent bg-white dark:bg-[#2b2e33] text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-all disabled:opacity-50 shadow-sm"
                 >
                   <FaGithub className="text-base" /> GitHub
                 </button>
@@ -281,7 +281,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                   type="button"
                   disabled={loading}
                   onClick={() => handleSocialLogin('discord')} 
-                  className="flex-1 py-2.5 flex items-center justify-center gap-2 border border-gray-300 dark:border-transparent bg-white dark:bg-[#1c1c1c] text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all disabled:opacity-50 shadow-sm"
+                  className="flex-1 py-2.5 flex items-center justify-center gap-2 border border-gray-300 dark:border-transparent bg-white dark:bg-[#2b2e33] text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all disabled:opacity-50 shadow-sm"
                 >
                   <FaDiscord className="text-indigo-500 text-base" /> Discord
                 </button>
@@ -309,7 +309,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                   <input 
                     type="text" name="username" placeholder="Nombre de usuario" required={isRegistering}
                     value={formData.username} onChange={handleChange} maxLength={20}
-                    className="w-full pl-11 pr-4 py-3 rounded-xl dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
+                    className="w-full pl-11 pr-4 py-3 rounded-xl dark:bg-[#222529] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
                   />
                 </div>
               )}
@@ -319,7 +319,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                 <input 
                   type="email" name="email" placeholder="Correo electrónico" required autoComplete="email"
                   value={formData.email} onChange={handleChange}
-                  className="w-full pl-11 pr-4 py-3 rounded-xl dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
+                  className="w-full pl-11 pr-4 py-3 rounded-xl dark:bg-[#222529] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
                 />
               </div>
 
@@ -333,7 +333,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                   autoComplete={isRegistering ? 'new-password' : 'current-password'}
                   value={formData.password} 
                   onChange={handleChange}
-                  className="w-full pl-11 pr-11 py-3 rounded-xl dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
+                  className="w-full pl-11 pr-11 py-3 rounded-xl dark:bg-[#222529] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
                 />
                 <button
                   type="button"
@@ -355,7 +355,7 @@ const Login = ({ isOpen = true, onClose, onSuccess, initialRegister = false, oau
                     autoComplete="new-password"
                     value={formData.confirmPassword} 
                     onChange={handleChange}
-                    className="w-full pl-11 pr-11 py-3 rounded-xl dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
+                    className="w-full pl-11 pr-11 py-3 rounded-xl dark:bg-[#222529] border border-gray-300 dark:border-transparent outline-none transition-all dark:text-white text-sm"
                   />
                   <button
                     type="button"

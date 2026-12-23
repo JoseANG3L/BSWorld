@@ -1020,7 +1020,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                         </div>
 
                         {/* Enlace para copiar */}
-                        <div className="field-group flex items-center gap-2 rounded-lg border border-transparent bg-gray-100 p-3 dark:bg-gray-800">
+                        <div className="field-group flex items-center gap-2 rounded-lg border border-transparent bg-gray-100 p-3 dark:bg-[#222529]">
                             <input
                                 type="text"
                                 value={window.location.href}

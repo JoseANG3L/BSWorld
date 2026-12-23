@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback, useSyncExternalStore, lazy, Suspense } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Download, ChevronDown, AlertCircle, Eye, User, ShieldCheck, ExternalLink, Heart, Wrench, Map, Gamepad2, Boxes, Package, MoreVertical, Share2, Edit3, Trash2, FolderPlus, Flag } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -10,6 +10,7 @@ import LikeButton from './LikeButton';
 import { useAuth } from '../context/AuthContext';
 import { useOpenLogin } from '../context/LoginDialogContext';
 import { registerDownload, getUserPublicProfile, deleteContent } from '../services/api';
+import { getTranslationState, subscribeTranslation } from '../services/siteTranslation';
 import { imageSources, thumbSrcSet } from '../utils/image';
 import { canManageContent } from '../utils/contentPermissions';
 import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
@@ -23,6 +24,18 @@ const ReportContentDialog = lazy(() => import('./ReportContentDialog'));
 
 const COOLDOWN_TIME = 3600000;
 const EMPTY_DOWNLOADS = [];
+
+function DownloadButtonLabel() {
+  const { language } = useSyncExternalStore(subscribeTranslation, getTranslationState);
+  const isEnglish = language === 'en';
+
+  return (
+    <span key={language} className={clsx('truncate', isEnglish && 'notranslate')}
+      translate={isEnglish ? 'no' : undefined} lang={isEnglish ? 'en' : undefined}>
+      {isEnglish ? 'Download' : 'Descargar'}
+    </span>
+  );
+}
 
 // Configuración de categorías con soporte de iconos y colores adaptados a Light/Dark
 const CATEGORIAS = {
@@ -707,7 +720,7 @@ const Card = ({
                 className="flex h-full w-full min-w-0 items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-2.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-primary-700 hover:shadow-lg active:scale-95 sm:px-3"
               >
                 <Download size={16} strokeWidth={2.5} className="shrink-0" />
-                <span className="truncate">Descargar</span>
+                <DownloadButtonLabel />
               </a>
             ) : (
               <>
@@ -722,7 +735,7 @@ const Card = ({
                 >
                   <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                     <Download size={16} strokeWidth={2.5} className="shrink-0" />
-                    <span className="truncate">Descargar</span>
+                    <DownloadButtonLabel />
                     <span className="shrink-0 px-1.5 py-0.5 bg-white/20 rounded text-xs">{localDescargas.length}</span>
                   </div>
                   <ChevronDown size={16} className={clsx("shrink-0 transition-transform duration-200", isOpenDownload && "rotate-180")} />

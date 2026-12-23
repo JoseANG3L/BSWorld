@@ -273,7 +273,7 @@ const DataContainer = ({
             placeholder={searchPlaceholder || `Buscar por ${searchKey}...`} 
             value={busqueda} 
             onChange={(e) => (onSearchChange ?? setLocalSearch)(e.target.value)}
-            className="search-field h-10 w-full min-w-0 bg-white py-2.5 pl-10 pr-2 text-sm text-gray-700 dark:bg-[#1D1F23] dark:text-gray-200 md:pr-4"
+            className="search-field h-10 w-full min-w-0 bg-white py-2.5 pl-10 pr-2 text-sm text-gray-700 dark:bg-[#222529] dark:text-gray-200 md:pr-4"
           />
           </div>
 
@@ -290,7 +290,7 @@ const DataContainer = ({
                 aria-expanded={isTypeDropdownOpen}
                 aria-label={typeFilterLabel + ': ' + typeLabel}
                 onClick={() => { setIsTypeDropdownOpen(!isTypeDropdownOpen); setIsOrdenDropdownOpen(false); }}
-                className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
+                className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#222529] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left"
               >
                 <span className="truncate block">{typeLabel}</span>
               </button>
@@ -334,7 +334,7 @@ const DataContainer = ({
           <div className="hidden md:flex min-w-0 flex-1 basis-0 items-center gap-2" ref={ordenDropdownRef}>
           <div className="relative min-w-0 w-full">
             <FilterLeadingIcon icon={getSortFilterIcon(orden)} />
-            <button type="button" aria-expanded={isOrdenDropdownOpen} aria-label={'Ordenar por: ' + sortLabel} onClick={() => { setIsOrdenDropdownOpen(!isOrdenDropdownOpen); setIsTypeDropdownOpen(false); }} className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#1D1F23] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left">
+            <button type="button" aria-expanded={isOrdenDropdownOpen} aria-label={'Ordenar por: ' + sortLabel} onClick={() => { setIsOrdenDropdownOpen(!isOrdenDropdownOpen); setIsTypeDropdownOpen(false); }} className="w-full pl-10 pr-10 py-2.5 h-10 rounded-xl bg-white dark:bg-[#222529] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none appearance-none cursor-pointer transition-all text-sm font-medium text-left">
               <span className="truncate block">{sortLabel}</span>
             </button>
             <ChevronDown size={16} className={clsx("absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none transition-transform duration-200", isOrdenDropdownOpen && "rotate-180")} />
