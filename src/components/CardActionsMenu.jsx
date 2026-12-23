@@ -21,10 +21,19 @@ export default function CardActionsMenu({ label, actions, variant = 'default' })
   useLayoutEffect(() => {
     if (!anchor) return;
     const menu = menuRef.current;
+    const profileTabs = anchor.closest('#profile-content-panel')?.previousElementSibling;
+    const stickyTabs = profileTabs?.hasAttribute('data-profile-tabs') ? profileTabs : null;
     const positionMenu = () => {
       const rect = anchor.getBoundingClientRect();
+      const tabsBottom = stickyTabs?.getBoundingClientRect().bottom ?? 0;
+      if (stickyTabs && (rect.bottom <= tabsBottom || rect.top >= window.innerHeight)) {
+        setAnchor(null);
+        return;
+      }
+      const marginTop = stickyTabs ? Math.max(4, tabsBottom + 4) : 4;
       const top = rect.bottom + 6;
-      menu.style.top = `${top + menu.offsetHeight <= window.innerHeight ? top : Math.max(4, rect.top - menu.offsetHeight - 6)}px`;
+      const menuTop = top + menu.offsetHeight <= window.innerHeight ? top : rect.top - menu.offsetHeight - 6;
+      menu.style.top = `${Math.max(marginTop, menuTop)}px`;
       const right = catalog ? rect.right - 4 : rect.right;
       menu.style.left = `${Math.max(4, Math.min(right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 4))}px`;
     };
@@ -37,11 +46,13 @@ export default function CardActionsMenu({ label, actions, variant = 'default' })
     document.addEventListener('focusin', closeOutside);
     document.addEventListener('scroll', positionMenu, true);
     window.addEventListener('resize', positionMenu);
+    stickyTabs?.addEventListener('transitionend', positionMenu);
     return () => {
       document.removeEventListener('pointerdown', closeOutside);
       document.removeEventListener('focusin', closeOutside);
       document.removeEventListener('scroll', positionMenu, true);
       window.removeEventListener('resize', positionMenu);
+      stickyTabs?.removeEventListener('transitionend', positionMenu);
     };
   }, [anchor, catalog]);
 
