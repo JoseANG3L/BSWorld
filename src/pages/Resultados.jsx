@@ -99,7 +99,7 @@ const Resultados = () => {
   const renderContentItem = (item) => <Card key={item.id} {...item} />;
 
   const renderUserItem = (user) => (
-    <CreatorCard key={user.id} username={user.username} avatar={user.avatar} role={user.role} />
+    <CreatorCard key={user.id} userId={user.id} username={user.username} avatar={user.avatar} role={user.role} />
   );
 
   const renderTabSelector = () => (

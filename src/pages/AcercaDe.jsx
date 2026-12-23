@@ -169,7 +169,7 @@ const AcercaDe = () => {
                  <div className="w-full h-full rounded-full overflow-hidden">
                     <AvatarRenderer 
                         avatar="https://yt3.googleusercontent.com/x70TGBZqG4aVeiRw5ZeYxc3mkVyHtCFQ_5qphjeJaqVhYkpWZ517Xu7y69_0iOlkIhdj2VZFCVg=s900-c-k-c0x00ffffff-no-rj" 
-                        name="byANG3L"
+                        name="byANG3L" lookupName="byANG3L"
                     />
                  </div>
               </div>

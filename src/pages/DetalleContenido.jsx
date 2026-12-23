@@ -69,7 +69,7 @@ const SmartCreatorAvatar = ({ creador, className = "w-9 h-9 md:w-10 md:h-10" }) 
 
     return (
         <div className={clsx("rounded-full overflow-hidden bg-gray-200 dark:bg-[#1D1F23] relative shrink-0", className)}>
-            <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+            <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={userData.uid} lookupName={typeof creador === 'string' ? creador : creador?.nombre || creador?.username} />
         </div>
     );
 };
@@ -137,7 +137,7 @@ const RecommendedItem = ({ content }) => {
                 {/* Creador con avatar */}
                 <div className="flex items-center gap-2 mt-1">
                     <div className="w-4 h-4 shrink-0 rounded-full overflow-hidden bg-gray-200 dark:bg-[#1D1F23]">
-                        <AvatarRenderer avatar={creatorData.imagen} name={creatorData.nombre} />
+                        <AvatarRenderer avatar={creatorData.imagen} name={creatorData.nombre} userId={targetUid} lookupName={typeof firstCreator === 'string' ? firstCreator : firstCreator?.nombre || firstCreator?.username} />
                     </div>
                     <span className="text-xs text-gray-600 dark:text-gray-400 truncate" translate={creatorData.nombre === 'Desconocido' ? undefined : 'no'}>
                         {creatorData.nombre}
@@ -217,7 +217,7 @@ const SmartUserRow = ({ user, type = "default", onReturn }) => {
                 className="flex items-center gap-3 group p-2 -mx-2 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-700 transition-all"
             >
                 <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden relative">
-                    <AvatarRenderer avatar={profile.imagen} name={profile.nombre} />
+                    <AvatarRenderer avatar={profile.imagen} name={profile.nombre} userId={profile.uid} lookupName={typeof user === 'string' ? user : user?.nombre || user?.username} />
                 </div>
 
                 <div className="flex flex-col">
@@ -238,7 +238,7 @@ const SmartUserRow = ({ user, type = "default", onReturn }) => {
                 className="group flex min-w-0 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
             >
                 <div className="h-7 w-7 shrink-0 overflow-hidden rounded-full">
-                    <AvatarRenderer avatar={profile.imagen} name={profile.nombre} />
+                    <AvatarRenderer avatar={profile.imagen} name={profile.nombre} userId={profile.uid} lookupName={typeof user === 'string' ? user : user?.nombre || user?.username} />
                 </div>
                 <div className="min-w-0">
                     <span className="mb-1.5 block text-xs font-medium leading-tight text-gray-500 dark:text-gray-400">Aportado por</span>

@@ -146,7 +146,7 @@ const CommentCard = ({ comment, contentId, onCommentMutated, isReply = false }) 
       isReply && "ml-4 sm:ml-10"
     )}>
       <div className="h-8 w-8 overflow-hidden rounded-full bg-gray-200 dark:bg-[#1D1F23]">
-        <AvatarRenderer avatar={comment.users?.avatar} name={username} />
+        <AvatarRenderer avatar={comment.users?.avatar} name={username} userId={comment.user_id} />
       </div>
       <div className="min-w-0">
         <header className="flex min-w-0 items-center gap-2">
@@ -351,7 +351,7 @@ const CommentSection = ({ contentId }) => {
       {user ? (
         <form onSubmit={handleCreateComment} className="flex gap-2 items-start">
           <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 bg-gray-200 dark:bg-[#1D1F23]">
-            <AvatarRenderer avatar={user.avatar} name={user.username} />
+            <AvatarRenderer avatar={user.avatar} name={user.username} userId={user.id} />
           </div>
           <div className="relative min-w-0 flex-1">
             <input
@@ -428,7 +428,7 @@ const CommentSection = ({ contentId }) => {
               {featuredComment ? (
                 <div className="flex items-start gap-2.5">
                   <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-[#1D1F23]">
-                    <AvatarRenderer avatar={featuredComment.users?.avatar} name={featuredComment.users?.username} />
+                    <AvatarRenderer avatar={featuredComment.users?.avatar} name={featuredComment.users?.username} userId={featuredComment.user_id} />
                   </div>
                   <div className="min-w-0 self-center">
                     <CommentText text={featuredComment.text} />

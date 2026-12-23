@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Shield, ExternalLink } from 'lucide-react';
 import AvatarRenderer from './AvatarRenderer';
 
-const CreatorCard = ({ username, avatar, role }) => {
+const CreatorCard = ({ userId, username, avatar, role }) => {
   const anchor = username ? `creator-card-${username}` : undefined;
   return (
     <Link 
@@ -14,7 +14,7 @@ const CreatorCard = ({ username, avatar, role }) => {
     >
       {/* Avatar con Renderer */}
       <div className="w-12 h-12 rounded-full flex-shrink-0">
-        <AvatarRenderer avatar={avatar} name={username} />
+        <AvatarRenderer avatar={avatar} name={username} userId={userId} lookupName={username} />
       </div>
 
       {/* Info Usuario */}

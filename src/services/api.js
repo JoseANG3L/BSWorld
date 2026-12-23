@@ -4,6 +4,7 @@ import { CARD_COLUMNS, catalogStamp, isCatalogVersionCurrent, clearCatalogPages,
 import { withDownloadId } from '../utils/downloadId';
 import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
 import { PUBLIC_USER_COLUMNS } from '../config/publicUserFields';
+import { rememberAvatarFrame } from './avatarFrames';
 
 // --- SISTEMA DE CACHÉ ---
 const userCache = Object.create(null);
@@ -666,11 +667,13 @@ export const getUserByUsername = async (username, { refresh = false } = {}) => {
   }
 
   const requestVersion = profileInvalidationVersion;
+  const startedAt = Date.now();
   const { data, error } = await supabase.rpc('get_profile_by_username', { p_username: username });
   if (error && refresh) throw error;
 
   if (data && !error) {
     if ((profileInvalidatedAt.get(data.id) ?? 0) > requestVersion) return getUserByUsername(username, { refresh: true });
+    if (Object.hasOwn(data, 'frame')) rememberAvatarFrame(data.id, data.username, data.frame, startedAt);
     return cacheProfile(data);
   }
   return null;

@@ -61,7 +61,7 @@ const STRENGTH_META = [
   { label: 'Fuerte', color: 'bg-emerald-500' }
 ];
 
-function AvatarEditor({ value, username, onChange }) {
+function AvatarEditor({ value, username, userId, onChange }) {
   const isDesign = value.startsWith('design|');
   const [, initialIcon, initialColor] = isDesign ? value.split('|') : [];
   const [icon, setIcon] = useState(initialIcon || 'User');
@@ -77,7 +77,7 @@ function AvatarEditor({ value, username, onChange }) {
   return (
     <div className="space-y-4">
       <div className="mx-auto h-20 w-20 overflow-hidden rounded-full bg-gray-100 ring-2 ring-primary-100 dark:bg-[#252525] dark:ring-primary-900/40">
-        <AvatarRenderer avatar={value} name={username} />
+        <AvatarRenderer avatar={value} name={username} userId={userId} />
       </div>
       <div className="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/5">
         {[
@@ -280,7 +280,7 @@ function ProfileSettings({ user, updateUserProfile }) {
 
   const renderEditor = () => {
     const { field, value } = editing;
-    if (field === 'avatar') return <AvatarEditor value={value} username={profile.username} onChange={changeValue} />;
+    if (field === 'avatar') return <AvatarEditor value={value} username={profile.username} userId={user.id} onChange={changeValue} />;
     if (field === 'password') return <PasswordEditor value={value} onChange={changeValue} />;
     if (field === 'delete') return (
       <div className="space-y-3">
@@ -321,7 +321,7 @@ function ProfileSettings({ user, updateUserProfile }) {
       </header>
       <SummaryPanel title="Perfil público">
         <SummaryRow field="avatar" label={LABELS.avatar} onEdit={openEditor}>
-          <span className="relative block h-12 w-12 overflow-hidden rounded-full"><AvatarRenderer avatar={profile.avatar} name={profile.username} /></span>
+          <span className="relative block h-12 w-12 overflow-hidden rounded-full"><AvatarRenderer avatar={profile.avatar} name={profile.username} userId={user.id} /></span>
         </SummaryRow>
         <SummaryRow field="username" label={LABELS.username} onEdit={openEditor}><span className="notranslate" translate="no">{profile.username || 'Sin nombre'}</span></SummaryRow>
         <SummaryRow field="descripcion" label={LABELS.descripcion} onEdit={openEditor}>

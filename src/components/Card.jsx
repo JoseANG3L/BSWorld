@@ -89,6 +89,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
   }, [targetUid]);
 
   const esVerificado = userData.verificado;
+  const frameName = userData.nombre !== fallbackName ? userData.nombre : null;
 
   // Variante específica para el avatar circular principal del card
   if (type === 'card-avatar') {
@@ -103,7 +104,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
           title={userData.nombre}
         >
           <div className="w-5 h-5 md:w-6 md:h-6 rounded-full overflow-hidden">
-            <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+            <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={targetUid} lookupName={frameName} />
           </div>
           {esVerificado && (
             <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-gray-900 rounded-full p-0.5 shadow-sm">
@@ -121,7 +122,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
         title={userData.nombre}
       >
         <div className="w-5 h-5 md:w-6 md:h-6 rounded-full overflow-hidden">
-          <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+          <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={targetUid} lookupName={frameName} />
         </div>
         {esVerificado && (
           <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-gray-900 rounded-full p-0.5 shadow-sm">
@@ -146,7 +147,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
             title={userData.nombre}
           >
             <div className="w-5 h-5 md:w-6 md:h-6 rounded-full relative shrink-0">
-              <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+              <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={targetUid} lookupName={frameName} />
             </div>
             {userData.verificado && (
               <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-gray-900 rounded-full p-0.5 shadow-sm">
@@ -162,7 +163,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
             title={userData.nombre}
           >
             <div className="w-5 h-5 md:w-6 md:h-6 rounded-full relative shrink-0">
-              <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+              <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={targetUid} lookupName={frameName} />
             </div>
             {userData.verificado && (
               <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-gray-900 rounded-full p-0.5 shadow-sm">
@@ -194,7 +195,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
     return (
       <Link to={`/u/${userData.nombre}`} className="flex items-center gap-3 px-2 py-1.5 hover:bg-primary-300 dark:hover:bg-gray-700 transition-colors group">
         <div className="w-6 h-6 rounded-full shrink-0 relative">
-          <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+          <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={targetUid} lookupName={frameName} />
         </div>
         <div className="flex items-center gap-1 min-w-0">
           <span className="text-sm font-bold text-gray-700 dark:text-gray-200 truncate" translate={userData.nombre === 'Desconocido' ? undefined : 'no'}>
@@ -218,7 +219,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
           className="flex items-center gap-1.5 group/aporte"
         >
           <div className="w-6 h-6 rounded-full overflow-hidden border border-gray-200 dark:border-gray-600">
-            <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+            <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={targetUid} lookupName={frameName} />
           </div>
           <span className="text-xs font-bold text-gray-600 dark:text-gray-400 group-hover/aporte:text-primary-600 transition-colors max-w-[90px] truncate flex items-center gap-1" translate={userData.nombre === 'Desconocido' ? undefined : 'no'}>
             {userData.nombre}
@@ -234,7 +235,7 @@ const SmartUserDisplay = ({ initialUser, type = 'list', extraCount = 0, onClick 
       <>
         <div className="relative shrink-0">
           <div className="w-6 h-6 rounded-full">
-            <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+            <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={targetUid} lookupName={frameName} />
           </div>
         </div>
         <div className="flex items-center gap-1 min-w-0">
@@ -303,7 +304,7 @@ const SmartUserRow = ({ user }) => {
       className="flex items-center gap-3 group p-2 -mx-2 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-700 transition-all"
     >
       <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden relative">
-        <AvatarRenderer avatar={profile.imagen} name={profile.nombre} />
+        <AvatarRenderer avatar={profile.imagen} name={profile.nombre} userId={profile.uid} lookupName={typeof user === 'string' ? user : user?.nombre || user?.username} />
       </div>
 
       <div className="flex flex-col">

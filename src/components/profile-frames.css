@@ -77,6 +77,36 @@
 }
 .profile-avatar-frame[data-frame-effect='prism'] .profile-frame-halo { filter: blur(7px); }
 
+/* Compact avatars retain their original dimensions, even inside clipped card and menu containers. */
+.profile-avatar-frame[data-frame-size='compact'] .profile-frame-image {
+  position: absolute;
+  inset: 12%;
+  width: auto;
+  height: auto;
+}
+.profile-avatar-frame[data-frame-size='compact'] .profile-frame-ring {
+  inset: 0;
+  mask-image: radial-gradient(farthest-side, transparent 72%, #000 76%);
+  box-shadow: none;
+}
+.profile-avatar-frame[data-frame-size='compact'] .profile-frame-halo {
+  inset: 0;
+  mask-image: radial-gradient(farthest-side, transparent 65%, #000 80%);
+  filter: blur(1px);
+}
+.profile-avatar-frame[data-frame-size='compact'] .profile-frame-particles {
+  inset: 0;
+  z-index: 2;
+}
+.profile-avatar-frame[data-frame-size='compact'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-size='compact'] .profile-frame-particles::after {
+  width: 12%;
+  height: 12%;
+  max-width: 5px;
+  max-height: 5px;
+  box-shadow: 0 0 2px 1px var(--frame-secondary);
+}
+
 @keyframes frame-spin { to { transform: rotate(360deg); } }
 @keyframes frame-glow { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: .95; transform: scale(1.055); } }
 

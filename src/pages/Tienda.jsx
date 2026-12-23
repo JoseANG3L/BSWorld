@@ -5,6 +5,7 @@ import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
 import { equipProfileFrame, getRewardShop, redeemProfileFrame } from '../services/rewards';
+import { publishAvatarFrame } from '../services/avatarFrames';
 import FramedAvatar from '../components/FramedAvatar';
 import PageHeader from '../components/PageHeader';
 import { Placeholder, PlaceholderGroup } from '../components/Placeholder';
@@ -95,6 +96,7 @@ export default function Tienda() {
       shopVersion.current++;
       setShop({ ...result, userId });
       setError(null);
+      if (!redeem) publishAvatarFrame(userId, user.username, result.frames.find(frame => frame.id === result.equipped_frame_id) ?? null);
       if (redeem) showToast('¡Marco canjeado! Ya puedes equiparlo.', 'success');
       else showToast(frameId ? 'Marco equipado en tu perfil.' : 'Marco retirado de tu perfil.', 'success');
     } catch (error) {

@@ -116,7 +116,7 @@ const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = fal
       <div className="flex items-start justify-between gap-2 md:gap-3">
         <div className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
           <div className="w-9 h-9 md:w-10 md:h-10 rounded-full overflow-hidden shrink-0 bg-gray-200 dark:bg-[#1D1F23]">
-            <AvatarRenderer avatar={post.users?.avatar} name={post.users?.username} />
+            <AvatarRenderer avatar={post.users?.avatar} name={post.users?.username} userId={post.user_id} />
           </div>
           <div className="flex flex-col min-w-0 flex-1">
             <div className="flex items-center gap-1.5 md:gap-2 flex-wrap">

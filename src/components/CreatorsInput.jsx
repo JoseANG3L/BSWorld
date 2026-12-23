@@ -150,7 +150,7 @@ const CreatorsInput = ({
               className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
             >
               <div className="w-6 h-6 rounded-full">
-                <AvatarRenderer avatar={creator.imagen} name={creator.nombre} />
+                <AvatarRenderer avatar={creator.imagen} name={creator.nombre} userId={creator.uid} lookupName={creator.nombre} />
               </div>
               <span className="text-sm font-bold text-gray-800 dark:text-gray-200">{creator.nombre}</span>
             </a>
@@ -196,7 +196,7 @@ const CreatorsInput = ({
                     className={clsx(suggestionRowClass, 'hover:bg-gray-100 dark:hover:bg-gray-700 text-left transition-colors')}
                   >
                     <div className="w-6 h-6 shrink-0 rounded-full">
-                      <AvatarRenderer avatar={u.imagen} name={u.nombre} />
+                      <AvatarRenderer avatar={u.imagen} name={u.nombre} userId={u.uid} />
                     </div>
                     <span className="text-sm font-bold text-gray-800 dark:text-gray-200">{u.nombre || u.username}</span>
                   </button>

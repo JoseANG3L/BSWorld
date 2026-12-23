@@ -420,7 +420,7 @@ function ContentEditor({ id, user }) {
             <ul className="flex flex-wrap gap-2">
               {content.creadores.map((creator, index) => (
                 <li key={index} className="flex max-w-full items-center gap-1.5 rounded-full bg-gray-100 py-1 pl-1 pr-2.5 text-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
-                  <span className="h-6 w-6 shrink-0 overflow-hidden rounded-full"><AvatarRenderer avatar={creator.imagen} name={creator.nombre} /></span>
+                  <span className="h-6 w-6 shrink-0 overflow-hidden rounded-full"><AvatarRenderer avatar={creator.imagen} name={creator.nombre} userId={creator.uid} lookupName={creator.nombre} /></span>
                   <span className="min-w-0 [overflow-wrap:anywhere]">{creator.nombre}</span>
                 </li>
               ))}

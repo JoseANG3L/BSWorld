@@ -159,7 +159,7 @@ export default function FollowListDialog({ profileId, mode, total, ownProfile, r
                 const identity = (
                   <>
                     <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full">
-                      <AvatarRenderer avatar={user?.avatar} name={username} />
+                      <AvatarRenderer avatar={user?.avatar} name={username} userId={id} />
                     </span>
                     <span className="min-w-0 truncate text-sm font-semibold" title={username}>{username || 'Usuario'}</span>
                   </>

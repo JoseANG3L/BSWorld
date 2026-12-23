@@ -49,7 +49,7 @@ export function CollectionAuthor({ collection, className, returnAnchor, compact 
   const name = collection.owner_name || 'Usuario';
   return (
     <ContentListLink to={`/u/${encodeURIComponent(name)}`} data-return-anchor={returnAnchor} className={clsx('inline-flex min-w-0 max-w-full items-center', compact ? 'gap-1.5 text-xs text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400' : 'gap-3 text-left text-sm font-bold text-gray-900 transition-opacity hover:opacity-80 dark:text-white', className)}>
-      <span className={clsx('shrink-0 overflow-hidden rounded-full', compact ? 'h-5 w-5 md:h-6 md:w-6' : 'relative h-9 w-9 bg-gray-200 dark:bg-[#1D1F23] md:h-10 md:w-10')}><AvatarRenderer avatar={collection.owner_avatar} name={name} /></span>
+      <span className={clsx('shrink-0 overflow-hidden rounded-full', compact ? 'h-5 w-5 md:h-6 md:w-6' : 'relative h-9 w-9 bg-gray-200 dark:bg-[#1D1F23] md:h-10 md:w-10')}><AvatarRenderer avatar={collection.owner_avatar} name={name} userId={collection.owner_id} /></span>
       <span className={compact ? 'truncate' : 'min-w-0 break-words xl:truncate'} translate="no">{name}</span>
     </ContentListLink>
   );

@@ -36,7 +36,7 @@ const SmartCreatorAvatar = ({ creador, className = "w-10 h-10 md:w-12 md:h-12" }
 
   return (
     <div className={clsx("rounded-full", className)}>
-      <AvatarRenderer avatar={userData.imagen} name={userData.nombre} />
+      <AvatarRenderer avatar={userData.imagen} name={userData.nombre} userId={userData.uid} lookupName={typeof creador === 'string' ? creador : creador?.nombre || creador?.username} />
     </div>
   );
 };

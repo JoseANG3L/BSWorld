@@ -167,7 +167,7 @@ const ForoDetalle = () => {
         <div className="flex items-start justify-between gap-3 md:gap-4 mb-4">
           <div className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
             <div className="w-10 h-10 md:w-12 md:h-12 rounded-full overflow-hidden shrink-0 bg-gray-200 dark:bg-[#1D1F23]">
-              <AvatarRenderer avatar={post.users?.avatar} name={post.users?.username} />
+              <AvatarRenderer avatar={post.users?.avatar} name={post.users?.username} userId={post.user_id} />
             </div>
             <div className="flex flex-col min-w-0 flex-1">
               <div className="flex items-center gap-1.5 md:gap-2 flex-wrap">
@@ -350,7 +350,7 @@ const ForoDetalle = () => {
           <form onSubmit={handleReply} className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-800">
             <div className="flex gap-3">
               <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 dark:bg-[#1D1F23] shrink-0">
-                <AvatarRenderer avatar={user?.avatar} name={user?.username} />
+                <AvatarRenderer avatar={user?.avatar} name={user?.username} userId={user?.id} />
               </div>
               <div className="flex-1">
                 <textarea 

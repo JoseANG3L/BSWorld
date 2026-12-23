@@ -3,15 +3,17 @@ import { clsx } from 'clsx';
 import { User } from 'lucide-react';
 import { ICON_MAP } from '../utils/avatarIcons';
 import PlaceholderImage from './PlaceholderImage';
+import useAvatarFrame from '../hooks/useAvatarFrame';
+import './profile-frames.css';
 
-const AvatarRenderer = ({ avatar, name, className }) => {
+const AvatarContent = ({ avatar, name }) => {
   // --- CASO 1: NO HAY AVATAR (Null/Empty) ---
   // "Si no existe el avatar del usuario usar icono de user"
   if (!avatar) {
     return (
-      <div className={clsx("flex items-center justify-center w-full h-full bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-400 select-none rounded-full", className)}>
+      <span className="flex items-center justify-center w-full h-full bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-400 select-none rounded-full">
         <User style={{ width: '60%', height: '60%' }} strokeWidth={1.5} />
-      </div>
+      </span>
     );
   }
 
@@ -24,27 +26,27 @@ const AvatarRenderer = ({ avatar, name, className }) => {
     const IconComponent = ICON_MAP[iconName] || User;
 
     return (
-      <div 
-        className={clsx("flex items-center justify-center w-full h-full text-white select-none rounded-full", className)}
+      <span
+        className="flex items-center justify-center w-full h-full text-white select-none rounded-full"
         style={{ backgroundColor: colorHex }}
         title={name}
       >
         <IconComponent style={{ width: '55%', height: '55%' }} strokeWidth={1.5} />
-      </div>
+      </span>
     );
   }
 
-  return <AvatarImage key={avatar} avatar={avatar} name={name} className={className} />;
+  return <AvatarImage key={avatar} avatar={avatar} name={name} />;
 };
 
-const AvatarImage = ({ avatar, name, className }) => {
+const AvatarImage = ({ avatar, name }) => {
   const [hasError, setHasError] = useState(false);
   const seed = name || 'User';
   const fallbackImage = `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
   const imageSource = hasError ? fallbackImage : avatar;
 
   return (
-    <span className={clsx('relative block h-full w-full overflow-hidden rounded-full', className)}>
+    <span className="relative block h-full w-full overflow-hidden rounded-full">
       <PlaceholderImage
         src={imageSource}
         alt={name || 'Avatar'}
@@ -55,6 +57,29 @@ const AvatarImage = ({ avatar, name, className }) => {
         crossOrigin="anonymous"
         onError={() => setHasError(true)}
       />
+    </span>
+  );
+};
+
+const AvatarRenderer = ({ avatar, name, userId, lookupName, frame, initialFrame, className, size = 'compact' }) => {
+  const equipped = useAvatarFrame(frame === undefined ? userId : null, frame === undefined ? lookupName : null);
+  const activeFrame = frame !== undefined ? frame : equipped === undefined ? initialFrame : equipped;
+  return (
+    <span className={clsx('relative isolate block h-full w-full rounded-full', activeFrame && 'profile-avatar-frame', className)}
+      data-frame-id={activeFrame?.id} data-frame-effect={activeFrame?.effect} data-frame-size={size}
+      style={activeFrame ? {
+        '--frame-primary': activeFrame.color_primary,
+        '--frame-secondary': activeFrame.color_secondary,
+        '--frame-accent': activeFrame.color_accent,
+      } : undefined}>
+      {activeFrame && <span className="profile-frame-effects" aria-hidden="true">
+        <span className="profile-frame-halo" />
+        <span className="profile-frame-ring" />
+        <span className="profile-frame-particles" />
+      </span>}
+      <span className={clsx('profile-frame-image relative z-[1] block h-full w-full overflow-hidden rounded-full', size === 'large' && 'shadow-lg')}>
+        <AvatarContent avatar={avatar} name={name} />
+      </span>
     </span>
   );
 };

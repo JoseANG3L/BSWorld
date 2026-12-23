@@ -244,7 +244,7 @@ const ForumSection = () => {
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 bg-gray-200 dark:bg-[#1D1F23] border border-gray-200 dark:border-gray-700 shadow-sm">
-                    <AvatarRenderer avatar={user?.avatar} name={user?.username} />
+                    <AvatarRenderer avatar={user?.avatar} name={user?.username} userId={user?.id} />
                   </div>
                   <div>
                     <span className="text-xs font-bold text-gray-900 dark:text-white block">
@@ -509,6 +509,7 @@ const UsersSection = () => {
           {items.map((user) => (
             <CreatorCard
               key={user.id}
+              userId={user.id}
               username={user.username}
               avatar={user.avatar}
               role={user.role}

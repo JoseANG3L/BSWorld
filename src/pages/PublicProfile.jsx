@@ -453,7 +453,7 @@ const ProfileContent = ({ username, currentUser }) => {
         <div className="flex-1 flex flex-row items-start text-left gap-3 md:gap-6 min-w-0">
             {/* AVATAR */}
             <div className="relative group shrink-0 items-center text-center">
-              <FramedAvatar avatar={displayAvatar} name={username} frame={profile?.frame} className="w-14 h-14 md:w-32 md:h-32" />
+              <FramedAvatar avatar={displayAvatar} name={username} userId={profileId} initialFrame={profile?.frame} className="w-14 h-14 md:w-32 md:h-32" />
               {profile?.role === 'admin' && (
                   <div className="absolute bottom-0 right-0 z-[2] bg-yellow-400 text-yellow-900 p-0.5 md:p-1 rounded-full border-2 border-white dark:border-[#121212]" title="Admin">
                       <Shield size={10} className="md:w-3 md:h-3" fill="currentColor" />
