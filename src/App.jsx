@@ -39,6 +39,7 @@ const Configuracion = lazy(() => import('./pages/Configuracion'));
 const Comunidad = lazy(() => import('./pages/Comunidad'));
 const ForoDetalle = lazy(() => import('./pages/ForoDetalle'));
 const PublicProfile = lazy(() => import('./pages/PublicProfile'));
+const Tienda = lazy(() => import('./pages/Tienda'));
 const Resultados = lazy(() => import('./pages/Resultados')); 
 const DetalleContenido = lazy(() => import('./pages/DetalleContenido'));
 const SubirModPage = lazy(() => import('./pages/SubirModPage'));
@@ -144,6 +145,7 @@ function App() {
               <Route path="/view/:id" element={<DetalleContenido />} />
 
               {/* --- RUTAS PROTEGIDAS --- */}
+              <Route path="tienda" element={<ProtectedRoute><Tienda /></ProtectedRoute>} />
               <Route path="admin" element={
                   <ProtectedRoute requireAdmin={true}>
                     <AdminPanel />

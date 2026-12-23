@@ -1,0 +1,85 @@
+.profile-avatar-frame {
+  --frame-duration: 6s;
+  --frame-gradient: conic-gradient(from 0deg, var(--frame-primary), var(--frame-secondary), var(--frame-accent), var(--frame-primary), var(--frame-secondary), var(--frame-primary));
+}
+
+.profile-frame-effects,
+.profile-frame-halo,
+.profile-frame-ring,
+.profile-frame-particles {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+
+.profile-frame-effects { inset: 0; z-index: 0; }
+.profile-frame-halo {
+  inset: -6px;
+  background: var(--frame-gradient);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 5px));
+  filter: blur(5px);
+  opacity: .7;
+  animation: frame-glow 3s ease-in-out infinite;
+}
+.profile-frame-ring {
+  inset: -4px;
+  background: var(--frame-gradient);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--frame-secondary) 45%, transparent), inset 0 0 4px var(--frame-accent);
+  animation: frame-spin var(--frame-duration) linear infinite;
+}
+.profile-frame-particles {
+  inset: -6px;
+  z-index: 1;
+  animation: frame-spin calc(var(--frame-duration) * 1.5) linear infinite reverse;
+}
+.profile-frame-particles::before,
+.profile-frame-particles::after {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--frame-accent);
+  box-shadow: 0 0 5px 2px var(--frame-secondary);
+}
+.profile-frame-particles::before { top: 0; left: 50%; }
+.profile-frame-particles::after { bottom: 0; right: 50%; }
+
+.profile-avatar-frame[data-frame-effect='pulse'] .profile-frame-particles { display: none; }
+.profile-avatar-frame[data-frame-effect='pulse'] { --frame-duration: 9s; }
+.profile-avatar-frame[data-frame-effect='orbit'] { --frame-duration: 4s; }
+.profile-avatar-frame[data-frame-effect='frost'] .profile-frame-ring {
+  background: repeating-conic-gradient(var(--frame-primary) 0deg, var(--frame-accent) 16deg, var(--frame-secondary) 30deg, var(--frame-primary) 48deg);
+}
+.profile-avatar-frame[data-frame-effect='frost'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-effect='frost'] .profile-frame-particles::after { border-radius: 1px; transform: rotate(45deg); }
+.profile-avatar-frame[data-frame-effect='flame'] { --frame-duration: 3s; }
+.profile-avatar-frame[data-frame-effect='flame'] .profile-frame-halo { filter: blur(7px); animation-duration: 1.3s; }
+.profile-avatar-frame[data-frame-effect='solar'] .profile-frame-ring {
+  background: repeating-conic-gradient(var(--frame-primary) 0deg, var(--frame-secondary) 13deg, var(--frame-accent) 20deg, var(--frame-primary) 30deg);
+}
+.profile-avatar-frame[data-frame-effect='solar'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-effect='solar'] .profile-frame-particles::after,
+.profile-avatar-frame[data-frame-effect='galaxy'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-effect='galaxy'] .profile-frame-particles::after {
+  width: 8px; height: 8px; border-radius: 0;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.profile-avatar-frame[data-frame-effect='galaxy'] .profile-frame-halo { filter: blur(8px); }
+.profile-avatar-frame[data-frame-effect='lightning'] { --frame-duration: 2s; }
+.profile-avatar-frame[data-frame-effect='lightning'] .profile-frame-ring {
+  background: repeating-conic-gradient(var(--frame-primary) 0deg 33deg, var(--frame-accent) 35deg 38deg, var(--frame-secondary) 42deg 60deg);
+}
+.profile-avatar-frame[data-frame-effect='prism'] {
+  --frame-gradient: conic-gradient(#f43f5e, #facc15, #34d399, #22d3ee, #6366f1, #d946ef, #f43f5e);
+  --frame-duration: 4s;
+}
+.profile-avatar-frame[data-frame-effect='prism'] .profile-frame-halo { filter: blur(7px); }
+
+@keyframes frame-spin { to { transform: rotate(360deg); } }
+@keyframes frame-glow { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: .95; transform: scale(1.055); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-frame-effects * { animation: none !important; }
+}

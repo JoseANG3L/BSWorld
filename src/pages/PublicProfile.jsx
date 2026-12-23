@@ -11,7 +11,7 @@ import Card from '../components/Card';
 import CollectionCard from '../components/CollectionCard';
 import { Calendar, Shield, UserX, Heart, Youtube, Twitter, Instagram, Linkedin, Github, Globe, MessageCircle, Download, Grid, Boxes, Gamepad2, Package, Wrench, User, Search, ChevronDown, Edit3, Settings, X, Eye, Pencil, LibraryBig, Trophy } from 'lucide-react';
 import { clsx } from 'clsx';
-import AvatarRenderer from '../components/AvatarRenderer';
+import FramedAvatar from '../components/FramedAvatar';
 import FollowButton from '../components/FollowButton';
 import FollowListDialog from '../components/FollowListDialog';
 import { useAuth } from '../context/AuthContext';
@@ -453,11 +453,9 @@ const ProfileContent = ({ username, currentUser }) => {
         <div className="flex-1 flex flex-row items-start text-left gap-3 md:gap-6 min-w-0">
             {/* AVATAR */}
             <div className="relative group shrink-0 items-center text-center">
-              <div className="w-14 h-14 md:w-32 md:h-32 rounded-full shadow-lg overflow-hidden">
-                  <AvatarRenderer avatar={displayAvatar} name={username} /> 
-              </div>
+              <FramedAvatar avatar={displayAvatar} name={username} frame={profile?.frame} className="w-14 h-14 md:w-32 md:h-32" />
               {profile?.role === 'admin' && (
-                  <div className="absolute bottom-0 right-0 bg-yellow-400 text-yellow-900 p-0.5 md:p-1 rounded-full border-2 border-white dark:border-[#121212]" title="Admin">
+                  <div className="absolute bottom-0 right-0 z-[2] bg-yellow-400 text-yellow-900 p-0.5 md:p-1 rounded-full border-2 border-white dark:border-[#121212]" title="Admin">
                       <Shield size={10} className="md:w-3 md:h-3" fill="currentColor" />
                   </div>
               )}

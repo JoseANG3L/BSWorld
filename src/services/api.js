@@ -599,7 +599,8 @@ function cacheProfile(data) {
     createdat: data.createdat || null, descripcion: data.descripcion || null,
     youtube: data.youtube || null, twitter: data.twitter || null, instagram: data.instagram || null,
     linkedin: data.linkedin || null, github: data.github || null, discord: data.discord || null,
-    website: data.website || null
+    website: data.website || null,
+    frame: Object.hasOwn(data, 'frame') ? data.frame : userCache[data.id]?.frame ?? null
   };
   userCache[data.id] = profile;
   userCacheExpiry[data.id] = Date.now() + CACHE_TTL;

@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Home, Gamepad2, Server, Upload, Bell, User, LayoutGrid, ShieldCheck, LogOut, Check, LibraryBig } from 'lucide-react';
+import { Home, Gamepad2, Server, Upload, Bell, User, LayoutGrid, ShieldCheck, LogOut, Check, LibraryBig, ShoppingBag } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
@@ -197,6 +197,7 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
                     { to: `/u/${encodeURIComponent(user.username)}`, icon: User, label: "Mi perfil" },
                     { to: "/mis-mods", icon: LayoutGrid, label: "Mis mods" },
                     { to: "/colecciones?mias=1", icon: LibraryBig, label: "Mis colecciones" },
+                    { to: "/tienda", icon: ShoppingBag, label: "Tienda" },
                     ...(user.role === "admin" ? [{ to: "/admin", icon: ShieldCheck, label: "Panel admin" }] : []),
                   ].map((item) => (
                     <ContentListLink

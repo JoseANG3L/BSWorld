@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } f
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   Search, Sun, Moon, User, LogOut, ShieldCheck, Settings, Upload,
-  LayoutGrid, Gamepad2, ChevronDown, Home, Crown, Bell, Info, Mail, Earth, Server, LibraryBig
+  LayoutGrid, Gamepad2, ChevronDown, Home, Crown, Bell, Info, Mail, Earth, Server, LibraryBig, ShoppingBag
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
@@ -276,6 +276,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
                 { to: `/u/${encodeURIComponent(user.username)}`, icon: User, label: 'Mi Perfil' },
                 { to: '/mis-mods', icon: LayoutGrid, label: 'Mis Mods' },
                 { to: '/colecciones?mias=1', icon: LibraryBig, label: 'Mis colecciones' },
+                { to: '/tienda', icon: ShoppingBag, label: 'Tienda' },
                 ...(user?.role === 'admin' ? [{ to: '/admin', icon: ShieldCheck, label: 'Panel Admin' }] : [])
               ].map((item) => (
                 <ContentListLink

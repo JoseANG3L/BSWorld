@@ -1,0 +1,147 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Check, Coins, ShoppingBag, Trophy, X } from 'lucide-react';
+import { clsx } from 'clsx';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../hooks/useToast';
+import { equipProfileFrame, getRewardShop, redeemProfileFrame } from '../services/rewards';
+import FramedAvatar from '../components/FramedAvatar';
+import PageHeader from '../components/PageHeader';
+import { Placeholder, PlaceholderGroup } from '../components/Placeholder';
+
+const numberFormat = new Intl.NumberFormat('es-ES');
+const gridClass = 'grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
+const cardClass = 'flex min-w-0 flex-col items-center rounded-xl border border-gray-200 bg-white p-3 text-center dark:border-transparent dark:bg-dark-surface';
+
+function FrameCard({ frame, user, balance, equipped, pending, onRedeem, onEquip }) {
+  const affordable = balance >= frame.price;
+  return (
+    <article className={clsx(cardClass, equipped && 'border-primary-500 ring-1 ring-primary-500/50 dark:border-primary-500')}>
+      <div className="mb-3 grid h-28 w-full place-items-center rounded-xl bg-gray-100 dark:bg-[#222529]"
+        style={{ backgroundImage: `radial-gradient(circle, ${frame.color_primary}26, transparent 80%)` }}>
+        <FramedAvatar avatar={user.avatar} name={user.username} frame={frame} className="h-[72px] w-[72px]" />
+      </div>
+      <h2 className="text-sm font-bold leading-tight text-gray-900 dark:text-white">{frame.title}</h2>
+      <p className="mb-3 mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{frame.description}</p>
+      <div className="mt-auto flex w-full flex-col items-center gap-2">
+        <span className={clsx('flex items-center gap-1.5 text-xs font-semibold', frame.owned ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400')}>
+          {frame.owned ? <><Check size={14} /> Adquirido</> : <><Coins size={15} /> {numberFormat.format(frame.price)} puntos</>}
+        </span>
+        {equipped ? <button type="button" disabled={Boolean(pending)} onClick={() => onEquip(null)}
+          className="flex h-9 w-full items-center justify-center gap-1 rounded-lg border border-primary-500/40 text-xs font-semibold text-primary-600 transition-colors hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-500/10">
+          <X size={14} /> Quitar marco
+        </button> : <button type="button" disabled={Boolean(pending) || (!frame.owned && !affordable)}
+          onClick={() => frame.owned ? onEquip(frame.id) : onRedeem(frame.id)}
+          className="h-9 w-full rounded-lg bg-primary-600 px-2 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 dark:disabled:bg-[#222529] dark:disabled:text-gray-400">
+          {pending === frame.id ? 'Procesando…' : frame.owned ? 'Equipar' : affordable ? 'Canjear' : 'Puntos insuficientes'}
+        </button>}
+      </div>
+    </article>
+  );
+}
+
+function ShopSkeleton() {
+  return <PlaceholderGroup className={gridClass} label="Cargando tienda">
+    {Array.from({ length: 12 }, (_, index) => <div key={index} className={cardClass}>
+      <div className="mb-3 grid h-28 w-full place-items-center rounded-xl bg-gray-100 dark:bg-[#222529]"><Placeholder className="h-[72px] w-[72px] rounded-full" /></div>
+      <Placeholder className="mb-2 h-4 w-3/4 rounded" />
+      <Placeholder className="mb-1 h-3 w-full rounded" />
+      <Placeholder className="mb-3 h-3 w-2/3 rounded" />
+      <Placeholder className="mb-2 h-4 w-16 rounded" />
+      <Placeholder className="h-9 w-full rounded-lg" />
+    </div>)}
+  </PlaceholderGroup>;
+}
+
+export default function Tienda() {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const [shop, setShop] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState(null);
+  const [ownedOnly, setOwnedOnly] = useState(false);
+  const shopVersion = useRef(0);
+  const userId = user?.id;
+  const ready = Boolean(user?.username);
+
+  useEffect(() => {
+    if (!userId || !ready) return;
+    const controller = new AbortController();
+    const version = shopVersion.current;
+    getRewardShop(controller.signal).then(data => {
+      if (!controller.signal.aborted && version === shopVersion.current) {
+        setShop({ ...data, userId });
+        setError(null);
+      }
+    }).catch(error => {
+      if (!controller.signal.aborted && version === shopVersion.current) setError(error.message || 'No se pudo cargar la tienda.');
+    });
+    return () => controller.abort();
+  }, [userId, ready, attempt]);
+
+  const currentShop = shop?.userId === userId ? shop : null;
+  const frames = currentShop?.frames ?? [];
+  const equipped = frames.find(frame => frame.id === currentShop?.equipped_frame_id);
+  const ownedCount = frames.filter(frame => frame.owned).length;
+  const displayed = ownedOnly ? frames.filter(frame => frame.owned) : frames;
+  const achievementsPath = user.username ? `/u/${encodeURIComponent(user.username)}?tab=logros` : null;
+
+  const changeFrame = async (frameId, redeem = false) => {
+    if (pending) return;
+    setPending(frameId ?? 'remove');
+    try {
+      const result = redeem ? await redeemProfileFrame(frameId) : await equipProfileFrame(frameId);
+      shopVersion.current++;
+      setShop({ ...result, userId });
+      setError(null);
+      if (redeem) showToast('¡Marco canjeado! Ya puedes equiparlo.', 'success');
+      else showToast(frameId ? 'Marco equipado en tu perfil.' : 'Marco retirado de tu perfil.', 'success');
+    } catch (error) {
+      showToast(error.message || 'No se pudo completar la operación.', 'error');
+      setAttempt(value => value + 1);
+    } finally {
+      setPending(null);
+    }
+  };
+
+  return (
+    <div className="mx-auto flex min-h-[65vh] w-full max-w-7xl flex-col gap-4 p-3 md:gap-5 md:p-4">
+      <PageHeader title="Tienda" icon={ShoppingBag} />
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-200 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"><Coins size={25} /></span>
+          <div>
+            <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Puntos disponibles</p>
+            {currentShop ? <p className="text-2xl font-bold tabular-nums text-amber-900 dark:text-amber-100" aria-live="polite">{numberFormat.format(currentShop.balance)}</p>
+              : error ? <span className="text-sm text-amber-800 dark:text-amber-300">Sin conexión</span>
+                : <PlaceholderGroup label="Cargando puntos"><Placeholder className="h-7 w-20 rounded" /></PlaceholderGroup>}
+          </div>
+        </div>
+        {achievementsPath && <Link to={achievementsPath} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-600 px-3 text-xs font-semibold text-white hover:bg-primary-700 md:text-sm"><Trophy size={17} /> Ganar puntos</Link>}
+      </div>
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-gray-900 dark:text-white">Marcos de avatar</h2>
+          <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-1 text-xs font-semibold dark:bg-[#222529]" role="group" aria-label="Filtrar marcos">
+            {[false, true].map(owned => <button key={String(owned)} type="button" aria-pressed={ownedOnly === owned} onClick={() => setOwnedOnly(owned)}
+              className={clsx('rounded-md px-2.5 py-1.5', ownedOnly === owned ? 'bg-white text-primary-600 shadow-sm dark:bg-dark-surface dark:text-primary-400' : 'text-gray-500 dark:text-gray-400')}>
+              {owned ? `Mis marcos (${ownedCount})` : 'Todos'}
+            </button>)}
+          </div>
+        </div>
+        {equipped && <div className="flex items-center gap-2 rounded-lg bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 dark:bg-primary-500/10 dark:text-primary-300"><Check size={16} /> Marco equipado: {equipped.title}</div>}
+        {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/20 dark:text-red-300">
+          <span>{error}</span><button type="button" className="font-semibold underline" onClick={() => { setError(null); setAttempt(value => value + 1); }}>Reintentar</button>
+        </div>}
+        {!currentShop ? !error && <ShopSkeleton /> : displayed.length > 0 ? (
+          <div className={gridClass}>{displayed.map(frame => <FrameCard key={frame.id} frame={frame} user={user} balance={currentShop.balance} equipped={frame.id === currentShop.equipped_frame_id} pending={pending}
+            onRedeem={id => changeFrame(id, true)} onEquip={changeFrame} />)}</div>
+        ) : <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center text-sm text-gray-500 dark:text-gray-400">
+          <ShoppingBag size={38} className="text-gray-300 dark:text-gray-600" /><p>Todavía no tienes marcos.</p>
+          <button type="button" className="font-semibold text-primary-600 dark:text-primary-400" onClick={() => setOwnedOnly(false)}>Explorar tienda</button>
+        </div>}
+      </section>
+    </div>
+  );
+}

@@ -31,6 +31,10 @@ export function useProfileAchievements(profileId, revision) {
     count: !profileId ? 0 : data ? data.filter(item => item.earned_at).length : error ? undefined : null,
     loading: Boolean(profileId && data === null && !error),
     error,
+    markClaimed: (id, claimedAt) => setSnapshot(previous => {
+      if (previous?.profileId !== profileId) return previous;
+      return { ...previous, items: previous.items.map(item => item.id === id ? { ...item, claimed_at: claimedAt } : item) };
+    }),
     retry: () => setAttempt(previous => previous + 1)
   };
 }
