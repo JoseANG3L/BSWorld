@@ -66,7 +66,7 @@ const AvatarRenderer = ({ avatar, name, userId, lookupName, frame, initialFrame,
   const activeFrame = frame !== undefined ? frame : equipped === undefined ? initialFrame : equipped;
   return (
     <span className={clsx('relative isolate block h-full w-full rounded-full', activeFrame && 'profile-avatar-frame', className)}
-      data-frame-id={activeFrame?.id} data-frame-effect={activeFrame?.effect} data-frame-size={size}
+      data-frame-id={activeFrame?.id} data-frame-effect={activeFrame?.effect} data-frame-rarity={activeFrame?.rarity} data-frame-size={size}
       style={activeFrame ? {
         '--frame-primary': activeFrame.color_primary,
         '--frame-secondary': activeFrame.color_secondary,

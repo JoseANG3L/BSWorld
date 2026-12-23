@@ -77,6 +77,77 @@
 }
 .profile-avatar-frame[data-frame-effect='prism'] .profile-frame-halo { filter: blur(7px); }
 
+.profile-avatar-frame[data-frame-effect='aurora'] {
+  --frame-duration: 8s;
+  --frame-gradient: conic-gradient(var(--frame-primary), var(--frame-secondary), var(--frame-accent), var(--frame-secondary), var(--frame-primary), var(--frame-accent), var(--frame-primary));
+}
+.profile-avatar-frame[data-frame-effect='aurora'] .profile-frame-halo { filter: blur(8px); animation-duration: 4s; }
+.profile-avatar-frame[data-frame-effect='blossom'] {
+  --frame-duration: 10s;
+  --frame-gradient: repeating-conic-gradient(var(--frame-primary) 0deg, var(--frame-secondary) 14deg, var(--frame-accent) 25deg, var(--frame-secondary) 35deg, var(--frame-primary) 45deg);
+}
+.profile-avatar-frame[data-frame-effect='blossom'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-effect='blossom'] .profile-frame-particles::after {
+  height: 9px;
+  border-radius: 75% 0 75% 0;
+  transform: rotate(35deg);
+}
+.profile-avatar-frame[data-frame-effect='vortex'] {
+  --frame-duration: 3.5s;
+  --frame-gradient: repeating-conic-gradient(var(--frame-primary) 0deg 20deg, var(--frame-secondary) 38deg, var(--frame-accent) 45deg, var(--frame-primary) 60deg);
+}
+.profile-avatar-frame[data-frame-effect='vortex'] .profile-frame-particles { animation-direction: normal; }
+.profile-avatar-frame[data-frame-effect='eclipse'] {
+  --frame-duration: 7s;
+  --frame-gradient: conic-gradient(var(--frame-primary) 0deg 85deg, var(--frame-secondary) 115deg, var(--frame-accent) 165deg 205deg, var(--frame-secondary) 245deg, var(--frame-primary) 285deg 360deg);
+}
+.profile-avatar-frame[data-frame-effect='eclipse'] .profile-frame-halo { animation-duration: 4s; }
+.profile-avatar-frame[data-frame-effect='runes'] {
+  --frame-duration: 12s;
+  --frame-gradient: repeating-conic-gradient(var(--frame-primary) 0deg 8deg, var(--frame-accent) 8deg 12deg, var(--frame-secondary) 12deg 20deg, var(--frame-primary) 20deg 30deg);
+}
+.profile-avatar-frame[data-frame-effect='runes'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-effect='runes'] .profile-frame-particles::after {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.profile-avatar-frame[data-frame-effect='phoenix'] {
+  --frame-duration: 4s;
+  --frame-gradient: repeating-conic-gradient(var(--frame-primary) 0deg, var(--frame-secondary) 16deg, var(--frame-accent) 27deg, var(--frame-primary) 45deg);
+}
+.profile-avatar-frame[data-frame-effect='phoenix'] .profile-frame-halo { filter: blur(8px); animation-duration: 1.8s; }
+.profile-avatar-frame[data-frame-effect='phoenix'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-effect='phoenix'] .profile-frame-particles::after {
+  width: 8px;
+  height: 10px;
+  border-radius: 80% 10% 80% 10%;
+  transform: rotate(-25deg);
+}
+.profile-avatar-frame[data-frame-effect='constellation'] {
+  --frame-duration: 9s;
+  --frame-gradient: repeating-conic-gradient(var(--frame-primary) 0deg 23deg, var(--frame-secondary) 28deg, var(--frame-accent) 33deg, var(--frame-primary) 45deg);
+}
+.profile-avatar-frame[data-frame-effect='constellation'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-effect='constellation'] .profile-frame-particles::after {
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.profile-avatar-frame[data-frame-effect='glitch'] {
+  --frame-duration: 6s;
+  --frame-gradient: repeating-conic-gradient(var(--frame-primary) 0deg 28deg, var(--frame-accent) 28deg 31deg, var(--frame-secondary) 31deg 58deg, var(--frame-primary) 58deg 60deg);
+}
+.profile-avatar-frame[data-frame-effect='glitch'] .profile-frame-ring { animation-timing-function: steps(12, end); }
+.profile-avatar-frame[data-frame-effect='glitch'] .profile-frame-particles::before,
+.profile-avatar-frame[data-frame-effect='glitch'] .profile-frame-particles::after { border-radius: 1px; }
+.profile-avatar-frame[data-frame-rarity='mythic'][data-frame-size='large'] .profile-frame-halo { filter: blur(10px); }
+.profile-avatar-frame[data-frame-rarity='mythic'][data-frame-effect='prism'] .profile-frame-particles {
+  animation-duration: 3s;
+}
+
 /* Compact avatars retain their original dimensions, even inside clipped card and menu containers. */
 .profile-avatar-frame[data-frame-size='compact'] .profile-frame-image {
   position: absolute;
@@ -109,6 +180,8 @@
 
 @keyframes frame-spin { to { transform: rotate(360deg); } }
 @keyframes frame-glow { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: .95; transform: scale(1.055); } }
+
+[data-preview-visible='false'] .profile-frame-effects * { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   .profile-frame-effects * { animation: none !important; }
