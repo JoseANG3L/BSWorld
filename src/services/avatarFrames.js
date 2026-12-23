@@ -7,8 +7,11 @@ const cache = new Map();
 const listeners = new Map();
 const queued = new Set();
 const pending = new Set();
+const refreshAfterRead = new Set();
 const localChanges = new Map();
+const realtimeChanges = new Map();
 let flushTimer;
+let realtimeChannel;
 
 export function avatarFrameKey(userId, username) {
   if (typeof userId === 'string' && UUID.test(userId)) return `id:${userId.toLowerCase()}`;
@@ -26,8 +29,12 @@ function storeFrame(key, userId, frame) {
   if (previous !== frame) listeners.get(key)?.forEach(listener => listener());
 }
 
-function queueFrame(key) {
-  if (pending.has(key) || queued.has(key) || cache.get(key)?.expires > Date.now()) return;
+function queueFrame(key, force = false) {
+  if (pending.has(key)) {
+    if (force) refreshAfterRead.add(key);
+    return;
+  }
+  if (queued.has(key) || (!force && cache.get(key)?.expires > Date.now())) return;
   queued.add(key);
   if (flushTimer === undefined) flushTimer = setTimeout(flushFrames, 0);
 }
@@ -45,8 +52,13 @@ async function readFrameBatch(keys) {
     const rows = new Map((data || []).map(row => [row.lookup_key, row]));
     keys.forEach((key, index) => {
       // An equip/unequip response received during the request is already more recent.
-      if (cache.get(key) !== startingEntries[index]) return;
+      if (refreshAfterRead.has(key) || cache.get(key) !== startingEntries[index]) return;
       const row = rows.get(key);
+      const event = realtimeChanges.get(row?.user_id);
+      if (event?.at >= startedAt && event.frameId !== (row?.frame?.id ?? null)) {
+        refreshAfterRead.add(key);
+        return;
+      }
       const recentChange = localChanges.get(row?.user_id);
       const frame = recentChange?.at >= startedAt ? recentChange.frame : row?.frame ?? null;
       storeFrame(key, row?.user_id || null, frame);
@@ -54,7 +66,10 @@ async function readFrameBatch(keys) {
   } catch (error) {
     console.error('No se pudieron actualizar los marcos de avatar:', error);
   } finally {
-    keys.forEach(key => pending.delete(key));
+    keys.forEach(key => {
+      pending.delete(key);
+      if (refreshAfterRead.delete(key) && listeners.has(key)) queueFrame(key, true);
+    });
   }
 }
 
@@ -76,12 +91,45 @@ export function subscribeAvatarFrame(key, listener) {
   if (!key) return () => {};
   if (!listeners.has(key)) listeners.set(key, new Set());
   listeners.get(key).add(listener);
+  connectRealtime();
   queueFrame(key);
   return () => {
     const subscribers = listeners.get(key);
     subscribers?.delete(listener);
     if (!subscribers?.size) listeners.delete(key);
   };
+}
+
+function refreshEquippedFrame({ eventType, new: current, old }) {
+  const userId = eventType === 'DELETE' ? old?.user_id : current?.user_id;
+  const frameId = eventType === 'DELETE' ? null : current?.frame_id;
+  if (!UUID.test(userId || '') || frameId === undefined) return;
+  realtimeChanges.set(userId, { frameId, at: Date.now() });
+  if (realtimeChanges.size > 1500) realtimeChanges.delete(realtimeChanges.keys().next().value);
+
+  const idKey = avatarFrameKey(userId);
+  const keys = new Set([idKey]);
+  for (const [key, entry] of cache) {
+    if (entry.userId === userId) keys.add(key);
+  }
+  for (const key of keys) {
+    const entry = cache.get(key);
+    if (entry && (entry.frame?.id ?? null) === frameId) continue;
+    if (listeners.has(key)) queueFrame(key, true);
+    else if (entry) cache.delete(key);
+  }
+}
+
+function connectRealtime() {
+  if (realtimeChannel) return;
+  realtimeChannel = supabase.channel('bsworld-public-avatar-frames')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_equipped_frames' }, refreshEquippedFrame)
+    .subscribe(status => {
+      // Reconcile visible avatars on subscription or reconnection in case changes were missed.
+      if (status === 'SUBSCRIBED') {
+        for (const key of listeners.keys()) queueFrame(key, true);
+      }
+    });
 }
 
 export function rememberAvatarFrame(userId, username, frame, startedAt = Date.now()) {

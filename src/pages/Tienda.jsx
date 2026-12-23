@@ -4,6 +4,7 @@ import { Check, Coins, ShoppingBag, Trophy, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
+import useAvatarFrame from '../hooks/useAvatarFrame';
 import { equipProfileFrame, getRewardShop, redeemProfileFrame } from '../services/rewards';
 import { publishAvatarFrame } from '../services/avatarFrames';
 import FramedAvatar from '../components/FramedAvatar';
@@ -65,6 +66,8 @@ export default function Tienda() {
   const shopVersion = useRef(0);
   const userId = user?.id;
   const ready = Boolean(user?.username);
+  const liveFrame = useAvatarFrame(userId);
+  const liveFrameId = liveFrame === undefined ? undefined : liveFrame?.id ?? null;
 
   useEffect(() => {
     if (!userId || !ready) return;
@@ -79,11 +82,12 @@ export default function Tienda() {
       if (!controller.signal.aborted && version === shopVersion.current) setError(error.message || 'No se pudo cargar la tienda.');
     });
     return () => controller.abort();
-  }, [userId, ready, attempt]);
+  }, [userId, ready, attempt, liveFrameId]);
 
   const currentShop = shop?.userId === userId ? shop : null;
   const frames = currentShop?.frames ?? [];
-  const equipped = frames.find(frame => frame.id === currentShop?.equipped_frame_id);
+  const equippedFrameId = liveFrameId === undefined ? currentShop?.equipped_frame_id : liveFrameId;
+  const equipped = frames.find(frame => frame.id === equippedFrameId);
   const ownedCount = frames.filter(frame => frame.owned).length;
   const displayed = ownedOnly ? frames.filter(frame => frame.owned) : frames;
   const achievementsPath = user.username ? `/u/${encodeURIComponent(user.username)}?tab=logros` : null;
@@ -137,7 +141,7 @@ export default function Tienda() {
           <span>{error}</span><button type="button" className="font-semibold underline" onClick={() => { setError(null); setAttempt(value => value + 1); }}>Reintentar</button>
         </div>}
         {!currentShop ? !error && <ShopSkeleton /> : displayed.length > 0 ? (
-          <div className={gridClass}>{displayed.map(frame => <FrameCard key={frame.id} frame={frame} user={user} balance={currentShop.balance} equipped={frame.id === currentShop.equipped_frame_id} pending={pending}
+          <div className={gridClass}>{displayed.map(frame => <FrameCard key={frame.id} frame={frame} user={user} balance={currentShop.balance} equipped={frame.id === equippedFrameId} pending={pending}
             onRedeem={id => changeFrame(id, true)} onEquip={changeFrame} />)}</div>
         ) : <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center text-sm text-gray-500 dark:text-gray-400">
           <ShoppingBag size={38} className="text-gray-300 dark:text-gray-600" /><p>Todavía no tienes marcos.</p>
