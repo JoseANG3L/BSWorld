@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { MOTION_IMAGE_EFFECTS } from '../config/frameImageEffects';
+import { watchAvatarAnimation } from '../utils/avatarAnimationVisibility';
 
 let motionImport;
-let visibilityObserver;
-const visibilityListeners = new Map();
 
 function loadMotion() {
   motionImport ??= import('motion/mini').catch(error => {
@@ -13,46 +12,29 @@ function loadMotion() {
   return motionImport;
 }
 
-function observeVisibility(element, listener) {
-  if (typeof IntersectionObserver === 'undefined') {
-    listener(true);
-    return () => {};
-  }
-  visibilityObserver ??= new IntersectionObserver(entries => {
-    for (const entry of entries) visibilityListeners.get(entry.target)?.(entry.isIntersecting);
-  }, { rootMargin: '40px' });
-  visibilityListeners.set(element, listener);
-  visibilityObserver.observe(element);
-  return () => {
-    visibilityObserver.unobserve(element);
-    visibilityListeners.delete(element);
-  };
-}
-
-export default function useAvatarImageMotion(effect, size) {
+export default function useAvatarImageMotion(effect, size, hasFrame) {
   const pictureRef = useRef(null);
 
   useEffect(() => {
     const element = pictureRef.current;
+    const avatar = element?.closest('.profile-avatar-frame');
     const preset = Object.hasOwn(MOTION_IMAGE_EFFECTS, effect) ? MOTION_IMAGE_EFFECTS[effect] : null;
-    if (!element || !preset) return;
+    if (!element || !avatar || !hasFrame) return;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let animation;
-    let visible = false;
+    let active = false;
     let loading = false;
     let disposed = false;
 
-    const canAnimate = () => !disposed && visible && !reducedMotion.matches && !document.hidden;
-
-    const update = () => {
-      if (disposed) return;
-      if (reducedMotion.matches) {
+    const unobserve = watchAvatarAnimation(avatar, (isActive, reducedMotion) => {
+      active = isActive;
+      if (!preset) return;
+      if (reducedMotion) {
         animation?.cancel();
         animation = undefined;
         return;
       }
-      if (!canAnimate()) {
+      if (!active) {
         animation?.pause();
         return;
       }
@@ -64,7 +46,7 @@ export default function useAvatarImageMotion(effect, size) {
 
       loading = true;
       loadMotion().then(({ animate }) => {
-        if (!canAnimate()) return;
+        if (disposed || !active) return;
         animation = animate(element, size === 'compact' ? preset.compact : preset.full, {
           duration: preset.duration,
           ease: 'easeInOut',
@@ -72,22 +54,13 @@ export default function useAvatarImageMotion(effect, size) {
         });
       }).catch(error => console.warn('No se pudo animar la imagen del avatar:', error))
         .finally(() => { loading = false; });
-    };
-
-    const unobserve = observeVisibility(element, isVisible => {
-      visible = isVisible;
-      update();
     });
-    reducedMotion.addEventListener('change', update);
-    document.addEventListener('visibilitychange', update);
     return () => {
       disposed = true;
       unobserve();
-      reducedMotion.removeEventListener('change', update);
-      document.removeEventListener('visibilitychange', update);
       animation?.cancel();
     };
-  }, [effect, size]);
+  }, [effect, size, hasFrame]);
 
   return pictureRef;
 }

@@ -27,66 +27,77 @@ export const IMAGE_EFFECT_LABELS = {
 
 export const MOTION_IMAGE_EFFECTS = {
   'motion-breathe': {
-    duration: 4,
+    duration: 3.2,
     full: {
-      transform: ['scale(1)', 'scale(1.12)', 'scale(1)'],
-      filter: ['brightness(1) saturate(1)', 'brightness(1.12) saturate(1.2)', 'brightness(1) saturate(1)']
+      transform: ['scale(1)', 'scale(1.24)', 'scale(1)'],
+      filter: ['brightness(1) saturate(1)', 'brightness(1.17) saturate(1.35)', 'brightness(1) saturate(1)']
     },
     compact: {
-      transform: ['scale(1)', 'scale(1.07)', 'scale(1)'],
-      filter: ['brightness(1)', 'brightness(1.07)', 'brightness(1)']
+      transform: ['scale(1)', 'scale(1.08)', 'scale(1)'],
+      filter: ['brightness(1)', 'brightness(1.12)', 'brightness(1)']
     }
   },
   'motion-float': {
-    duration: 5.5,
-    full: { transform: ['translateY(3%) scale(1.1)', 'translateY(-4%) scale(1.1)', 'translateY(3%) scale(1.1)'] },
-    compact: { transform: ['translateY(1.5%) scale(1.06)', 'translateY(-2%) scale(1.06)', 'translateY(1.5%) scale(1.06)'] }
+    duration: 4.5,
+    full: { transform: ['translate(-4%, 6%) scale(1.24)', 'translate(4%, 0%) scale(1.24)', 'translate(-2%, -7%) scale(1.24)', 'translate(-4%, 6%) scale(1.24)'] },
+    compact: { transform: ['translate(-1%, 2%) scale(1.08)', 'translate(1.5%, 0%) scale(1.08)', 'translate(-.5%, -2%) scale(1.08)', 'translate(-1%, 2%) scale(1.08)'] }
   },
   'motion-tilt': {
-    duration: 5,
-    full: { transform: ['rotate(-7deg) scale(1.07)', 'rotate(7deg) scale(1.07)', 'rotate(-7deg) scale(1.07)'] },
-    compact: { transform: ['rotate(-3deg) scale(1.04)', 'rotate(3deg) scale(1.04)', 'rotate(-3deg) scale(1.04)'] }
+    duration: 3.8,
+    full: { transform: ['rotate(-14deg) scale(1.12)', 'rotate(0deg) scale(1.22)', 'rotate(14deg) scale(1.12)', 'rotate(-14deg) scale(1.12)'] },
+    compact: { transform: ['rotate(-4deg) scale(1.04)', 'rotate(0deg) scale(1.08)', 'rotate(4deg) scale(1.04)', 'rotate(-4deg) scale(1.04)'] }
   },
   'motion-chroma': {
-    duration: 7,
-    full: { filter: ['hue-rotate(0deg) saturate(1.12)', 'hue-rotate(45deg) saturate(1.35)', 'hue-rotate(-30deg) saturate(1.2)', 'hue-rotate(0deg) saturate(1.12)'] },
-    compact: { filter: ['hue-rotate(0deg)', 'hue-rotate(24deg) saturate(1.15)', 'hue-rotate(-18deg)', 'hue-rotate(0deg)'] }
-  },
-  'motion-gel': {
-    duration: 4,
-    full: { transform: ['scale(1.02,1.04)', 'scale(1.14,1.02)', 'scale(1.02,1.14)', 'scale(1.02,1.04)'] },
-    compact: { transform: ['scale(1.02)', 'scale(1.07,1.01)', 'scale(1.01,1.07)', 'scale(1.02)'] }
-  },
-  'motion-focus': {
-    duration: 6,
+    duration: 4.8,
     full: {
-      transform: ['scale(1.01)', 'scale(1.14)', 'scale(1.01)'],
-      filter: ['blur(.4px) contrast(1)', 'blur(0px) contrast(1.16)', 'blur(.4px) contrast(1)']
+      transform: ['scale(1.04)', 'scale(1.15) rotate(-4deg)', 'scale(1.15) rotate(4deg)', 'scale(1.04)'],
+      filter: ['hue-rotate(0deg) saturate(1.12)', 'hue-rotate(75deg) saturate(1.5)', 'hue-rotate(-55deg) saturate(1.35)', 'hue-rotate(0deg) saturate(1.12)']
     },
     compact: {
-      transform: ['scale(1.01)', 'scale(1.08)', 'scale(1.01)'],
-      filter: ['contrast(1)', 'contrast(1.1)', 'contrast(1)']
+      transform: ['scale(1.02)', 'scale(1.06) rotate(-1deg)', 'scale(1.06) rotate(1deg)', 'scale(1.02)'],
+      filter: ['hue-rotate(0deg)', 'hue-rotate(45deg) saturate(1.25)', 'hue-rotate(-35deg) saturate(1.16)', 'hue-rotate(0deg)']
+    }
+  },
+  'motion-gel': {
+    duration: 3.1,
+    full: { transform: ['scale(1.06,1.24)', 'scale(1.27,1.06)', 'scale(1.08,1.27)', 'scale(1.06,1.24)'] },
+    compact: { transform: ['scale(1.02,1.07)', 'scale(1.08,1.02)', 'scale(1.02,1.08)', 'scale(1.02,1.07)'] }
+  },
+  'motion-focus': {
+    duration: 4.3,
+    full: {
+      transform: ['scale(1.02)', 'scale(1.26)', 'scale(1.02)'],
+      filter: ['blur(.65px) contrast(1) brightness(1)', 'blur(0px) contrast(1.22) brightness(1.08)', 'blur(.65px) contrast(1) brightness(1)']
+    },
+    compact: {
+      transform: ['scale(1.02)', 'scale(1.08)', 'scale(1.02)'],
+      filter: ['contrast(1) brightness(1)', 'contrast(1.17) brightness(1.06)', 'contrast(1) brightness(1)']
     }
   },
   'motion-depth': {
-    duration: 6.5,
-    full: { transform: ['perspective(180px) rotateY(-13deg) rotateX(5deg) scale(1.13)', 'perspective(180px) rotateY(13deg) rotateX(-5deg) scale(1.13)', 'perspective(180px) rotateY(-13deg) rotateX(5deg) scale(1.13)'] },
-    compact: { transform: ['perspective(100px) rotateY(-7deg) scale(1.07)', 'perspective(100px) rotateY(7deg) scale(1.07)', 'perspective(100px) rotateY(-7deg) scale(1.07)'] }
+    duration: 4.7,
+    full: { transform: ['perspective(240px) rotateY(-22deg) rotateX(10deg) scale(1.27)', 'perspective(240px) rotateY(0deg) rotateX(-6deg) scale(1.2)', 'perspective(240px) rotateY(22deg) rotateX(10deg) scale(1.27)', 'perspective(240px) rotateY(-22deg) rotateX(10deg) scale(1.27)'] },
+    compact: { transform: ['perspective(110px) rotateY(-8deg) rotateX(3deg) scale(1.08)', 'perspective(110px) rotateY(0deg) rotateX(-2deg) scale(1.06)', 'perspective(110px) rotateY(8deg) rotateX(3deg) scale(1.08)', 'perspective(110px) rotateY(-8deg) rotateX(3deg) scale(1.08)'] }
   },
   'motion-phase': {
-    duration: 7,
+    duration: 4.5,
     full: {
-      transform: ['scale(1.04) skewX(0deg)', 'scale(1.12) skewX(-5deg)', 'scale(1.12) skewX(5deg)', 'scale(1.04) skewX(0deg)'],
-      filter: ['hue-rotate(0deg) saturate(1.15)', 'hue-rotate(35deg) saturate(1.4)', 'hue-rotate(-35deg) saturate(1.3)', 'hue-rotate(0deg) saturate(1.15)']
+      transform: ['scale(1.08) skewX(0deg)', 'scale(1.2) skewX(-9deg) rotate(-3deg)', 'scale(1.2) skewX(9deg) rotate(3deg)', 'scale(1.08) skewX(0deg)'],
+      filter: ['hue-rotate(0deg) saturate(1.15)', 'hue-rotate(65deg) saturate(1.5)', 'hue-rotate(-65deg) saturate(1.4)', 'hue-rotate(0deg) saturate(1.15)']
     },
     compact: {
-      transform: ['scale(1.02)', 'scale(1.06) skewX(-2deg)', 'scale(1.06) skewX(2deg)', 'scale(1.02)'],
-      filter: ['hue-rotate(0deg)', 'hue-rotate(18deg)', 'hue-rotate(-18deg)', 'hue-rotate(0deg)']
+      transform: ['scale(1.02)', 'scale(1.07) skewX(-3deg)', 'scale(1.07) skewX(3deg)', 'scale(1.02)'],
+      filter: ['hue-rotate(0deg)', 'hue-rotate(38deg)', 'hue-rotate(-38deg)', 'hue-rotate(0deg)']
     }
   }
 };
 
 export function getFrameImageEffect(frame) {
-  return frame?.image_effect && Object.hasOwn(IMAGE_EFFECT_LABELS, frame.image_effect)
+  return frame?.rarity && frame.rarity !== 'common' && frame.image_effect && Object.hasOwn(IMAGE_EFFECT_LABELS, frame.image_effect)
     ? frame.image_effect : null;
+}
+
+export function getFrameEffectType(frame) {
+  if (!frame?.rarity || frame.rarity === 'common') return 'static';
+  return getFrameImageEffect(frame) ? 'image' : 'border';
 }

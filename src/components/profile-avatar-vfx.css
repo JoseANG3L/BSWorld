@@ -1,0 +1,135 @@
+/* Shared 12 × 10 alpha-mask atlases. Action effects run at up to 60 fps. */
+[data-avatar-vfx='lightning'] { --vfx-mask: url('../assets/frame-vfx/lightning.webp'); --vfx-duration: 3.6s; }
+[data-avatar-vfx='fire'] { --vfx-mask: url('../assets/frame-vfx/fire.webp'); --vfx-duration: 3s; }
+[data-avatar-vfx='spark'] { --vfx-mask: url('../assets/frame-vfx/spark.webp'); --vfx-duration: 2.5s; }
+[data-avatar-vfx='snow'] { --vfx-mask: url('../assets/frame-vfx/snow.webp'); --vfx-duration: 4s; }
+[data-avatar-vfx='portal'] { --vfx-mask: url('../assets/frame-vfx/portal.webp'); --vfx-duration: 4s; }
+[data-avatar-vfx='impact'] { --vfx-mask: url('../assets/frame-vfx/impact.webp'); --vfx-duration: 2s; }
+[data-avatar-vfx='slash'] { --vfx-mask: url('../assets/frame-vfx/slash.webp'); --vfx-duration: 2s; }
+[data-avatar-vfx='ribbon'] { --vfx-mask: url('../assets/frame-vfx/ribbon.webp'); --vfx-duration: 2.4s; }
+[data-avatar-vfx='sigil'] { --vfx-mask: url('../assets/frame-vfx/sigil.webp'); --vfx-duration: 3s; }
+[data-avatar-vfx='water'] { --vfx-mask: url('../assets/frame-vfx/water.webp'); --vfx-duration: 2s; }
+[data-avatar-vfx='energy'] { --vfx-mask: url('../assets/frame-vfx/energy.webp'); --vfx-duration: 2s; }
+
+.profile-frame-vfx,
+.profile-portrait-vfx {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+
+.profile-vfx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+[data-vfx-engine='pixi'] > .profile-vfx-canvas { visibility: visible; }
+[data-vfx-engine='pixi']::before,
+[data-vfx-engine='pixi']::after { content: none !important; }
+
+.profile-frame-vfx {
+  inset: -18%;
+  opacity: calc(.96 * var(--frame-vfx-intensity, 1));
+  /* The cutout keeps a border-only effect outside the portrait. */
+  mask-image: radial-gradient(farthest-side, transparent 74%, #000 76% 97%, transparent 100%);
+  -webkit-mask-image: radial-gradient(farthest-side, transparent 74%, #000 76% 97%, transparent 100%);
+}
+
+.profile-portrait-vfx {
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  opacity: calc(.68 * var(--frame-vfx-intensity, 1));
+  mix-blend-mode: screen;
+}
+
+.profile-frame-vfx::before,
+.profile-portrait-vfx::before,
+.profile-frame-vfx[data-avatar-vfx='spark']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--frame-secondary) 5%, var(--frame-accent) 42%, var(--frame-secondary) 68%, var(--frame-primary) 96%);
+  mask-image: var(--vfx-mask);
+  -webkit-mask-image: var(--vfx-mask);
+  mask-mode: alpha;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-size: 1200% 1000%;
+  -webkit-mask-size: 1200% 1000%;
+  mask-position: 0 0;
+  -webkit-mask-position: 0 0;
+  animation: avatar-vfx-frames var(--vfx-duration) steps(11, end) infinite;
+}
+
+/* A burst is positioned at two edges so its brightest part clears the portrait. */
+.profile-frame-vfx[data-avatar-vfx='spark']::before,
+.profile-frame-vfx[data-avatar-vfx='spark']::after {
+  inset: auto;
+  width: 55%;
+  height: 55%;
+}
+.profile-frame-vfx[data-avatar-vfx='spark']::before { top: -8%; right: -4%; }
+.profile-frame-vfx[data-avatar-vfx='spark']::after { bottom: -8%; left: -4%; rotate: 180deg; animation-delay: -1.25s; }
+
+.profile-portrait-vfx[data-avatar-vfx='portal']::before,
+.profile-portrait-vfx[data-avatar-vfx='fire']::before { inset: -6%; }
+.profile-portrait-vfx[data-avatar-vfx='impact'],
+.profile-portrait-vfx[data-avatar-vfx='lightning'],
+.profile-portrait-vfx[data-avatar-vfx='energy'] { opacity: calc(.56 * var(--frame-vfx-intensity, 1)); }
+.profile-frame-vfx[data-avatar-vfx='fire']::before,
+.profile-frame-vfx[data-avatar-vfx='portal']::before { background: linear-gradient(135deg, var(--frame-secondary), var(--frame-accent) 35%, var(--frame-secondary) 72%, var(--frame-primary)); }
+
+.profile-avatar-frame[data-frame-rarity='mythic'] .profile-frame-vfx { opacity: 1; }
+.profile-avatar-frame[data-frame-size='compact'] .profile-frame-vfx {
+  inset: 0;
+  opacity: calc(.65 * var(--frame-vfx-intensity, 1));
+  mask-image: radial-gradient(farthest-side, transparent 88%, #000 92%);
+  -webkit-mask-image: radial-gradient(farthest-side, transparent 88%, #000 92%);
+}
+.profile-avatar-frame[data-frame-size='compact'] .profile-portrait-vfx { opacity: calc(.28 * var(--frame-vfx-intensity, 1)); }
+
+/* Each row contains twelve frames. Step across the row, then switch to the
+   next row in one step so no adjacent tiles can appear in the avatar. */
+@keyframes avatar-vfx-frames {
+  0% { mask-position: 0% 0%; }
+  9.1666667% { mask-position: 100% 0%; animation-timing-function: step-end; }
+  10% { mask-position: 0% 11.111111%; }
+  19.1666667% { mask-position: 100% 11.111111%; animation-timing-function: step-end; }
+  20% { mask-position: 0% 22.222222%; }
+  29.1666667% { mask-position: 100% 22.222222%; animation-timing-function: step-end; }
+  30% { mask-position: 0% 33.333333%; }
+  39.1666667% { mask-position: 100% 33.333333%; animation-timing-function: step-end; }
+  40% { mask-position: 0% 44.444444%; }
+  49.1666667% { mask-position: 100% 44.444444%; animation-timing-function: step-end; }
+  50% { mask-position: 0% 55.555556%; }
+  59.1666667% { mask-position: 100% 55.555556%; animation-timing-function: step-end; }
+  60% { mask-position: 0% 66.666667%; }
+  69.1666667% { mask-position: 100% 66.666667%; animation-timing-function: step-end; }
+  70% { mask-position: 0% 77.777778%; }
+  79.1666667% { mask-position: 100% 77.777778%; animation-timing-function: step-end; }
+  80% { mask-position: 0% 88.888889%; }
+  89.1666667% { mask-position: 100% 88.888889%; animation-timing-function: step-end; }
+  90% { mask-position: 0% 100%; }
+  99.1666667% { mask-position: 100% 100%; animation-timing-function: step-end; }
+  100% { mask-position: 0% 0%; }
+}
+
+.profile-avatar-frame[data-frame-visible='false'] .profile-frame-vfx::before,
+.profile-avatar-frame[data-frame-visible='false'] .profile-frame-vfx::after,
+.profile-avatar-frame[data-frame-visible='false'] .profile-portrait-vfx::before { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-vfx-engine='pixi'] > .profile-vfx-canvas { visibility: hidden; }
+  .profile-frame-vfx::before,
+  .profile-frame-vfx::after,
+  .profile-portrait-vfx::before {
+    animation: none !important;
+    mask-position: 45.454545% 33.333333%;
+    -webkit-mask-position: 45.454545% 33.333333%;
+  }
+}
