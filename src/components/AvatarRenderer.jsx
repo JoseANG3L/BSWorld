@@ -4,6 +4,8 @@ import { User } from 'lucide-react';
 import { ICON_MAP } from '../utils/avatarIcons';
 import PlaceholderImage from './PlaceholderImage';
 import useAvatarFrame from '../hooks/useAvatarFrame';
+import useAvatarImageMotion from '../hooks/useAvatarImageMotion';
+import { getFrameImageEffect, MOTION_IMAGE_EFFECTS } from '../config/frameImageEffects';
 import './profile-frames.css';
 import './profile-image-effects.css';
 
@@ -65,9 +67,13 @@ const AvatarImage = ({ avatar, name }) => {
 const AvatarRenderer = ({ avatar, name, userId, lookupName, frame, initialFrame, className, size = 'compact' }) => {
   const equipped = useAvatarFrame(frame === undefined ? userId : null, frame === undefined ? lookupName : null);
   const activeFrame = frame !== undefined ? frame : equipped === undefined ? initialFrame : equipped;
+  const imageEffect = getFrameImageEffect(activeFrame);
+  const pictureRef = useAvatarImageMotion(imageEffect, size);
+  const usesMotion = imageEffect && Object.hasOwn(MOTION_IMAGE_EFFECTS, imageEffect);
   return (
     <span className={clsx('relative isolate block h-full w-full rounded-full', activeFrame && 'profile-avatar-frame', className)}
       data-frame-id={activeFrame?.id} data-frame-effect={activeFrame?.effect} data-frame-rarity={activeFrame?.rarity} data-frame-size={size}
+      data-image-effect={imageEffect || undefined} data-image-engine={usesMotion ? 'motion' : undefined}
       style={activeFrame ? {
         '--frame-primary': activeFrame.color_primary,
         '--frame-secondary': activeFrame.color_secondary,
@@ -79,7 +85,7 @@ const AvatarRenderer = ({ avatar, name, userId, lookupName, frame, initialFrame,
         <span className="profile-frame-particles" />
       </span>}
       <span className={clsx('profile-frame-image relative z-[1] block h-full w-full overflow-hidden rounded-full', size === 'large' && 'shadow-lg')}>
-        <span className="profile-frame-picture block h-full w-full">
+        <span ref={pictureRef} className="profile-frame-picture block h-full w-full">
           <AvatarContent avatar={avatar} name={name} />
         </span>
       </span>

@@ -1,5 +1,5 @@
 /* The image and its effects share the circular clip of the avatar. */
-.profile-avatar-frame {
+.profile-avatar-frame[data-image-effect] {
   --portrait-wash: radial-gradient(ellipse at 75% 15%, var(--frame-secondary), transparent 58%),
     radial-gradient(ellipse at 15% 90%, var(--frame-primary), transparent 65%);
   --portrait-light: linear-gradient(120deg, transparent 32%, var(--frame-accent) 51%, transparent 69%);
@@ -12,15 +12,15 @@
   --portrait-motion: none;
 }
 
-.profile-avatar-frame .profile-frame-image { isolation: isolate; }
-.profile-avatar-frame .profile-frame-picture {
+.profile-avatar-frame[data-image-effect] .profile-frame-image { isolation: isolate; }
+.profile-avatar-frame[data-image-effect] .profile-frame-picture {
   position: relative;
   z-index: 0;
   filter: var(--portrait-filter);
   animation: var(--portrait-motion);
 }
-.profile-avatar-frame .profile-frame-image::before,
-.profile-avatar-frame .profile-frame-image::after {
+.profile-avatar-frame[data-image-effect] .profile-frame-image::before,
+.profile-avatar-frame[data-image-effect] .profile-frame-image::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -28,14 +28,14 @@
   pointer-events: none;
   background-repeat: no-repeat;
 }
-.profile-avatar-frame .profile-frame-image::before {
+.profile-avatar-frame[data-image-effect] .profile-frame-image::before {
   z-index: 1;
   background-image: var(--portrait-wash);
   background-size: var(--portrait-wash-size);
   opacity: var(--portrait-opacity);
   animation: var(--portrait-wash-motion);
 }
-.profile-avatar-frame .profile-frame-image::after {
+.profile-avatar-frame[data-image-effect] .profile-frame-image::after {
   z-index: 2;
   background-image: var(--portrait-light);
   background-size: var(--portrait-light-size);
@@ -45,23 +45,23 @@
   animation: var(--portrait-light-motion);
 }
 
-.profile-avatar-frame[data-frame-rarity='rare'] { --portrait-opacity: .29; }
-.profile-avatar-frame[data-frame-rarity='special'] { --portrait-opacity: .33; }
-.profile-avatar-frame[data-frame-rarity='epic'] { --portrait-opacity: .37; }
-.profile-avatar-frame[data-frame-rarity='legendary'] { --portrait-opacity: .41; }
-.profile-avatar-frame[data-frame-rarity='mythic'] { --portrait-opacity: .44; }
+.profile-avatar-frame[data-image-effect][data-frame-rarity='rare'] { --portrait-opacity: .29; }
+.profile-avatar-frame[data-image-effect][data-frame-rarity='special'] { --portrait-opacity: .33; }
+.profile-avatar-frame[data-image-effect][data-frame-rarity='epic'] { --portrait-opacity: .37; }
+.profile-avatar-frame[data-image-effect][data-frame-rarity='legendary'] { --portrait-opacity: .41; }
+.profile-avatar-frame[data-image-effect][data-frame-rarity='mythic'] { --portrait-opacity: .44; }
 
-.profile-avatar-frame[data-frame-effect='pulse'] {
+.profile-avatar-frame[data-image-effect='pulse'] {
   --portrait-motion: portrait-pulse 5s ease-in-out infinite;
   --portrait-wash-motion: portrait-wash 9s ease-in-out infinite;
   --portrait-light-motion: portrait-sweep 9s ease-in-out infinite;
 }
-.profile-avatar-frame[data-frame-effect='orbit'] {
+.profile-avatar-frame[data-image-effect='orbit'] {
   --portrait-wash: conic-gradient(from 45deg, transparent 30%, var(--frame-primary) 45%, var(--frame-secondary) 62%, transparent 83%);
   --portrait-wash-size: 100% 100%;
   --portrait-wash-motion: portrait-orbit 7s linear infinite;
 }
-.profile-avatar-frame[data-frame-effect='frost'] {
+.profile-avatar-frame[data-image-effect='frost'] {
   --portrait-filter: saturate(.78) contrast(1.07) brightness(1.05);
   --portrait-wash: radial-gradient(ellipse, transparent 28%, var(--frame-secondary) 75%, var(--frame-accent)),
     linear-gradient(145deg, var(--frame-accent) 15%, transparent 30% 70%, var(--frame-secondary) 88%);
@@ -70,8 +70,8 @@
   --portrait-light: repeating-linear-gradient(130deg, transparent 0 42%, var(--frame-accent) 44%, transparent 48% 62%);
   --portrait-light-motion: portrait-sweep 8s ease-in-out infinite;
 }
-.profile-avatar-frame[data-frame-effect='flame'],
-.profile-avatar-frame[data-frame-effect='phoenix'] {
+.profile-avatar-frame[data-image-effect='flame'],
+.profile-avatar-frame[data-image-effect='phoenix'] {
   --portrait-filter: saturate(1.24) contrast(1.06);
   --portrait-wash: radial-gradient(ellipse at 50% 105%, var(--frame-primary), var(--frame-secondary) 28%, transparent 65%),
     radial-gradient(ellipse at 4% 75%, var(--frame-secondary), transparent 47%);
@@ -83,14 +83,14 @@
   --portrait-light-size: 100% 145%;
   --portrait-light-motion: portrait-rise 5s linear infinite;
 }
-.profile-avatar-frame[data-frame-effect='solar'] {
+.profile-avatar-frame[data-image-effect='solar'] {
   --portrait-filter: sepia(.19) saturate(1.19) contrast(1.04);
   --portrait-wash: radial-gradient(ellipse at 80% 12%, var(--frame-accent), transparent 65%),
     radial-gradient(ellipse at 5% 95%, var(--frame-primary), transparent 60%);
   --portrait-light-motion: portrait-sweep 5s ease-in-out infinite;
 }
-.profile-avatar-frame[data-frame-effect='galaxy'],
-.profile-avatar-frame[data-frame-effect='constellation'] {
+.profile-avatar-frame[data-image-effect='galaxy'],
+.profile-avatar-frame[data-image-effect='constellation'] {
   --portrait-filter: saturate(1.19) contrast(1.08);
   --portrait-wash: radial-gradient(ellipse at 14% 80%, var(--frame-primary), transparent 58%),
     radial-gradient(ellipse at 88% 5%, var(--frame-secondary), transparent 52%);
@@ -102,7 +102,7 @@
   --portrait-light-size: 100% 100%;
   --portrait-light-motion: portrait-stars 9s ease-in-out infinite;
 }
-.profile-avatar-frame[data-frame-effect='lightning'] {
+.profile-avatar-frame[data-image-effect='lightning'] {
   --portrait-filter: saturate(1.25) contrast(1.09);
   --portrait-wash: radial-gradient(ellipse at 90% 5%, var(--frame-secondary), transparent 56%),
     radial-gradient(ellipse at 3% 90%, var(--frame-primary), transparent 55%);
@@ -110,14 +110,14 @@
     linear-gradient(48deg, transparent 60%, var(--frame-accent) 62%, transparent 65%);
   --portrait-light-motion: portrait-sweep 5.5s ease-in-out infinite;
 }
-.profile-avatar-frame[data-frame-effect='prism'] {
+.profile-avatar-frame[data-image-effect='prism'] {
   --portrait-filter: saturate(1.24) contrast(1.05);
   --portrait-wash: linear-gradient(125deg, #f472b6, #fde68a, #5eead4, #60a5fa, #c084fc, #f472b6);
   --portrait-wash-size: 220% 220%;
   --portrait-wash-motion: portrait-wash 8s ease-in-out infinite;
   --portrait-light: linear-gradient(115deg, transparent 30%, #fce7f3 45%, #cffafe 53%, transparent 70%);
 }
-.profile-avatar-frame[data-frame-effect='aurora'] {
+.profile-avatar-frame[data-image-effect='aurora'] {
   --portrait-filter: saturate(1.17) contrast(1.04);
   --portrait-wash: linear-gradient(145deg, transparent, var(--frame-primary) 30%, var(--frame-secondary) 55%, var(--frame-accent) 72%, transparent);
   --portrait-wash-size: 200% 200%;
@@ -125,7 +125,7 @@
   --portrait-light: linear-gradient(150deg, transparent 30%, var(--frame-accent) 46%, transparent 55% 70%, var(--frame-secondary) 80%, transparent);
   --portrait-light-motion: portrait-sweep 9s ease-in-out infinite;
 }
-.profile-avatar-frame[data-frame-effect='blossom'] {
+.profile-avatar-frame[data-image-effect='blossom'] {
   --portrait-filter: saturate(1.18) brightness(1.03);
   --portrait-wash: radial-gradient(ellipse at 25% 75%, var(--frame-primary), transparent 65%),
     radial-gradient(ellipse at 90% 0, var(--frame-accent), transparent 60%);
@@ -135,14 +135,14 @@
   --portrait-light-size: 100% 125%;
   --portrait-light-motion: portrait-rise 8s ease-in-out infinite reverse;
 }
-.profile-avatar-frame[data-frame-effect='vortex'] {
+.profile-avatar-frame[data-image-effect='vortex'] {
   --portrait-filter: saturate(1.24) contrast(1.09);
   --portrait-motion: portrait-vortex 6s ease-in-out infinite;
   --portrait-wash: conic-gradient(from 0deg, transparent, var(--frame-primary), transparent, var(--frame-secondary), transparent);
   --portrait-wash-size: 100% 100%;
   --portrait-wash-motion: portrait-orbit 8s linear infinite;
 }
-.profile-avatar-frame[data-frame-effect='eclipse'] {
+.profile-avatar-frame[data-image-effect='eclipse'] {
   --portrait-filter: contrast(1.13) brightness(.93) saturate(.95);
   --portrait-wash: radial-gradient(ellipse at 85% 18%, var(--frame-accent), transparent 45%),
     linear-gradient(135deg, transparent 38%, var(--frame-primary) 70%);
@@ -150,7 +150,7 @@
   --portrait-wash-motion: portrait-wash 8s ease-in-out infinite;
   --portrait-light: linear-gradient(120deg, transparent 44%, var(--frame-secondary) 49%, var(--frame-accent) 52%, transparent 61%);
 }
-.profile-avatar-frame[data-frame-effect='runes'] {
+.profile-avatar-frame[data-image-effect='runes'] {
   --portrait-filter: contrast(1.06) saturate(1.24);
   --portrait-wash: repeating-linear-gradient(45deg, transparent 0 12%, var(--frame-primary) 13%, transparent 15% 22%),
     repeating-linear-gradient(-45deg, transparent 0 12%, var(--frame-secondary) 13%, transparent 15% 22%);
@@ -158,7 +158,7 @@
   --portrait-wash-motion: none;
   --portrait-light: linear-gradient(90deg, transparent 35%, var(--frame-accent) 48% 50%, var(--frame-secondary) 51%, transparent 55%);
 }
-.profile-avatar-frame[data-frame-effect='glitch'] {
+.profile-avatar-frame[data-image-effect='glitch'] {
   --portrait-filter: saturate(1.22) contrast(1.07);
   --portrait-motion: portrait-glitch 7s step-end infinite;
   --portrait-wash: repeating-linear-gradient(0deg, transparent 0 10%, var(--frame-primary) 11% 12%, transparent 13% 22%, var(--frame-secondary) 23% 24%);
@@ -169,16 +169,24 @@
 }
 
 /* Keep small avatars readable without noisy motion or changing their dimensions. */
-.profile-avatar-frame[data-frame-size='compact'] {
+.profile-avatar-frame[data-image-effect][data-image-engine='motion'] {
+  --portrait-filter: none;
+  --portrait-opacity: .18;
+  --portrait-wash: radial-gradient(ellipse at 80% 15%, var(--frame-secondary), transparent 72%);
+  --portrait-wash-motion: none;
+  --portrait-motion: none;
+}
+
+.profile-avatar-frame[data-image-effect][data-frame-size='compact'] {
   --portrait-opacity: .2;
   --portrait-wash-motion: none;
   --portrait-motion: none;
   --portrait-filter: saturate(1.08) contrast(1.025);
 }
-.profile-avatar-frame[data-frame-size='compact'][data-frame-effect='frost'] {
+.profile-avatar-frame[data-image-effect='frost'][data-frame-size='compact'] {
   --portrait-filter: saturate(.86) brightness(1.04);
 }
-.profile-avatar-frame[data-frame-size='compact'][data-frame-effect='solar'] {
+.profile-avatar-frame[data-image-effect='solar'][data-frame-size='compact'] {
   --portrait-filter: sepia(.12) saturate(1.1);
 }
 
@@ -219,7 +227,7 @@
 [data-preview-visible='false'] .profile-frame-image::after { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
-  .profile-avatar-frame .profile-frame-picture,
-  .profile-avatar-frame .profile-frame-image::before,
-  .profile-avatar-frame .profile-frame-image::after { animation: none !important; }
+  .profile-avatar-frame[data-image-effect] .profile-frame-picture,
+  .profile-avatar-frame[data-image-effect] .profile-frame-image::before,
+  .profile-avatar-frame[data-image-effect] .profile-frame-image::after { animation: none !important; }
 }
