@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Coins, Layers3, ShoppingBag, Trophy, X } from 'lucide-react';
+import { Check, Coins, Layers3, ShoppingBag, Trophy, WandSparkles, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
@@ -16,6 +16,24 @@ import { Placeholder, PlaceholderGroup } from '../components/Placeholder';
 const numberFormat = new Intl.NumberFormat('es-ES');
 const gridClass = 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-3 min-[1150px]:grid-cols-6';
 const cardClass = 'flex min-w-0 flex-col items-center rounded-xl border border-gray-200 bg-white p-3 text-center dark:border-transparent dark:bg-dark-surface';
+const IMAGE_EFFECT_LABELS = {
+  pulse: 'Pulso de color',
+  orbit: 'Reflejo orbital',
+  flame: 'Resplandor de fuego',
+  frost: 'Escarcha',
+  galaxy: 'Polvo estelar',
+  solar: 'Luz dorada',
+  lightning: 'Destello eléctrico',
+  prism: 'Reflejo iridiscente',
+  aurora: 'Aurora de color',
+  blossom: 'Pétalos de luz',
+  vortex: 'Vórtice',
+  eclipse: 'Luz y sombra',
+  runes: 'Runas luminosas',
+  phoenix: 'Llama ascendente',
+  constellation: 'Estrellas',
+  glitch: 'Distorsión digital'
+};
 
 function RarityBadge({ rarity }) {
   return <span className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold', rarity.badge)}>
@@ -45,6 +63,10 @@ function FrameCard({ frame, user, balance, equipped, pending, onRedeem, onEquip 
       <h4 className="text-sm font-bold leading-tight text-gray-900 dark:text-white">{frame.title}</h4>
       <p className="mb-3 mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{frame.description}</p>
       <div className="mt-auto flex w-full flex-col items-center gap-2">
+        <span className="flex items-center justify-center gap-1 text-[11px] font-medium text-gray-500 dark:text-gray-400"
+          title="Efecto de imagen" aria-label={`Efecto de imagen ${IMAGE_EFFECT_LABELS[frame.effect] ?? 'Reflejo de color'}`}>
+          <WandSparkles size={13} className="shrink-0 text-primary-500" aria-hidden="true" /> {IMAGE_EFFECT_LABELS[frame.effect] ?? 'Reflejo de color'}
+        </span>
         <span className={clsx('flex items-center gap-1.5 text-xs font-semibold', frame.owned ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400')}>
           {frame.owned ? <><Check size={14} /> Adquirido</> : <><Coins size={15} /> {numberFormat.format(frame.price)} puntos</>}
         </span>
@@ -75,6 +97,7 @@ function ShopSkeleton({ selectedRarity }) {
           <Placeholder className="mb-2 h-4 w-3/4 rounded" />
           <Placeholder className="mb-1 h-3 w-full rounded" />
           <Placeholder className="mb-3 h-3 w-2/3 rounded" />
+          <Placeholder className="mb-2 h-3 w-20 rounded" />
           <Placeholder className="mb-2 h-4 w-16 rounded" />
           <Placeholder className="h-9 w-full rounded-lg" />
         </div>)}

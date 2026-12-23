@@ -5,6 +5,7 @@ import { ICON_MAP } from '../utils/avatarIcons';
 import PlaceholderImage from './PlaceholderImage';
 import useAvatarFrame from '../hooks/useAvatarFrame';
 import './profile-frames.css';
+import './profile-image-effects.css';
 
 const AvatarContent = ({ avatar, name }) => {
   // --- CASO 1: NO HAY AVATAR (Null/Empty) ---
@@ -78,7 +79,9 @@ const AvatarRenderer = ({ avatar, name, userId, lookupName, frame, initialFrame,
         <span className="profile-frame-particles" />
       </span>}
       <span className={clsx('profile-frame-image relative z-[1] block h-full w-full overflow-hidden rounded-full', size === 'large' && 'shadow-lg')}>
-        <AvatarContent avatar={avatar} name={name} />
+        <span className="profile-frame-picture block h-full w-full">
+          <AvatarContent avatar={avatar} name={name} />
+        </span>
       </span>
     </span>
   );
