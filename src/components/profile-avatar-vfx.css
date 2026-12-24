@@ -92,6 +92,13 @@
   -webkit-mask-image: radial-gradient(farthest-side, transparent 88%, #000 92%);
 }
 .profile-avatar-frame[data-frame-size='compact'] .profile-portrait-vfx { opacity: calc(.28 * var(--frame-vfx-intensity, 1)); }
+.profile-avatar-frame:is([data-image-effect='aurora'], [data-image-effect='prism'], [data-image-effect='motion-depth']) .profile-portrait-vfx {
+  opacity: calc(.32 * var(--frame-vfx-intensity, 1));
+  mask-image: radial-gradient(farthest-side, transparent 46%, #000 86%);
+}
+.profile-avatar-frame:is([data-image-effect='aurora'], [data-image-effect='prism'], [data-image-effect='motion-depth'])[data-frame-size='compact'] .profile-portrait-vfx {
+  opacity: calc(.16 * var(--frame-vfx-intensity, 1));
+}
 
 /* Each row contains twelve frames. Step across the row, then switch to the
    next row in one step so no adjacent tiles can appear in the avatar. */

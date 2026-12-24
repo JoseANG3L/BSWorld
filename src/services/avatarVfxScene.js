@@ -139,6 +139,30 @@ const trajectories = {
   splash: (seed, p) => ({ angle: seed.angle + .45 * p, spread: .45 + .55 * Math.sin(p * Math.PI), rotation: seed.angle + .4 * p }),
 };
 
+// Effects crossing a portrait follow directed paths, while border effects stay on the ring.
+const portraitTrajectories = {
+  rise: (seed, p) => ({
+    x: (seed.offset - .5) * 1.5 + .14 * Math.sin(p * TAU + seed.angle),
+    y: 1 - 2 * p,
+    rotation: -Math.PI / 2,
+  }),
+  snow: (seed, p) => ({
+    x: (seed.offset - .5) * 1.6 + .12 * Math.sin(p * TAU + seed.angle),
+    y: -1 + 2 * p,
+    rotation: seed.angle + p,
+  }),
+  sweep: (seed, p) => ({
+    x: -1.05 + 2.1 * p,
+    y: (seed.offset - .5) * 1.5 - .65 * (p - .5),
+    rotation: -.3,
+  }),
+  wave: (seed, p) => ({
+    x: -1 + 2 * p,
+    y: (seed.offset - .5) * 1.25 + .23 * Math.sin(p * TAU + seed.angle),
+    rotation: .3 * Math.cos(p * TAU + seed.angle),
+  }),
+};
+
 function createParticles(container, preset, palette, variant, intensity) {
   const texture = getParticleTextures()[preset.texture];
   const particles = new ParticleContainer({
@@ -162,6 +186,7 @@ function createParticles(container, preset, palette, variant, intensity) {
     };
   });
   const trajectory = trajectories[preset.motion];
+  const portraitTrajectory = variant === 'portrait' ? portraitTrajectories[preset.motion] : null;
   const inner = variant === 'border' ? .72 : .08;
   const outer = .95;
 
@@ -169,12 +194,19 @@ function createParticles(container, preset, palette, variant, intensity) {
     for (const seed of seeds) {
       const { particle } = seed;
       const phase = fract(time / preset.duration * seed.speed + seed.phase);
-      const path = trajectory(seed, phase);
-      const radius = HALF * lerp(inner, outer, path.spread);
       const envelope = Math.sin(Math.PI * phase);
-      particle.x = HALF + Math.cos(path.angle) * radius;
-      particle.y = HALF + Math.sin(path.angle) * radius;
-      particle.rotation = path.rotation;
+      if (portraitTrajectory) {
+        const path = portraitTrajectory(seed, phase);
+        particle.x = HALF * (1 + path.x);
+        particle.y = HALF * (1 + path.y);
+        particle.rotation = path.rotation;
+      } else {
+        const path = trajectory(seed, phase);
+        const radius = HALF * lerp(inner, outer, path.spread);
+        particle.x = HALF + Math.cos(path.angle) * radius;
+        particle.y = HALF + Math.sin(path.angle) * radius;
+        particle.rotation = path.rotation;
+      }
       particle.alpha = .78 * envelope;
       particle.scaleX = seed.size * (.7 + .65 * envelope) * (preset.texture === 'streak' ? 1.6 : 1);
       particle.scaleY = seed.size * (.7 + .5 * envelope);

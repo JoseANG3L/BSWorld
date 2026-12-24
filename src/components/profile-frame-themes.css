@@ -1,0 +1,232 @@
+/* Themed frames concentrate motion at the perimeter and keep the centre visible. */
+.profile-avatar-frame[data-image-theme] {
+  --frame-gradient: var(--theme-ring, conic-gradient(var(--frame-primary), var(--frame-secondary), var(--frame-accent), var(--frame-primary)));
+  --frame-gradient-size: 100% 100%;
+  --frame-ring-motion: frame-breathe 5s ease-in-out infinite;
+  --frame-halo-motion: frame-glow 5.5s ease-in-out infinite;
+  --theme-trim: conic-gradient(from 35deg, transparent 0 19%, var(--frame-secondary) 22% 26%, transparent 29% 69%, var(--frame-accent) 72% 76%, transparent 79%);
+  --theme-trim-motion: theme-trim-sway 6s ease-in-out infinite;
+}
+
+.profile-avatar-frame[data-image-theme][data-image-effect] {
+  --portrait-opacity: .16;
+  --portrait-filter: none;
+  --portrait-motion: none;
+  --portrait-wash: linear-gradient(135deg, var(--frame-primary), transparent 40% 60%, var(--frame-secondary));
+  --portrait-wash-size: 170% 170%;
+  --portrait-wash-motion: portrait-wash 6s ease-in-out infinite;
+  --portrait-light: linear-gradient(125deg, transparent 30%, var(--frame-accent) 49%, transparent 69%);
+  --portrait-light-size: 190% 190%;
+  --portrait-light-motion: portrait-sweep 6s ease-in-out infinite;
+}
+
+.profile-avatar-frame[data-image-theme][data-frame-size='compact'] { --portrait-opacity: .08; }
+
+.profile-avatar-frame[data-image-theme] .profile-frame-picture { animation: none; filter: none; }
+.profile-avatar-frame[data-image-theme] .profile-frame-particles,
+.profile-avatar-frame[data-image-theme] .profile-frame-detail { display: none; }
+.profile-avatar-frame[data-image-theme] .profile-frame-image::before,
+.profile-avatar-frame[data-image-theme] .profile-frame-image::after {
+  mask-image: radial-gradient(farthest-side, transparent 65%, #000 88%);
+}
+
+.profile-frame-theme {
+  --theme-edge: 1%;
+  --theme-diagonal: 15%;
+  --theme-size: 25%;
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.profile-frame-theme::before {
+  content: '';
+  position: absolute;
+  inset: -9%;
+  border-radius: 50%;
+  background: var(--theme-trim);
+  mask-image: radial-gradient(farthest-side, transparent 82%, #000 85% 92%, transparent 96%);
+  opacity: .85;
+  animation: var(--theme-trim-motion);
+}
+
+.profile-theme-ornament {
+  position: absolute;
+  top: var(--theme-y, 50%);
+  left: var(--theme-x, 50%);
+  display: grid;
+  place-items: center;
+  width: var(--theme-size);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  color: var(--theme-ink, var(--frame-accent));
+}
+
+.profile-theme-ornament svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: color-mix(in srgb, var(--frame-primary) 75%, #111827);
+  stroke: currentColor;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / .8)) drop-shadow(0 0 3px var(--frame-secondary));
+  animation: theme-glow 4s ease-in-out infinite;
+}
+
+.profile-theme-ornament:nth-child(2) svg { animation-delay: -1.3s; }
+.profile-theme-ornament:nth-child(3) svg { animation-delay: -2.2s; }
+.profile-theme-ornament:nth-child(4) svg { animation-delay: -.8s; }
+.profile-theme-ornament[data-position='top'] { --theme-y: var(--theme-edge); }
+.profile-theme-ornament[data-position='bottom'] { --theme-y: calc(100% - var(--theme-edge)); }
+.profile-theme-ornament[data-position='left'] { --theme-x: var(--theme-edge); }
+.profile-theme-ornament[data-position='right'] { --theme-x: calc(100% - var(--theme-edge)); }
+.profile-theme-ornament[data-position='upper-left'] { --theme-y: var(--theme-diagonal); --theme-x: var(--theme-diagonal); }
+.profile-theme-ornament[data-position='upper-right'] { --theme-y: var(--theme-diagonal); --theme-x: calc(100% - var(--theme-diagonal)); }
+.profile-theme-ornament[data-position='lower-left'] { --theme-y: calc(100% - var(--theme-diagonal)); --theme-x: var(--theme-diagonal); }
+.profile-theme-ornament[data-position='lower-right'] { --theme-y: calc(100% - var(--theme-diagonal)); --theme-x: calc(100% - var(--theme-diagonal)); }
+
+.profile-theme-ornament[data-motion='sway'] svg { animation-name: theme-sway; }
+.profile-theme-ornament[data-motion='twinkle'] svg { animation-name: theme-twinkle; animation-duration: 3.5s; }
+.profile-theme-ornament[data-motion='turn'] svg { animation-name: theme-turn; animation-duration: 6s; }
+.profile-theme-ornament[data-motion='float'] svg { animation-name: theme-float; animation-duration: 4.7s; }
+.profile-theme-ornament[data-motion='rise'] svg { animation-name: theme-rise; animation-duration: 4.2s; }
+.profile-theme-ornament[data-motion='fall'] svg { animation-name: theme-fall; animation-duration: 5s; }
+.profile-theme-ornament[data-motion='signal'] svg { animation-name: theme-signal; animation-duration: 3.8s; }
+.profile-theme-ornament[data-motion='beat'] svg { animation-name: theme-beat; animation-duration: 2.8s; }
+
+/* Aurora, prism and portal preserve the original image completely. */
+.profile-avatar-frame:is([data-image-theme='theme-aurora'], [data-image-theme='theme-prism'], [data-image-theme='theme-quantum']) .profile-frame-image::before,
+.profile-avatar-frame:is([data-image-theme='theme-aurora'], [data-image-theme='theme-prism'], [data-image-theme='theme-quantum']) .profile-frame-image::after { content: none; }
+.profile-avatar-frame[data-image-theme='theme-aurora'] {
+  --theme-ring: linear-gradient(115deg, var(--frame-primary), var(--frame-secondary) 35%, var(--frame-accent) 55%, var(--frame-primary));
+  --frame-gradient-size: 220% 220%;
+  --frame-ring-motion: frame-color-flow 7s ease-in-out infinite;
+  --theme-trim: conic-gradient(from 30deg, transparent 0 10%, var(--frame-secondary) 19%, var(--frame-accent) 25%, transparent 36% 59%, var(--frame-primary) 68%, var(--frame-secondary) 76%, transparent 86%);
+  --theme-trim-motion: theme-trim-sway 7s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-prism'] {
+  --theme-ring: repeating-conic-gradient(from 18deg, #f43f5e 0deg, #facc15 20deg, #22d3ee 40deg, #a78bfa 60deg, #f43f5e 80deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 22deg, var(--frame-accent) 23deg 29deg, transparent 30deg 45deg);
+  --theme-trim-motion: theme-trim-glint 5.2s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-quantum'] {
+  --theme-ring: repeating-conic-gradient(from -18deg, var(--frame-primary) 0deg 27deg, var(--frame-secondary) 28deg 33deg, var(--frame-accent) 34deg 37deg, var(--frame-primary) 38deg 45deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 20deg, var(--frame-secondary) 22deg 28deg, transparent 30deg 42deg);
+  --theme-trim-motion: theme-trim-turn 12s linear infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-arcane'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 22deg, var(--frame-secondary) 23deg 30deg, var(--frame-accent) 31deg 34deg, var(--frame-primary) 35deg 45deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 34deg, var(--frame-accent) 35deg 41deg, transparent 42deg 60deg);
+}
+.profile-avatar-frame[data-image-theme='theme-cosmic'] {
+  --theme-ring: linear-gradient(160deg, var(--frame-accent), var(--frame-secondary) 35%, var(--frame-primary) 65%, var(--frame-secondary));
+  --frame-gradient-size: 160% 160%;
+  --frame-ring-motion: frame-color-flow 6s ease-in-out infinite;
+  --theme-trim: conic-gradient(transparent 0 15%, var(--frame-accent) 20%, transparent 25% 44%, var(--frame-secondary) 52%, transparent 59% 83%, var(--frame-accent) 88%, transparent 92%);
+}
+.profile-avatar-frame[data-image-theme='theme-seraph'] {
+  --theme-ring: linear-gradient(0deg, var(--frame-primary), var(--frame-secondary) 30%, var(--frame-accent) 62%, var(--frame-secondary));
+  --theme-trim: conic-gradient(transparent 0 15%, var(--frame-accent) 23% 28%, transparent 35% 65%, var(--frame-accent) 72% 77%, transparent 85%);
+  --theme-trim-motion: theme-trim-glint 5s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-circuit'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 20deg, var(--frame-secondary) 20deg 35deg, var(--frame-accent) 35deg 38deg, var(--frame-primary) 38deg 45deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 28deg, var(--frame-secondary) 29deg 34deg, transparent 35deg 45deg);
+  --theme-trim-motion: theme-trim-glint 3.8s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-winter'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg, var(--frame-accent) 10deg, var(--frame-secondary) 25deg, var(--frame-primary) 45deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 38deg, var(--frame-accent) 39deg 44deg, transparent 45deg 60deg);
+}
+.profile-avatar-frame[data-image-theme='theme-time'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 24deg, var(--frame-accent) 25deg 27deg, var(--frame-secondary) 29deg 31deg, var(--frame-primary) 32deg 45deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 25deg, var(--frame-accent) 26deg 29deg, transparent 30deg 45deg);
+  --theme-trim-motion: theme-trim-turn 18s linear infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-ocean'] {
+  --theme-ring: linear-gradient(0deg, var(--frame-primary), var(--frame-secondary), var(--frame-accent) 68%, var(--frame-primary));
+  --frame-gradient-size: 100% 180%;
+  --frame-ring-motion: frame-color-flow 5.5s ease-in-out infinite;
+  --theme-trim: conic-gradient(transparent 0 29%, var(--frame-accent) 35%, var(--frame-secondary) 50%, var(--frame-accent) 65%, transparent 71%);
+}
+.profile-avatar-frame[data-image-theme='theme-arcade'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 16deg, var(--frame-secondary) 16deg 32deg, var(--frame-accent) 32deg 40deg, var(--frame-primary) 40deg 45deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 17deg, var(--frame-accent) 18deg 29deg, transparent 30deg 45deg);
+  --theme-trim-motion: theme-trim-glint 3.6s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-autumn'] {
+  --theme-ring: linear-gradient(135deg, var(--frame-primary), var(--frame-secondary) 40%, var(--frame-accent), var(--frame-primary));
+  --frame-gradient-size: 160% 160%;
+  --frame-ring-motion: frame-color-flow 7s ease-in-out infinite;
+  --theme-trim: conic-gradient(transparent 0 16%, var(--frame-accent) 23%, transparent 32% 54%, var(--frame-secondary) 64%, transparent 72% 82%, var(--frame-primary) 89%, transparent 96%);
+}
+.profile-avatar-frame[data-image-theme='theme-pirate'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 8deg, var(--frame-secondary) 9deg 16deg, var(--frame-accent) 17deg 20deg, var(--frame-primary) 21deg 30deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 40deg, var(--frame-secondary) 41deg 47deg, transparent 48deg 60deg);
+  --theme-trim-motion: theme-trim-sway 8s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-cinema'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 16deg, var(--frame-accent) 16deg 20deg, var(--frame-primary) 20deg 30deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 15deg, var(--frame-accent) 16deg 18deg, transparent 19deg 30deg);
+  --theme-trim-motion: theme-trim-glint 5.8s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-cinema'] .profile-frame-picture { animation: theme-cinema-grade 5.8s ease-in-out infinite; }
+.profile-avatar-frame[data-image-theme='theme-medieval'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 25deg, var(--frame-secondary) 27deg 35deg, var(--frame-accent) 36deg 39deg, var(--frame-primary) 40deg 45deg);
+  --theme-trim: conic-gradient(from 45deg, var(--frame-secondary), transparent 13% 38%, var(--frame-accent) 45% 55%, transparent 62% 87%, var(--frame-secondary));
+  --theme-trim-motion: theme-trim-glint 5s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-halloween'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 30deg, var(--frame-secondary) 32deg 42deg, var(--frame-primary) 45deg 60deg);
+  --theme-trim: conic-gradient(transparent 0 14%, var(--frame-secondary) 25%, transparent 36% 64%, var(--frame-accent) 75%, transparent 86%);
+}
+.profile-avatar-frame[data-image-theme='theme-music'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 22deg, var(--frame-secondary) 23deg 40deg, var(--frame-accent) 41deg 45deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 15deg, var(--frame-secondary) 17deg 27deg, transparent 29deg 45deg);
+  --theme-trim-motion: theme-trim-beat 2.8s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-theme='theme-christmas'] {
+  --theme-ring: repeating-conic-gradient(var(--frame-primary) 0deg 38deg, var(--frame-accent) 39deg 44deg, var(--frame-secondary) 45deg 83deg, var(--frame-accent) 84deg 90deg);
+  --theme-trim: repeating-conic-gradient(transparent 0deg 36deg, var(--frame-accent) 37deg 43deg, transparent 44deg 60deg);
+  --theme-trim-motion: theme-trim-glint 4.4s ease-in-out infinite;
+}
+
+.profile-avatar-frame[data-image-theme][data-frame-size='compact'] .profile-frame-theme {
+  --theme-edge: 14%;
+  --theme-diagonal: 23%;
+  --theme-size: 26%;
+}
+.profile-avatar-frame[data-image-theme][data-frame-size='compact'] .profile-frame-theme::before {
+  inset: 0;
+  mask-image: radial-gradient(farthest-side, transparent 89%, #000 91%);
+}
+.profile-avatar-frame[data-image-theme][data-frame-size='compact'] .profile-theme-ornament svg {
+  filter: drop-shadow(0 0 .5px rgb(0 0 0 / .9));
+}
+.profile-avatar-frame[data-image-theme='theme-cinema'][data-frame-size='compact'] .profile-frame-picture { animation-name: theme-cinema-grade-compact; }
+
+@keyframes theme-glow { 0%, 100% { opacity: .83; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes theme-sway { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(11deg); } }
+@keyframes theme-twinkle { 0%, 100% { opacity: .78; transform: scale(.84); } 55% { opacity: 1; transform: scale(1.12); } }
+@keyframes theme-turn { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(24deg); } }
+@keyframes theme-float { 0%, 100% { transform: translateY(6%); } 50% { transform: translateY(-12%); } }
+@keyframes theme-rise { 0%, 100% { transform: translateY(9%) scale(.95); opacity: .82; } 50% { transform: translateY(-9%) scale(1.08); opacity: 1; } }
+@keyframes theme-fall { 0%, 100% { transform: translate(5%, -8%) rotate(-14deg); } 50% { transform: translate(-5%, 11%) rotate(12deg); } }
+@keyframes theme-signal { 0%, 100% { opacity: .73; } 40%, 65% { opacity: 1; } }
+@keyframes theme-beat { 0%, 100% { transform: scale(.96); } 42% { transform: scale(1.09); } 63% { transform: scale(1); } }
+@keyframes theme-trim-sway { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@keyframes theme-trim-turn { to { transform: rotate(360deg); } }
+@keyframes theme-trim-glint { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
+@keyframes theme-trim-beat { 0%, 100% { opacity: .58; } 45% { opacity: 1; } }
+@keyframes theme-cinema-grade { 0%, 100% { filter: grayscale(.38) contrast(1.05); } 50% { filter: grayscale(.04) contrast(1.02); } }
+@keyframes theme-cinema-grade-compact { 0%, 100% { filter: grayscale(.18) contrast(1.02); } 50% { filter: grayscale(0) contrast(1); } }
+
+.profile-avatar-frame[data-frame-visible='false'] .profile-frame-theme::before,
+.profile-avatar-frame[data-frame-visible='false'] .profile-theme-ornament svg,
+.profile-avatar-frame[data-frame-visible='false'] .profile-frame-picture { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-frame-theme::before,
+  .profile-theme-ornament svg { animation: none !important; }
+}

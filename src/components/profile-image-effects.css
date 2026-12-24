@@ -199,16 +199,102 @@
 .profile-avatar-frame[data-image-effect='solar'][data-frame-size='compact'] {
   --portrait-filter: sepia(.12) saturate(1.1);
 }
+.profile-avatar-frame:is([data-image-effect='aurora'], [data-image-effect='prism'])[data-frame-rarity] {
+  --portrait-opacity: .22;
+  --portrait-filter: saturate(1.08) contrast(1.02);
+  --portrait-base-zoom: 1.035;
+  --portrait-zoom: 1.09;
+  --portrait-slide: 2%;
+  --portrait-turn: 4deg;
+  --portrait-hue: 15deg;
+}
+.profile-avatar-frame:is([data-image-effect='aurora'], [data-image-effect='prism'])[data-frame-size='compact'] {
+  --portrait-opacity: .09;
+  --portrait-base-zoom: 1.02;
+  --portrait-zoom: 1.045;
+  --portrait-slide: .5%;
+  --portrait-turn: 1.5deg;
+  --portrait-hue: 5deg;
+}
 
 /* Motion controls the same picture element directly for its dedicated presets. */
 .profile-avatar-frame[data-image-effect][data-image-engine='motion'] {
   --portrait-filter: none;
-  --portrait-opacity: .21;
-  --portrait-wash: radial-gradient(ellipse at 80% 15%, var(--frame-secondary), transparent 72%);
-  --portrait-wash-motion: none;
+  --portrait-opacity: .25;
+  --portrait-wash: radial-gradient(ellipse at 80% 15%, var(--frame-secondary), transparent 72%),
+    radial-gradient(ellipse at 15% 90%, var(--frame-primary), transparent 64%);
+  --portrait-wash-motion: portrait-wash 5.5s ease-in-out infinite;
   --portrait-motion: none;
 }
-.profile-avatar-frame[data-image-effect][data-image-engine='motion'][data-frame-size='compact'] { --portrait-opacity: .14; }
+.profile-avatar-frame[data-image-engine='motion'][data-frame-rarity='legendary'] { --portrait-opacity: .3; }
+.profile-avatar-frame[data-image-engine='motion'][data-frame-rarity='mythic'] { --portrait-opacity: .35; }
+.profile-avatar-frame[data-image-engine='motion'][data-frame-size='compact'] { --portrait-opacity: .13; }
+.profile-avatar-frame[data-image-engine='motion'][data-frame-rarity='legendary'][data-frame-size='compact'] { --portrait-opacity: .16; }
+.profile-avatar-frame[data-image-engine='motion'][data-frame-rarity='mythic'][data-frame-size='compact'] { --portrait-opacity: .19; }
+
+/* Distinct lighting and surface effects support the original picture movements. */
+.profile-avatar-frame[data-image-engine='motion'][data-image-effect='motion-breathe'] {
+  --portrait-wash: radial-gradient(circle, transparent 32%, var(--frame-secondary) 82%, var(--frame-accent));
+  --portrait-light: radial-gradient(circle, transparent 52%, var(--frame-accent) 56%, transparent 61%);
+  --portrait-light-size: 100% 100%;
+  --portrait-light-motion: portrait-wavefront 3.2s ease-out infinite;
+  --portrait-fallback-motion: portrait-pulse 3.2s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-engine='motion'][data-image-effect='motion-float'] {
+  --portrait-wash: radial-gradient(ellipse at 20% 88%, var(--frame-secondary), transparent 56%), radial-gradient(ellipse at 86% 10%, var(--frame-accent), transparent 54%);
+  --portrait-light: radial-gradient(ellipse at 25% 75%, var(--frame-accent) 1%, transparent 4%), radial-gradient(ellipse at 75% 53%, var(--frame-accent) 1%, transparent 3%);
+  --portrait-light-size: 100% 140%;
+  --portrait-light-motion: portrait-rise 4.5s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-engine='motion'][data-image-effect='motion-tilt'] {
+  --portrait-light: linear-gradient(135deg, transparent 35%, var(--frame-accent) 48%, transparent 55%, var(--frame-secondary) 64%, transparent 70%);
+  --portrait-fallback-motion: portrait-sway 3.8s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-engine='motion'][data-image-effect='motion-chroma'] {
+  --portrait-wash: linear-gradient(135deg, var(--frame-primary), transparent 32%, var(--frame-accent) 50%, transparent 66%, var(--frame-secondary));
+  --portrait-wash-size: 220% 220%;
+  --portrait-wash-motion: portrait-wash 4.8s ease-in-out infinite;
+  --portrait-fallback-motion: portrait-chroma 4.8s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-engine='motion'][data-image-effect='motion-gel'] {
+  --portrait-wash: radial-gradient(ellipse at 12% 28%, var(--frame-secondary), transparent 53%), radial-gradient(ellipse at 81% 85%, var(--frame-primary), transparent 62%);
+  --portrait-light: radial-gradient(ellipse at 60% 40%, transparent 27%, var(--frame-accent) 32%, transparent 39% 70%, var(--frame-secondary) 80%, transparent 88%);
+  --portrait-light-size: 140% 140%;
+  --portrait-light-motion: portrait-caustics 3.1s ease-in-out infinite;
+  --portrait-fallback-motion: portrait-heat 3.1s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-engine='motion'][data-image-effect='motion-focus'] {
+  --portrait-wash: radial-gradient(ellipse, transparent 24%, var(--frame-primary) 92%);
+  --portrait-light: linear-gradient(125deg, transparent 42%, var(--frame-accent) 48%, transparent 55%);
+  --portrait-fallback-motion: portrait-focus 4.3s ease-in-out infinite;
+}
+.profile-avatar-frame[data-image-engine='motion'][data-image-effect='motion-depth'] {
+  --portrait-wash: radial-gradient(ellipse at 8% 40%, var(--frame-primary), transparent 58%), radial-gradient(ellipse at 90% 65%, var(--frame-accent), transparent 60%);
+  --portrait-light: radial-gradient(ellipse, transparent 43%, var(--frame-secondary) 50%, transparent 56% 68%, var(--frame-accent) 73%, transparent 80%);
+  --portrait-light-size: 135% 135%;
+  --portrait-light-motion: portrait-wavefront 4.7s ease-out infinite;
+  --portrait-fallback-motion: portrait-vortex 4.7s ease-in-out infinite;
+  --portrait-opacity: .17;
+}
+.profile-avatar-frame[data-image-engine='motion'][data-image-effect='motion-depth'][data-frame-size='compact'] {
+  --portrait-opacity: .08;
+}
+
+.profile-avatar-frame[data-image-engine='motion'][data-image-motion-fallback] { --portrait-filter: saturate(1.06) contrast(1.02); }
+.profile-avatar-frame[data-image-motion-fallback] .profile-frame-picture {
+  animation: var(--portrait-fallback-motion, portrait-drift 5s ease-in-out infinite);
+}
+
+@keyframes portrait-caustics {
+  0%, 100% { background-position: 5% 25%; }
+  35% { background-position: 85% 15%; }
+  70% { background-position: 65% 90%; }
+}
+@keyframes portrait-wavefront {
+  0%, 20% { transform: scale(.42); opacity: 0; }
+  42% { opacity: var(--portrait-opacity); }
+  76%, 100% { transform: scale(1.48); opacity: 0; }
+}
 
 @keyframes portrait-wash {
   0%, 100% { background-position: 0 30%; }

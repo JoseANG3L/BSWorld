@@ -52,13 +52,19 @@ export default function useAvatarImageMotion(effect, size, hasFrame) {
           ease: 'easeInOut',
           repeat: Infinity
         });
-      }).catch(error => console.warn('No se pudo animar la imagen del avatar:', error))
+        delete avatar.dataset.imageMotionFallback;
+      }).catch(error => {
+        if (disposed) return;
+        avatar.dataset.imageMotionFallback = '';
+        console.warn('No se pudo animar la imagen del avatar:', error);
+      })
         .finally(() => { loading = false; });
     });
     return () => {
       disposed = true;
       unobserve();
       animation?.cancel();
+      delete avatar.dataset.imageMotionFallback;
     };
   }, [effect, size, hasFrame]);
 

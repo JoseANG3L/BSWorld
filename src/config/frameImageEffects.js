@@ -1,3 +1,13 @@
+import { Circle, Palette, Sparkles, WandSparkles } from 'lucide-react';
+import { FRAME_IMAGE_THEMES, FRAME_THEME_UPDATES, LEGACY_IMAGE_THEMES } from './frameThemes.js';
+
+export const FRAME_EFFECT_OPTIONS = [
+  { id: 'static', label: 'Marco estático', icon: Circle },
+  { id: 'border', label: 'Borde animado', icon: Sparkles },
+  { id: 'image', label: 'Imagen animada', icon: WandSparkles, iconClassName: 'text-primary-600 dark:text-primary-400' },
+  { id: 'theme', label: 'Temáticos', icon: Palette, iconClassName: 'text-amber-600 dark:text-amber-400' },
+];
+
 export const IMAGE_EFFECT_LABELS = {
   pulse: 'Pulso de color',
   orbit: 'Reflejo orbital',
@@ -22,7 +32,7 @@ export const IMAGE_EFFECT_LABELS = {
   'motion-gel': 'Elasticidad',
   'motion-focus': 'Enfoque dinámico',
   'motion-depth': 'Paralaje 3D',
-  'motion-phase': 'Fase espectral'
+  ...Object.fromEntries(Object.entries(FRAME_IMAGE_THEMES).map(([id, theme]) => [id, theme.label]))
 };
 
 export const MOTION_IMAGE_EFFECTS = {
@@ -76,28 +86,22 @@ export const MOTION_IMAGE_EFFECTS = {
   },
   'motion-depth': {
     duration: 4.7,
-    full: { transform: ['perspective(240px) rotateY(-22deg) rotateX(10deg) scale(1.27)', 'perspective(240px) rotateY(0deg) rotateX(-6deg) scale(1.2)', 'perspective(240px) rotateY(22deg) rotateX(10deg) scale(1.27)', 'perspective(240px) rotateY(-22deg) rotateX(10deg) scale(1.27)'] },
-    compact: { transform: ['perspective(110px) rotateY(-8deg) rotateX(3deg) scale(1.08)', 'perspective(110px) rotateY(0deg) rotateX(-2deg) scale(1.06)', 'perspective(110px) rotateY(8deg) rotateX(3deg) scale(1.08)', 'perspective(110px) rotateY(-8deg) rotateX(3deg) scale(1.08)'] }
-  },
-  'motion-phase': {
-    duration: 4.5,
-    full: {
-      transform: ['scale(1.08) skewX(0deg)', 'scale(1.2) skewX(-9deg) rotate(-3deg)', 'scale(1.2) skewX(9deg) rotate(3deg)', 'scale(1.08) skewX(0deg)'],
-      filter: ['hue-rotate(0deg) saturate(1.15)', 'hue-rotate(65deg) saturate(1.5)', 'hue-rotate(-65deg) saturate(1.4)', 'hue-rotate(0deg) saturate(1.15)']
-    },
-    compact: {
-      transform: ['scale(1.02)', 'scale(1.07) skewX(-3deg)', 'scale(1.07) skewX(3deg)', 'scale(1.02)'],
-      filter: ['hue-rotate(0deg)', 'hue-rotate(38deg)', 'hue-rotate(-38deg)', 'hue-rotate(0deg)']
-    }
+    full: { transform: ['perspective(320px) rotateY(-7deg) rotateX(2deg) scale(1.08)', 'perspective(320px) rotateY(0deg) rotateX(-2deg) scale(1.04)', 'perspective(320px) rotateY(7deg) rotateX(2deg) scale(1.08)', 'perspective(320px) rotateY(-7deg) rotateX(2deg) scale(1.08)'] },
+    compact: { transform: ['perspective(160px) rotateY(-2deg) rotateX(1deg) scale(1.03)', 'perspective(160px) rotateY(0deg) rotateX(-1deg) scale(1.02)', 'perspective(160px) rotateY(2deg) rotateX(1deg) scale(1.03)', 'perspective(160px) rotateY(-2deg) rotateX(1deg) scale(1.03)'] }
   }
 };
 
 export function getFrameImageEffect(frame) {
-  return frame?.rarity && frame.rarity !== 'common' && frame.image_effect && Object.hasOwn(IMAGE_EFFECT_LABELS, frame.image_effect)
-    ? frame.image_effect : null;
+  if (!frame?.rarity || frame.rarity === 'common') return null;
+  if (Object.hasOwn(FRAME_THEME_UPDATES, frame.id)) return FRAME_THEME_UPDATES[frame.id];
+  const effect = Object.hasOwn(LEGACY_IMAGE_THEMES, frame.image_effect)
+    ? LEGACY_IMAGE_THEMES[frame.image_effect] : frame.image_effect;
+  return effect && Object.hasOwn(IMAGE_EFFECT_LABELS, effect) ? effect : null;
 }
 
 export function getFrameEffectType(frame) {
   if (!frame?.rarity || frame.rarity === 'common') return 'static';
-  return getFrameImageEffect(frame) ? 'image' : 'border';
+  const effect = getFrameImageEffect(frame);
+  if (effect && Object.hasOwn(FRAME_IMAGE_THEMES, effect)) return 'theme';
+  return effect ? 'image' : 'border';
 }

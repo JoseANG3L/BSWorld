@@ -52,5 +52,4 @@ export const PORTRAIT_VFX = {
   'motion-gel': 'water',
   'motion-focus': 'snow',
   'motion-depth': 'portal',
-  'motion-phase': 'energy',
 };
