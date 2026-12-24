@@ -8,6 +8,8 @@ import { supabase } from '../services/supabaseClient';
 import { fetchUserProfile } from '../services/authProfile';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
+import { useContentImageDraft } from '../hooks/useContentImageDraft';
+import { isContentImageLink } from '../services/contentImages';
 import SimpleEditor from "../components/SimpleEditor";
 import AvatarRenderer from '../components/AvatarRenderer';
 import CreatorsInput from '../components/CreatorsInput';
@@ -39,6 +41,7 @@ const SUBMISSION_ERROR_REASONS = {
 };
 
 function getSubmissionError(error, phase) {
+  if (phase === 'images') return { message: `${error.message} Tus datos siguen en el formulario.` };
   const code = typeof error?.code === 'string' && /^[a-z0-9_]+$/i.test(error.code) ? error.code : '';
   const status = Number(error?.status);
   const reference = [code && `Código ${code}`, status >= 400 && status <= 599 && `HTTP ${status}`].filter(Boolean).join(' · ');
@@ -61,6 +64,8 @@ function getSubmissionError(error, phase) {
 const SubirMod = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const imageDraft = useContentImageDraft();
+  const clearImageDraft = imageDraft.clear;
   
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
@@ -94,26 +99,17 @@ const SubirMod = ({ isOpen, onClose }) => {
 
   const [hasChanges, setHasChanges] = useState(false);
   const [selectedCreators, setSelectedCreators] = useState([]);
-  const [imagenUrlError, setImagenUrlError] = useState(false);
-
-  const isValidUrl = (url) => {
-    if (!url) return true; // URLs vacías son válidas (opcional)
-    try {
-      const urlObj = new URL(url);
-      return urlObj.protocol === 'http:' || urlObj.protocol === 'https:';
-    } catch {
-      return false;
-    }
-  };
+  const validCover = imageDraft.files.has(formData.imagen) || isContentImageLink(formData.imagen);
 
   const canNavigateToStep = (targetStep) => {
     if (targetStep > 0 && !formData.titulo.trim()) return false;
     if (targetStep > 2 && selectedCreators.length === 0) return false;
-    if (targetStep > 4 && !formData.imagen.trim()) return false;
+    if (targetStep > 4 && !validCover) return false;
     return true;
   };
 
   const handleStepClick = (index) => {
+    if (loading) return;
     if (index > 0 && !formData.titulo.trim()) {
       setErrors(prev => ({ ...prev, titulo: true }));
       return;
@@ -122,7 +118,7 @@ const SubirMod = ({ isOpen, onClose }) => {
       setErrors(prev => ({ ...prev, creadores: true }));
       return;
     }
-    if (index > 4 && !formData.imagen.trim()) {
+    if (index > 4 && !validCover) {
       setErrors(prev => ({ ...prev, imagen: true }));
       return;
     }
@@ -148,6 +144,7 @@ const SubirMod = ({ isOpen, onClose }) => {
     } else {
       document.body.style.overflow = 'unset';
       document.documentElement.style.overflow = 'unset';
+      clearImageDraft();
       setCurrentStep(0);
       setFormData({
         titulo: '',
@@ -169,7 +166,7 @@ const SubirMod = ({ isOpen, onClose }) => {
       document.body.style.overflow = 'unset';
       document.documentElement.style.overflow = 'unset';
     };
-  }, [isOpen, user?.id, user?.uid]);
+  }, [isOpen, user?.id, user?.uid, clearImageDraft]);
 
   useEffect(() => {
     const hasData = formData.titulo || formData.descripcion || formData.imagen
@@ -197,10 +194,6 @@ const SubirMod = ({ isOpen, onClose }) => {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    
-    if (name === 'imagen') {
-      setImagenUrlError(!isValidUrl(value));
-    }
   };
 
   const handleDescriptionChange = (value) => setFormData(prev => ({ ...prev, descripcion: value }));
@@ -214,7 +207,7 @@ const SubirMod = ({ isOpen, onClose }) => {
       setErrors(prev => ({ ...prev, creadores: true }));
       return;
     }
-    if (currentStep === 4 && !formData.imagen.trim()) {
+    if (currentStep === 4 && !validCover) {
       setErrors(prev => ({ ...prev, imagen: true }));
       return;
     }
@@ -232,11 +225,11 @@ const SubirMod = ({ isOpen, onClose }) => {
     const isDraft = action === 'draft';
     const errorTitle = isDraft ? 'No se pudo guardar el borrador' : 'No se pudo publicar el mod';
     const hasTituloError = !formData.titulo.trim();
-    const hasImagenError = !formData.imagen.trim();
+    const hasImagenError = !validCover;
     const hasCreadoresError = selectedCreators.length === 0;
 
     if (hasTituloError || hasImagenError || hasCreadoresError) {
-      const missingFields = [hasTituloError && 'nombre del mod', hasCreadoresError && 'al menos un creador', hasImagenError && 'imagen principal'].filter(Boolean);
+      const missingFields = [hasTituloError && 'nombre del mod', hasCreadoresError && 'al menos un creador', hasImagenError && 'un archivo o enlace válido para la portada'].filter(Boolean);
       setErrors({ titulo: hasTituloError, imagen: hasImagenError, creadores: hasCreadoresError });
       setModal({ 
         isOpen: true, 
@@ -264,7 +257,6 @@ const SubirMod = ({ isOpen, onClose }) => {
         setModal({ isOpen: true, title: errorTitle, message: 'La cuenta ha cambiado desde que se guardó el mod. Abre un nuevo formulario para publicar con esta cuenta.' });
         return;
       }
-      phase = 'save';
       const finalEstado = isDraft ? 'borrador'
         : profile.role === 'admin' || formData.visibilidad === 'privado' ? 'aceptado' : 'revision';
 
@@ -272,12 +264,19 @@ const SubirMod = ({ isOpen, onClose }) => {
         .filter(d => d.url?.trim())
         .map(d => ({ id: d.id, label: (d.label ?? d.nombre ?? DEFAULT_DOWNLOAD_LABEL).trim() || DEFAULT_DOWNLOAD_LABEL, url: d.url.trim(), count: 0 }));
 
+      phase = 'images';
+      const [imagen, ...galeria] = await imageDraft.resolveForSave(
+        [formData.imagen, ...formData.galeria].map(url => url.trim()).filter(Boolean),
+        authenticatedUser.id,
+      );
+
+      phase = 'save';
       const payload = {
         titulo: formData.titulo,
         descripcion: formData.descripcion,
         tipo: formData.tipo,
-        imagen: formData.imagen,
-        galeria: formData.galeria.filter(url => url.trim() !== ''),
+        imagen,
+        galeria,
         redes: [], 
         creadores: selectedCreators.map(c => ({ nombre: c.nombre, uid: c.uid || null })),
         tags: [formData.tipo, ...formData.tags],
@@ -344,11 +343,11 @@ const SubirMod = ({ isOpen, onClose }) => {
           </div>
           
           <PublicationSteps steps={steps} currentStep={currentStep} onChange={handleStepClick}
-            canNavigate={canNavigateToStep} errors={errors} />
+            canNavigate={canNavigateToStep} errors={errors} disabled={loading} />
         </div>
 
         {/* CONTENIDO PRINCIPAL POR PASO */}
-        <div className="flex-1 min-h-0 p-2 md:p-4 overflow-y-auto custom-scrollbar bg-white dark:bg-dark-bg">
+        <div inert={loading} className="flex-1 min-h-0 p-2 md:p-4 overflow-y-auto custom-scrollbar bg-white dark:bg-dark-bg">
           
           {/* PASO 1: NOMBRE */}
           {currentStep === 0 && (
@@ -418,19 +417,21 @@ const SubirMod = ({ isOpen, onClose }) => {
             <div className="animate-fade-in-up" style={{ animationDuration: '200ms' }}>
               <div className="text-center md:text-left mb-3 md:mb-4">
                 <h2 className="text-2xl font-black text-gray-900 dark:text-white mb-1">Imagen Principal y Galería</h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Pega enlaces directos de tus capturas de pantalla o videos demostrativos.</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Elige imágenes de tu dispositivo o agrega enlaces a imágenes y videos.</p>
               </div>
 
               <div className="space-y-4">
                 <CoverImageInput
                   mainImage={formData.imagen}
-                  onMainImageChange={handleChange}
-                  mainImageError={errors.imagen || (imagenUrlError && formData.imagen)}
+                  onMainImageChange={imagen => setFormData(prev => ({ ...prev, imagen }))}
+                  mainImageError={errors.imagen}
+                  imageDraft={imageDraft}
                 />
                 <div className="border-t border-gray-100 pt-3 dark:border-transparent">
                   <SecondaryGalleryInput
                     gallery={formData.galeria}
                     onChange={(galeria) => setFormData(prev => ({ ...prev, galeria }))}
+                    imageDraft={imageDraft}
                   />
                 </div>
               </div>
@@ -482,28 +483,28 @@ const SubirMod = ({ isOpen, onClose }) => {
               </div>
 
               <PublicationSummary>
-                <PublicationSummaryRow label="Nombre" onChange={() => setCurrentStep(0)}>
+                <PublicationSummaryRow label="Nombre" disabled={loading} onChange={() => setCurrentStep(0)}>
                   <h3 className="text-base font-bold text-gray-900 dark:text-white">{formData.titulo || 'Sin nombre'}</h3>
                 </PublicationSummaryRow>
-                <PublicationSummaryRow label="Categoría" onChange={() => setCurrentStep(1)}>
+                <PublicationSummaryRow label="Categoría" disabled={loading} onChange={() => setCurrentStep(1)}>
                   <h3 className="text-sm font-bold capitalize text-gray-900 dark:text-white">{formData.tipo || 'Sin categoría'}</h3>
                 </PublicationSummaryRow>
-                <PublicationSummaryRow label="Creadores" onChange={() => setCurrentStep(2)}>
+                <PublicationSummaryRow label="Creadores" disabled={loading} onChange={() => setCurrentStep(2)}>
                   <p className="mt-0.5 text-sm font-semibold text-gray-800 dark:text-gray-200">
                     {selectedCreators.map(c => c.nombre).join(', ') || 'Sin creadores asignados'}
                   </p>
                 </PublicationSummaryRow>
-                <PublicationSummaryRow label="Multimedia" onChange={() => setCurrentStep(4)}>
+                <PublicationSummaryRow label="Multimedia" disabled={loading} onChange={() => setCurrentStep(4)}>
                   <p className="mt-0.5 text-sm font-semibold text-gray-800 dark:text-gray-200">
                     Portada: {formData.imagen ? 'Configurada' : 'Falta configurar'} • Galería: {formData.galeria.length} elementos
                   </p>
                 </PublicationSummaryRow>
-                <PublicationSummaryRow label="Descargas & Tags" changeLabel="Cambiar descargas y etiquetas" onChange={() => setCurrentStep(5)}>
+                <PublicationSummaryRow label="Descargas & Tags" disabled={loading} changeLabel="Cambiar descargas y etiquetas" onChange={() => setCurrentStep(5)}>
                   <p className="mt-0.5 text-sm font-semibold text-gray-800 dark:text-gray-200">
                     {formData.descargas.filter(d => d.url).length} enlaces directos • {formData.tags.length} etiquetas
                   </p>
                 </PublicationSummaryRow>
-                <PublicationSummaryRow label="Visibilidad" onChange={() => setCurrentStep(6)} last>
+                <PublicationSummaryRow label="Visibilidad" disabled={loading} onChange={() => setCurrentStep(6)} last>
                   <p className="mt-0.5 text-sm font-bold capitalize text-gray-800 dark:text-gray-200">{formData.visibilidad}</p>
                 </PublicationSummaryRow>
               </PublicationSummary>
@@ -513,11 +514,14 @@ const SubirMod = ({ isOpen, onClose }) => {
 
         {/* FOOTER FIJO CON NAVEGACIÓN Y BOTONES DE ACCIÓN */}
         <div className="flex-shrink-0 bg-white dark:bg-dark-bg border-t border-gray-200 dark:border-gray-800 px-4 py-3">
+          {imageDraft.uploading && (
+            <p role="status" className="mb-2 text-right text-xs font-medium text-gray-600 dark:text-gray-300">Subiendo imágenes…</p>
+          )}
           <div className="flex gap-3 justify-between items-center">
             <button 
               type="button" 
               onClick={handlePrevStep} 
-              disabled={currentStep === 0} 
+              disabled={loading || currentStep === 0}
               className="h-10 px-4 bg-white dark:bg-[#2a2d34] border border-gray-300 dark:border-transparent text-gray-700 dark:text-white rounded-xl text-sm font-bold flex items-center gap-1 shadow-sm disabled:opacity-30 disabled:cursor-not-allowed"
             >
               <ChevronLeft size={16} /> Anterior

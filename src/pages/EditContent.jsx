@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { canManageContent } from '../utils/contentPermissions';
 import { formatContentDate } from '../utils/contentDate';
 import { useToast } from '../hooks/useToast';
+import { useContentImageDraft } from '../hooks/useContentImageDraft';
+import { isContentImageLink } from '../services/contentImages';
 import { getDownloadCount } from '../utils/downloadCount';
 import { withDownloadId } from '../utils/downloadId';
 import { DOWNLOAD_LABELS, CUSTOM_DOWNLOAD_LABEL } from '../config/downloadLabels';
@@ -95,7 +97,7 @@ function sectionChanges(content, field, value) {
     case 'tags':
       return { tags: normalizeTags(content.tipo, value) };
     case 'galeria':
-      return { galeria: value.filter(url => url.trim()) };
+      return { galeria: value.map(url => url.trim()).filter(Boolean) };
     case 'descargas':
       return {
         descargas: value.filter(download => download.url.trim()).map(({ presetLabel: _presetLabel, ...download }) => ({
@@ -202,6 +204,7 @@ function EditContentSkeleton() {
 function ContentEditor({ id, user }) {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const imageDraft = useContentImageDraft();
   const userId = user?.id;
   const userRole = user?.role;
   const loadedRef = useRef(false);
@@ -269,6 +272,7 @@ function ContentEditor({ id, user }) {
 
   const closeEditor = () => {
     if (saving) return;
+    imageDraft.clear();
     setEditing(null);
     setEditError(null);
   };
@@ -291,6 +295,10 @@ function ContentEditor({ id, user }) {
       setEditError({ message: requiredError, validation: true });
       return;
     }
+    if (field === 'imagen' && !imageDraft.files.has(changes.imagen) && !isContentImageLink(changes.imagen)) {
+      setEditError({ message: 'Selecciona un archivo o usa un enlace válido para la portada.', validation: true });
+      return;
+    }
 
     const nextContent = { ...content, ...changes };
     const complete = !['titulo', 'imagen', 'creadores'].some(required => requiredFieldError(required, nextContent));
@@ -306,6 +314,12 @@ function ContentEditor({ id, user }) {
       const estado = complete ? nextStatus(content, changes, userRole) : content.estado;
       const payload = { ...changes };
       if (estado !== content.estado) payload.estado = estado;
+      if (field === 'imagen') {
+        const [imagen] = await imageDraft.resolveForSave([changes.imagen], userId);
+        payload.imagen = imagen;
+      } else if (field === 'galeria') {
+        payload.galeria = await imageDraft.resolveForSave(changes.galeria, userId);
+      }
 
       const saved = await updateContent(id, payload);
       const updated = { ...payload, ...saved };
@@ -314,6 +328,7 @@ function ContentEditor({ id, user }) {
       }
 
       setContent(previous => ({ ...previous, ...updated }));
+      imageDraft.clear();
       setEditing(null);
 
       const message = estado === 'revision'
@@ -382,9 +397,9 @@ function ContentEditor({ id, user }) {
       case 'descargas':
         return <DownloadsInput downloads={value} onChange={changeValue} inlineOptions />;
       case 'imagen':
-        return <CoverImageInput mainImage={value} mainImageError={invalid} onMainImageChange={event => changeValue(event.target.value)} />;
+        return <CoverImageInput mainImage={value} mainImageError={invalid} onMainImageChange={changeValue} imageDraft={imageDraft} />;
       case 'galeria':
-        return <SecondaryGalleryInput gallery={value} onChange={changeValue} />;
+        return <SecondaryGalleryInput gallery={value} onChange={changeValue} imageDraft={imageDraft} />;
       default:
         return null;
     }
@@ -457,6 +472,7 @@ function ContentEditor({ id, user }) {
           title={'Cambiar ' + FIELD_LABELS[editing.field].toLowerCase()}
           wide={['descripcion', 'tipo', 'visibilidad', 'creadores', 'galeria', 'descargas'].includes(editing.field)}
           saving={saving}
+          savingText={imageDraft.uploading ? 'Subiendo imágenes…' : undefined}
           hasChanges={hasChanges}
           error={editing.field === 'creadores' && editError?.validation ? null : editError?.message}
           onClose={closeEditor}
