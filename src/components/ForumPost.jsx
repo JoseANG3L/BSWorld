@@ -1,295 +1,177 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { likeForumPost, getForumPostLikes, getForumReplies } from '../services/api';
-import { MessageSquare, Heart, Vote, ChevronDown, ChevronUp } from 'lucide-react';
-import { clsx } from 'clsx';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Edit3, Heart, MessageSquare, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useOpenLogin } from '../context/LoginDialogContext';
+import { useToast } from '../hooks/useToast';
+import { changeForumLike, deleteForumPost, FORUM_CATEGORIES, saveForumPost } from '../services/forum';
+import { EditSectionDialog } from './SectionEditor';
 import AvatarRenderer from './AvatarRenderer';
 import RichText from './RichText';
-import PlaceholderImage from './PlaceholderImage';
 
-const ForumPost = ({ post, onPostMutated, isReply = false, showFullContent = false }) => {
+const field = 'block w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-primary-500 dark:border-transparent dark:bg-[#222529] dark:text-white';
+const discussionClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 transition-colors hover:bg-primary-50 hover:text-primary-700 dark:hover:bg-primary-500/15 dark:hover:text-primary-300';
+const dateFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+
+export function ForumEditor({ post, onClose, onSaved, deleting = false }) {
   const { user } = useAuth();
-  const openLogin = useOpenLogin();
-  const navigate = useNavigate();
-  const [liked, setLiked] = useState(false);
-  const [likesCount, setLikesCount] = useState(post.likes_count ?? 0);
-  const [showReplies, setShowReplies] = useState(false);
-  const [isReplying, setIsReplying] = useState(false);
-  const [replyText, setReplyText] = useState('');
-  const [replies, setReplies] = useState([]);
+  const [title, setTitle] = useState(post?.title ?? '');
+  const [content, setContent] = useState(post?.content ?? '');
+  const [imageUrl, setImageUrl] = useState(post?.image_url ?? '');
+  const [category, setCategory] = useState(post?.category || 'General');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const reply = Boolean(post?.parent_id);
+  const changed = title !== (post?.title ?? '') || content !== (post?.content ?? '') ||
+    imageUrl !== (post?.image_url ?? '') || category !== (post?.category || 'General');
+  const canSave = content.trim() && (reply || title.trim()) && changed;
+  const subject = reply ? 'respuesta' : 'tema';
 
-  const isAuthor = user?.id === post.user_id;
-
-  useEffect(() => {
-    if (post.likes_count != null) {
-      setLikesCount(post.likes_count);
-      return;
-    }
-    const loadLikes = async () => {
-      try {
-        const count = await getForumPostLikes(post.id);
-        setLikesCount(count);
-      } catch (error) {
-        console.error("Error cargando likes:", error);
+  const submit = async event => {
+    event.preventDefault();
+    if (saving || !user || (!deleting && !canSave)) return;
+    setSaving(true);
+    setError('');
+    try {
+      if (deleting) {
+        await deleteForumPost(post.id);
+        onSaved(null);
+      } else {
+        const id = await saveForumPost({ userId: user.id, post, title, content, imageUrl, category });
+        onSaved({ ...post, id, title: title.trim(), content: content.trim(), category, image_url: imageUrl.trim() || null });
       }
-    };
-    loadLikes();
-  }, [post.id, post.likes_count]);
-
-  const getRelativeTime = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'ahora mismo';
-    if (diffMins < 60) return `hace ${diffMins} min`;
-    if (diffHours < 24) return `hace ${diffHours} h`;
-    if (diffDays < 7) return `hace ${diffDays} d`;
-    return date.toLocaleDateString('es-ES', { month: 'short', day: 'numeric' });
-  };
-
-  const formattedDate = getRelativeTime(post.created_at);
-
-  const handleLike = async () => {
-    if (!user) {
-      openLogin();
-      return;
-    }
-    try {
-      const result = await likeForumPost(post.id, user.id);
-      setLiked(result.liked);
-      setLikesCount(prev => result.liked ? prev + 1 : prev - 1);
-    } catch (error) {
-      console.error("Error en like:", error);
-    }
-  };
-
-  const handleReply = async (e) => {
-    e.preventDefault();
-    if (!user) {
-      openLogin();
-      return;
-    }
-    if (!replyText.trim()) return;
-    try {
-      const { createForumPost } = await import('../services/api');
-      await createForumPost(user.id, replyText, post.id);
-      setReplyText('');
-      setIsReplying(false);
-      setShowReplies(true);
-      await loadReplies();
-      onPostMutated();
-    } catch (error) {
-      console.error("Error creando respuesta:", error);
-    }
-  };
-
-  const loadReplies = async () => {
-    try {
-      const data = await getForumReplies(post.id);
-      setReplies(data);
-    } catch (error) {
-      console.error("Error cargando respuestas:", error);
-    }
-  };
-
-  const handlePostClick = () => {
-    if (!isReply && !showFullContent) {
-      navigate(`/foro/${post.id}`);
+    } catch (cause) {
+      setError(cause.code ? 'No se pudo guardar el cambio. Comprueba tus permisos e inténtalo de nuevo.' : cause.message);
+      setSaving(false);
     }
   };
 
   return (
-    <div 
-      className={clsx(
-        "flex flex-col gap-3 bg-white dark:bg-[#1e1e1e] rounded-lg p-3 md:p-4 shadow-sm border border-gray-200 dark:border-transparent cursor-pointer hover:shadow-md transition-shadow",
-        isReply && "ml-4 md:ml-6 mt-2"
+    <EditSectionDialog title={deleting ? 'Eliminar ' + subject : post ? 'Editar ' + subject : 'Crear tema'}
+      hasChanges={deleting || Boolean(canSave)} hasUnsavedChanges={changed} error={error}
+      danger={deleting} saving={saving} onClose={onClose} onSubmit={submit}
+      confirmText={deleting ? 'Eliminar' : post ? 'Guardar cambios' : 'Publicar tema'}
+      confirmIcon={deleting ? Trash2 : post ? Edit3 : Send} noValidate={false}>
+      {deleting ? (
+        <p className="text-sm">{reply ? '¿Quieres eliminar esta respuesta?' : '¿Quieres eliminar este tema y sus respuestas?'} Esta acción no se puede deshacer.</p>
+      ) : (
+        <>
+          {!reply && <label className="block space-y-1 text-sm font-semibold">Título
+            <input className={field} value={title} onChange={e => setTitle(e.target.value)} maxLength={150}
+              placeholder="¿De qué quieres hablar?" required />
+          </label>}
+          <label className="block space-y-1 text-sm font-semibold">Mensaje
+            <textarea className={field + ' resize-y'} value={content} onChange={e => setContent(e.target.value)}
+              rows={6} maxLength={5000} required placeholder="Comparte tu pregunta o idea…" />
+          </label>
+          {!reply && <>
+            <label className="block space-y-1 text-sm font-semibold">Categoría
+              <select className={field} value={category} onChange={e => setCategory(e.target.value)}>
+                {[...new Set([...FORUM_CATEGORIES, category])].map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            <label className="block space-y-1 text-sm font-semibold">Enlace de imagen (opcional)
+              <input type="url" placeholder="https://…" maxLength={2048} className={field}
+                value={imageUrl} onChange={e => setImageUrl(e.target.value)} />
+            </label>
+          </>}
+        </>
       )}
-      onClick={handlePostClick}
-    >
-      {/* Header optimizado para móvil */}
-      <div className="flex items-start justify-between gap-2 md:gap-3">
-        <div className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
-          <div className="w-9 h-9 md:w-10 md:h-10 rounded-full overflow-hidden shrink-0 bg-gray-200 dark:bg-[#1D1F23]">
-            <AvatarRenderer avatar={post.users?.avatar} name={post.users?.username} userId={post.user_id} />
-          </div>
-          <div className="flex flex-col min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 md:gap-2 flex-wrap">
-              <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                {post.users?.username || "Usuario"}
-              </span>
-              {post.category && (
-                <span className="px-1.5 py-0.5 text-[9px] md:text-[10px] font-bold bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 rounded whitespace-nowrap">
-                  {post.category}
-                </span>
-              )}
-              {isAuthor && (
-                <span className="px-1.5 py-0.5 text-[9px] md:text-[10px] font-bold bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 rounded whitespace-nowrap">
-                  Autor
-                </span>
-              )}
-            </div>
-            <span className="text-[10px] md:text-[11px] text-gray-500 dark:text-gray-400">
-              {formattedDate}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-          {/* Los botones de editar/eliminar se movieron a la página de detalles */}
-        </div>
-      </div>
-
-      {/* Título del post */}
-      {post.title && (
-        <h3 className="text-base md:text-lg font-bold text-gray-900 dark:text-white leading-tight line-clamp-2">
-          {post.title}
-        </h3>
-      )}
-
-      {/* Imagen del post */}
-      {post.image_url && (
-        <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-gray-100 dark:bg-[#1D1F23]">
-          <PlaceholderImage
-            src={post.image_url} 
-            alt="Imagen del post" 
-            className="w-full h-full object-cover"
-            loading="lazy"
-          />
-        </div>
-      )}
-
-      <div className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">
-        <p className="line-clamp-3 md:line-clamp-none"><RichText text={post.content} /></p>
-      </div>
-
-      {/* Encuesta */}
-      {post.poll_data && post.poll_data.options && (
-        <div className="mt-3 space-y-1.5 md:space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
-            <Vote size={12} md:size={14} />
-            Encuesta
-          </div>
-          {post.poll_data.options.map((option, index) => {
-            const totalVotes = post.poll_data.votes?.reduce((sum, v) => sum + v, 0) || 0;
-            const optionVotes = post.poll_data.votes?.[index] || 0;
-            const percentage = totalVotes > 0 ? (optionVotes / totalVotes) * 100 : 0;
-            
-            return (
-              <div key={index} className="relative">
-                <div 
-                  className="w-full h-7 md:h-8 bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden"
-                  style={{ width: '100%' }}
-                >
-                  <div 
-                    className="h-full bg-primary-500 dark:bg-primary-600 transition-all duration-300"
-                    style={{ width: `${percentage}%` }}
-                  />
-                </div>
-                <div className="absolute inset-0 flex items-center justify-between px-2 md:px-3">
-                  <span className="text-[10px] md:text-xs font-medium text-gray-900 dark:text-white truncate">{option}</span>
-                  <span className="text-[10px] md:text-xs font-bold text-gray-900 dark:text-white">{percentage.toFixed(0)}%</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="flex items-center gap-3 md:gap-4 pt-1" onClick={(e) => e.stopPropagation()}>
-          <button
-            onClick={handleLike}
-            className={clsx(
-              "flex items-center gap-1 md:gap-1.5 text-xs font-medium transition-colors",
-              liked ? "text-red-500" : "text-gray-400 hover:text-red-500"
-            )}
-          >
-            <Heart size={12} md:size={14} className={clsx(liked && "fill-current")} /> 
-            <span className="text-[10px] md:text-xs">{likesCount}</span>
-          </button>
-
-          <button 
-            onClick={() => {
-              if (!user) {
-                openLogin();
-                return;
-              }
-              if (!isReply && !showFullContent) {
-                navigate(`/foro/${post.id}`);
-              } else {
-                setIsReplying(!isReplying);
-              }
-            }} 
-            className="flex items-center gap-1 md:gap-1.5 text-xs font-medium text-gray-400 hover:text-primary-500 transition-colors"
-          >
-            <MessageSquare size={12} md:size={14} /> 
-            <span className="text-[10px] md:text-xs">Responder</span>
-          </button>
-        </div>
-
-      {isReplying && (
-        <form onSubmit={handleReply} className="relative mt-3 pl-3 border-l-2 border-primary-500/50" onClick={(e) => e.stopPropagation()}>
-          <textarea 
-            placeholder="Escribe una respuesta..." 
-            value={replyText} 
-            onChange={(e) => setReplyText(e.target.value)} 
-            className="w-full pl-3 pr-10 py-2 text-sm bg-white dark:bg-[#222529] border border-gray-300 dark:border-gray-700 rounded-lg outline-none dark:text-white resize-none"
-            rows={2}
-            required 
-            autoFocus
-          />
-          <button 
-            type="submit" 
-            disabled={!replyText.trim()}
-            className={clsx(
-              "absolute right-1 bottom-1 p-1.5 rounded-md transition-colors flex items-center justify-center",
-              !replyText.trim()
-                ? "bg-gray-300 dark:bg-gray-700 text-gray-500 cursor-not-allowed"
-                : "bg-primary-600 hover:bg-primary-700 text-white"
-            )}
-          >
-            <ChevronUp size={14} />
-          </button>
-        </form>
-      )}
-
-      {showReplies && replies.length > 0 && (
-        <div className="flex flex-col gap-3 mt-3">
-          {replies.map((reply) => (
-            <ForumPost key={reply.id} post={reply} onPostMutated={loadReplies} isReply={true} />
-          ))}
-        </div>
-      )}
-
-      {post.replies_count > 0 && (
-        <button
-          type="button"
-          aria-expanded={showReplies}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!showReplies) {
-              loadReplies();
-            }
-            setShowReplies(!showReplies);
-          }} 
-          className="flex items-center gap-1 md:gap-1.5 mt-2 text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-primary-500 dark:hover:text-primary-400 transition-colors"
-        >
-          <span>
-            {showReplies 
-              ? "Ocultar respuestas" 
-              : `Ver ${post.replies_count} ${post.replies_count === 1 ? 'respuesta' : 'respuestas'}`
-            }
-          </span>
-          {showReplies ? <ChevronUp size={10} md:size={12} /> : <ChevronDown size={10} md:size={12} />}
-        </button>
-      )}
-    </div>
+    </EditSectionDialog>
   );
-};
+}
 
-export default ForumPost;
+export function ForumImage({ src, thumbnail = false }) {
+  const [failedImage, setFailedImage] = useState(null);
+  if (src === failedImage || !/^https:\/\//i.test(src)) return null;
+
+  return (
+    <img src={src} onError={() => setFailedImage(src)} alt={thumbnail ? '' : 'Imagen de la publicación'}
+      loading="lazy" referrerPolicy="no-referrer" className={thumbnail
+        ? 'aspect-square w-1/4 max-w-24 shrink-0 rounded-xl bg-gray-100 object-cover dark:bg-white/5'
+        : 'max-h-[65vh] w-full rounded-xl object-contain'} />
+  );
+}
+
+export default function ForumPost({ post, detail = false, onChange, onDelete, onReply, children }) {
+  const { user } = useAuth();
+  const openLogin = useOpenLogin();
+  const { showToast } = useToast();
+  const [action, setAction] = useState(null);
+  const [pending, setPending] = useState(false);
+  const isOwner = post.user_id === user?.id;
+  const { username, avatar } = post.users || {};
+  const path = '/foro/' + post.id;
+  const title = post.title || post.content.slice(0, 90);
+  const edited = post.updated_at && Date.parse(post.updated_at) > Date.parse(post.created_at) + 1000;
+  const formatted = dateFormat.format(new Date(post.created_at));
+
+  const toggleLike = async () => {
+    if (!user) return openLogin();
+    if (pending) return;
+    setPending(true);
+    try {
+      await changeForumLike(post.id, user.id, !post.liked);
+      onChange({ ...post, liked: !post.liked, likes_count: Math.max(0, post.likes_count + (post.liked ? -1 : 1)) });
+    } catch {
+      showToast('No se pudo actualizar tu Me gusta. Inténtalo de nuevo.', 'error');
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <>
+      <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 dark:border-white/5 dark:bg-dark-surface md:p-4">
+        <header className="flex min-w-0 items-center justify-between gap-3">
+          <Link to={username ? '/u/' + encodeURIComponent(username) : path} className="flex min-w-0 items-center gap-2.5 hover:text-primary-600 dark:hover:text-primary-400">
+            <span className="h-9 w-9 shrink-0"><AvatarRenderer userId={post.user_id} avatar={avatar} name={username} /></span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{username || 'Usuario'}</span>
+              <span className="block truncate text-xs font-normal text-gray-500 dark:text-gray-400">
+                <time dateTime={post.created_at}>{formatted}</time>
+                {edited && ' · Editado'}
+              </span>
+            </span>
+          </Link>
+          {!post.parent_id && post.category && (
+            <span className="max-w-[45%] shrink-0 truncate rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-300">
+              {post.category}
+            </span>
+          )}
+        </header>
+        {children ?? (
+          <>
+            {!post.parent_id && <h1 className="text-xl font-bold [overflow-wrap:anywhere] md:text-2xl">{title}</h1>}
+            <div className="whitespace-pre-wrap text-sm leading-relaxed text-gray-700 [overflow-wrap:anywhere] dark:text-gray-200">
+              <RichText text={post.content} />
+            </div>
+            <ForumImage src={post.image_url} />
+          </>
+        )}
+        <footer className="flex flex-wrap items-center gap-1 border-t border-gray-100 pt-2 text-xs font-semibold tabular-nums text-gray-600 dark:border-white/10 dark:text-gray-300">
+          <button type="button" disabled={pending} aria-pressed={post.liked} aria-label={post.liked ? 'Quitar Me gusta' : 'Me gusta'}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 transition-colors hover:bg-red-50 hover:text-red-600 aria-pressed:bg-red-50 aria-pressed:text-red-600 disabled:opacity-60 dark:hover:bg-red-500/10 dark:hover:text-red-400 dark:aria-pressed:bg-red-500/10 dark:aria-pressed:text-red-400"
+            onClick={toggleLike}><Heart size={16} fill={post.liked ? 'currentColor' : 'none'} />{post.likes_count}</button>
+          {detail ? (
+            <button type="button" onClick={onReply} className={discussionClass}>
+              <MessageSquare size={16} />Responder
+            </button>
+          ) : (!post.parent_id || post.replies_count > 0) && (
+            <Link to={path} className={discussionClass}>
+              <MessageSquare size={16} />{post.replies_count === 1 ? '1 respuesta' : post.replies_count + ' respuestas'}
+            </Link>
+          )}
+          <div className="ml-auto flex shrink-0 gap-1">
+            {isOwner && <button aria-label="Editar" title="Editar" onClick={() => setAction('edit')}
+              className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/10"><Edit3 size={16} /></button>}
+            {(isOwner || user?.role === 'admin') && <button aria-label="Eliminar" title="Eliminar" onClick={() => setAction('delete')}
+              className="rounded-lg p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"><Trash2 size={16} /></button>}
+          </div>
+        </footer>
+      </article>
+      {action && <ForumEditor post={post} deleting={action === 'delete'} onClose={() => setAction(null)}
+        onSaved={changed => { setAction(null); if (changed) onChange(changed); else onDelete(post.id); }} />}
+    </>
+  );
+}

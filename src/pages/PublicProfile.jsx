@@ -1,7 +1,7 @@
 import MobileFilterButton from '../components/MobileFilterButton';
 import MobileFilterSheet from '../components/MobileFilterSheet';
 import { VisitContext, useVisitState } from '../hooks/useVisitState';
-import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
+import { useCatalogPageSize, useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { useProfileLikedCollections } from '../hooks/useProfileLikedCollections';
 import { useProfileAchievements } from '../hooks/useProfileAchievements';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useContext, useSyncExternalStore } from 'react';
@@ -153,6 +153,7 @@ const ProfileContent = ({ username, currentUser }) => {
   const tabsRef = useRef(null);
   const panelRef = useRef(null);
   const pendingScroll = useRef(null);
+  const profilePlaceholders = useGridPlaceholderCount('profile');
   const catalogPageSize = useCatalogPageSize();
   const profilePageSize = catalogPageSize < 6 ? 10 : Math.min(10, catalogPageSize - 2);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
@@ -705,7 +706,7 @@ const ProfileContent = ({ username, currentUser }) => {
         <span>No se pudieron cargar las colecciones que le gustan a este usuario.</span>
         <button type="button" onClick={likedCollections.retry} className="shrink-0 font-semibold underline">Reintentar</button>
       </div>}
-      {isLikesTab && (loadingLikes || likedCollections.loading) ? <CardGridSkeleton /> : filteredContent.length > 0 ? (
+      {isLikesTab && (loadingLikes || likedCollections.loading) ? <CardGridSkeleton className={profileCardGrid} count={profilePlaceholders} /> : filteredContent.length > 0 ? (
         <>
           <div className={profileCardGrid}>
           {visibleContent.map((item) => (

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { Link } from 'react-router-dom';
 import { Coins, ShoppingBag, Trophy } from 'lucide-react';
 import AchievementCard, { AchievementCardSkeleton } from './AchievementCard';
@@ -10,8 +11,9 @@ const gridClass = 'grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 lg:grid-cols-3
 const numberFormat = new Intl.NumberFormat('es-ES');
 
 function AchievementSkeletons({ own }) {
+  const count = useGridPlaceholderCount('achievements');
   return <PlaceholderGroup className={gridClass} label="Cargando logros">
-    {Array.from({ length: 6 }, (_, index) => <AchievementCardSkeleton key={index} own={own} />)}
+    {Array.from({ length: count }, (_, index) => <AchievementCardSkeleton key={index} own={own} />)}
   </PlaceholderGroup>;
 }
 

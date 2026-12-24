@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Layers, LibraryBig } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -11,6 +12,8 @@ import DataContainer from '../components/DataContainer';
 import { CollectionActionsMenu, CollectionAuthor } from '../components/CollectionCard';
 import DetailStats, { DetailStatsSkeleton } from '../components/DetailStats';
 import Card from '../components/Card';
+import { CardSkeletonItems } from '../components/CardSkeleton';
+import { catalogCardGrid } from '../components/cardLayout';
 import { ModalSkeleton } from '../components/LoadingSkeletons';
 import { Placeholder, PlaceholderGroup } from '../components/Placeholder';
 import Modal from '../components/Modal';
@@ -29,6 +32,7 @@ const collectionModSortOptions = [
 ];
 
 function CollectionDetailSkeleton() {
+  const count = useGridPlaceholderCount();
   return (
     <PlaceholderGroup label="Cargando colección" className="mx-auto w-full p-3 md:p-4">
       <section className={headerClass}>
@@ -51,6 +55,7 @@ function CollectionDetailSkeleton() {
           <Placeholder className="h-10 w-[42px] shrink-0 rounded-xl min-[420px]:w-24 md:!hidden" />
           {[0, 1, 2].map(index => <Placeholder key={index} className="!hidden h-10 min-w-0 flex-1 rounded-xl md:!block" />)}
         </div>
+        <div className={catalogCardGrid}><CardSkeletonItems count={count} /></div>
       </div>
     </PlaceholderGroup>
   );

@@ -2,32 +2,62 @@ import { useSyncExternalStore } from 'react';
 import { catalogLayouts } from '../config/breakpoints';
 
 const ROWS_PER_PAGE = 2;
-const [baseLayout, ...responsiveLayouts] = catalogLayouts;
-const catalogQueries = typeof window === 'undefined' ? [] : responsiveLayouts
-  .map(({ screen, minWidth, columns }) => ({
-    screen,
-    columns,
-    query: window.matchMedia(`(min-width: ${minWidth})`)
-  })).reverse();
-const tabletQuery = catalogQueries.find(({ screen }) => screen === 'md')?.query;
+const PLACEHOLDER_ROWS = 3;
+const MOBILE_PLACEHOLDERS = 5;
+const screens = Object.fromEntries(catalogLayouts.map(({ screen, minWidth }) => [screen, minWidth]));
 
-function subscribe(callback) {
-  for (const { query } of catalogQueries) query.addEventListener('change', callback);
-  return () => {
-    for (const { query } of catalogQueries) query.removeEventListener('change', callback);
-  };
+// Los listados comparten los puntos de corte del catálogo, pero no siempre el ancho de las tarjetas.
+const columnsByLayout = {
+  wide: columns => columns - 1,
+  profile: columns => Math.min(5, columns - 1),
+  members: columns => Math.min(6, columns),
+  achievements: columns => columns >= 6 ? 4 : columns >= 4 ? 3 : 2,
+  picker: columns => columns === 4 ? 1 : 2,
+  list: () => 1,
+};
+
+function gridQueries([base, ...layouts]) {
+  const queries = typeof window === 'undefined' ? [] : layouts.map(layout => ({
+    ...layout, query: window.matchMedia(`(min-width: ${layout.minWidth})`),
+  })).reverse();
+
+  function subscribe(callback) {
+    for (const { query } of queries) query.addEventListener('change', callback);
+    return () => {
+      for (const { query } of queries) query.removeEventListener('change', callback);
+    };
+  }
+
+  const current = () => queries.find(({ query }) => query.matches) ?? base;
+  return { subscribe, current, initial: () => base, tablet: queries.find(({ minWidth }) => minWidth === screens.md)?.query };
 }
 
-function getPageSize(mobilePageSize) {
-  if (mobilePageSize != null && !tabletQuery?.matches) return mobilePageSize;
-  const layout = catalogQueries.find(({ query }) => query.matches) ?? baseLayout;
-  return layout.columns * ROWS_PER_PAGE;
+const catalog = gridQueries(catalogLayouts);
+const frames = gridQueries([
+  { columns: 2 }, { minWidth: screens.sm, columns: 3 }, { minWidth: screens.md, columns: 4 },
+  { minWidth: screens.lg, columns: 5 }, { minWidth: '1150px', columns: 6 }, { minWidth: '1400px', columns: 7 },
+  { minWidth: screens['2xl'], columns: 8 }, { minWidth: screens['3xl'], columns: 10 },
+]);
+
+export function useGridLayout(name = 'catalog') {
+  const grid = name === 'frames' ? frames : catalog;
+  const layout = useSyncExternalStore(grid.subscribe, grid.current, grid.initial);
+  const mobile = !grid.tablet?.matches;
+  const columns = Math.max(1, columnsByLayout[name]?.(layout.columns) ?? layout.columns);
+  const placeholderCount = mobile ? MOBILE_PLACEHOLDERS : columns * PLACEHOLDER_ROWS;
+  return { mobile, columns, placeholderCount };
+}
+
+export function useGridPlaceholderCount(name) {
+  return useGridLayout(name).placeholderCount;
+}
+
+export function useCatalogLayout(mobilePageSize) {
+  const { columns, mobile, placeholderCount } = useGridLayout();
+  const pageSize = mobilePageSize != null && mobile ? mobilePageSize : columns * ROWS_PER_PAGE;
+  return { pageSize, placeholderCount };
 }
 
 export function useCatalogPageSize(mobilePageSize) {
-  return useSyncExternalStore(
-    subscribe,
-    () => getPageSize(mobilePageSize),
-    () => mobilePageSize ?? baseLayout.columns * ROWS_PER_PAGE
-  );
+  return useCatalogLayout(mobilePageSize).pageSize;
 }

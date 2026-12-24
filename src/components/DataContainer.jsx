@@ -3,7 +3,7 @@ import MobileFilterSheet from './MobileFilterSheet';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, Sparkles, ChevronDown, Gamepad2 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
+import { useCatalogLayout } from '../hooks/useCatalogPageSize';
 import { useCatalogPages } from '../hooks/useCatalogPages';
 import { getTotalDownloads } from '../utils/downloadCount';
 import { useVisitState } from '../hooks/useVisitState';
@@ -78,7 +78,7 @@ const DataContainer = ({
   initialSort = 'recientes',
   loading = false
 }) => {
-  const gridPageSize = useCatalogPageSize(mobilePageSize);
+  const { pageSize: gridPageSize, placeholderCount: gridLimit } = useCatalogLayout(mobilePageSize);
   const pageSize = layout === 'grid' ? gridPageSize : PAGE_SIZE;
   // 1. ESTADO INTERNO
   const [localSearch, setLocalSearch] = useVisitState(`list-${catalogMode || title}-search`, initialSearchValue);
@@ -243,8 +243,10 @@ const DataContainer = ({
   }[layout] || clsx(catalogCardGrid, !embedded && 'pb-6');
   const waitingForPage = loading || (options && page.loading && !page.items.length);
   const loadingMore = Boolean(options && page.loading && page.items.length && remaining > 0);
-  const unfilteredCount = !selectedTypes.length && (!enableVersionFilter || !selectedVersions.length) && catalogCount != null ? Math.min(catalogCount, pageSize) : null;
-  const placeholderCount = page.placeholderCount ?? unfilteredCount;
+  const unfilteredCount = !selectedTypes.length && (!enableVersionFilter || !selectedVersions.length) && catalogCount != null ? catalogCount : null;
+  const skeletonLimit = layout === 'grid' ? gridLimit : pageSize;
+  const knownCount = page.placeholderCount ?? unfilteredCount;
+  const placeholderCount = Math.min(skeletonLimit, knownCount ?? skeletonLimit);
 
   const handleLoadMore = () => {
     if (catalogMode) page.loadMore();
@@ -368,7 +370,7 @@ const DataContainer = ({
                React.cloneElement(renderItem(item, index), { key: item.id || item._id })
             )}
             {loadingMore && (
-              <CardSkeletonItems users={catalogMode === 'users'} count={Math.min(pageSize, remaining)} />
+              <CardSkeletonItems users={catalogMode === 'users'} count={Math.min(skeletonLimit, remaining)} />
             )}
           </div>
           <span className="sr-only" role="status">{loadingMore ? 'Cargando más contenido' : ''}</span>

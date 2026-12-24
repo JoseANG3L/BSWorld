@@ -6,6 +6,7 @@ import { v4 as uuid } from 'uuid';
 import { CollectionThumbnail } from './CollectionCard';
 import InfiniteScrollTrigger from './InfiniteScrollTrigger';
 import { InlinePlaceholder, Placeholder, PlaceholderGroup } from './Placeholder';
+import { useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { useCollectionPages } from '../hooks/useCollectionPages';
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import { useToast } from '../hooks/useToast';
@@ -16,6 +17,7 @@ import { addModToCollection, getCollectionChoices, saveCollection, MAX_COLLECTIO
 const field = 'w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-transparent dark:bg-[#222529] dark:text-white dark:placeholder-gray-500';
 
 export default function AddToCollectionDialog({ mod, userId, onClose }) {
+  const skeletonCount = useGridPlaceholderCount('list');
   const titleId = useId();
   const dialogRef = useRef(null);
   const listRef = useRef(null);
@@ -159,7 +161,7 @@ export default function AddToCollectionDialog({ mod, userId, onClose }) {
                   </button>
                 );
               })}
-              {page.loading && <PlaceholderGroup className="space-y-2" label="Cargando colecciones">{Array.from({ length: 3 }, (_, index) => (
+              {page.loading && <PlaceholderGroup className="space-y-2" label="Cargando colecciones">{Array.from({ length: skeletonCount }, (_, index) => (
                 <div key={index} className="flex items-center gap-3 p-2"><Placeholder className="h-12 w-[4.5rem] shrink-0 rounded-lg" /><Placeholder className="h-4 w-1/2 rounded" /><Placeholder className="ml-auto h-9 w-9 rounded-lg" /></div>
               ))}</PlaceholderGroup>}
               {!page.loading && page.error && <p role="alert" className="p-3 text-center text-sm text-gray-500 dark:text-gray-400">No se pudieron cargar tus colecciones. <button type="button" onClick={page.loadMore} className="font-semibold text-primary-600 dark:text-primary-400">Reintentar</button></p>}

@@ -6,17 +6,17 @@ import Banner from '../components/Banner.jsx';
 import Card from '../components/Card.jsx';
 import { CardGridSkeleton } from '../components/CardSkeleton';
 import { catalogCardGrid } from '../components/cardLayout';
-import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
+import { useCatalogLayout } from '../hooks/useCatalogPageSize';
 import { useCatalogPages } from '../hooks/useCatalogPages';
 
 const newestFirst = {};
 const Inicio = () => {
-  const pageSize = useCatalogPageSize(10);
-  const { items: novedades, loading, error: failed, placeholderCount, restored } = useCatalogPages(newestFirst, 'home', pageSize, { keepPreviousData: true });
-  const pendingCount = loading && placeholderCount == null;
+  const { pageSize, placeholderCount: gridLimit } = useCatalogLayout(10);
+  const { items: novedades, loading, error: failed, placeholderCount: total, restored } = useCatalogPages(newestFirst, 'home', pageSize, { keepPreviousData: true });
+  const placeholderCount = Math.min(gridLimit, total ?? gridLimit);
 
   return (
-    <div data-home-count-pending={pendingCount} className={clsx('flex flex-col shadow-sm', !restored && 'animate-fade-in-up')} style={{ animationDuration: '200ms' }}>
+    <div data-home-count-pending={loading} className={clsx('flex flex-col shadow-sm', !restored && 'animate-fade-in-up')} style={{ animationDuration: '200ms' }}>
 
       {/* BANNER PRINCIPAL */}
       <Banner />

@@ -67,13 +67,25 @@ const Terminos = () => (
         Puedes comunicar enlaces rotos, contenido sospechoso o infracciones de autoría desde Contacto.
       </p>
     </InfoSection>
-    <InfoSection title="7. Disponibilidad">
+    <InfoSection title="7. Foro y puntos">
+      <p>
+        Los temas y las respuestas del <InfoLink to="/foro">foro</InfoLink> son públicos. Evita compartir
+        información privada y respeta las normas de la comunidad al publicar enlaces e imágenes.
+      </p>
+      <p>
+        Los puntos sirven para canjear artículos dentro de la plataforma. En la tienda se muestran
+        el paquete y el importe en pesos mexicanos antes de continuar con PayPal.
+        Los pagos de prueba están identificados como Sandbox y sus puntos se registran por separado.
+        Un reembolso o una reversión retira los puntos correspondientes del saldo.
+      </p>
+    </InfoSection>
+    <InfoSection title="8. Disponibilidad">
       <p>
         BSWorld se ofrece "tal cual", sin garantías de disponibilidad continua. Podemos modificar o
         interrumpir el servicio avisando con antelación razonable cuando sea posible.
       </p>
     </InfoSection>
-    <InfoSection title="8. Contacto">
+    <InfoSection title="9. Contacto">
       <p>
         Para dudas sobre estas condiciones, reportes o solicitudes relacionadas con tus publicaciones,
         utiliza la página de <InfoLink to="/contacto">Contacto</InfoLink>.

@@ -56,19 +56,27 @@ export const CardGridSkeleton = ({ className, users = false, count }) => {
   );
 };
 
-export const PostSkeleton = () => (
-  <div className="space-y-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
-    <div className="flex items-center gap-3">
+export const PostSkeleton = ({ reply = false }) => (
+  <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 dark:border-white/5 dark:bg-dark-surface md:p-4">
+    <div className="flex items-center gap-2.5">
       <Placeholder className="h-9 w-9 shrink-0 rounded-full" />
-      <div className="flex flex-1 flex-col gap-2">
+      <div className="flex flex-1 flex-col gap-1.5">
         <Placeholder className="h-3 w-1/3 rounded" />
-        <Placeholder className="h-2 w-1/4 rounded" />
+        <Placeholder className="h-2.5 w-1/4 rounded" />
       </div>
+      {!reply && <Placeholder className="h-6 w-16 rounded-full" />}
     </div>
-    <div className="flex flex-col gap-2">
-      <Placeholder className="h-4 w-2/3 rounded" />
-      <Placeholder className="h-3 w-full rounded" />
-      <Placeholder className="h-3 w-5/6 rounded" />
+    <div className="flex flex-1 gap-3">
+      <div className="flex flex-1 flex-col gap-2.5">
+        {!reply && <Placeholder className="h-5 w-2/3 rounded" />}
+        <Placeholder className="h-3 w-full rounded" />
+        <Placeholder className="h-3 w-5/6 rounded" />
+      </div>
+      {!reply && <Placeholder className="aspect-square w-1/4 max-w-24 shrink-0 rounded-xl" />}
+    </div>
+    <div className="flex items-center gap-4 border-t border-gray-100 py-2.5 dark:border-white/10">
+      <Placeholder className="h-4 w-10 rounded-full" />
+      <Placeholder className="h-4 w-24 rounded-full" />
     </div>
   </div>
 );

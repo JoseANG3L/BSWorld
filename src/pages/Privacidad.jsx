@@ -46,6 +46,12 @@ const Privacidad = () => (
     </InfoSection>
     <InfoSection title="4. Servicios y alojamiento de datos">
       <p>
+        Al comprar puntos, <InfoLink href="https://www.paypal.com/mx/legalhub/paypal/privacy-full">PayPal</InfoLink> procesa
+        el pago. Guardamos la cuenta asociada al pedido, los identificadores de la operación, el importe,
+        los puntos, las fechas y los reembolsos para verificar el saldo y atender consultas. Los datos de la
+        tarjeta se introducen en PayPal. Los temas, respuestas y reacciones del foro son públicos.
+      </p>
+      <p>
         BSWorld utiliza <InfoLink href="https://supabase.com/docs/guides/auth">Supabase</InfoLink> para autenticación,
         cuentas, base de datos y notificaciones. El proyecto incluye políticas de acceso por fila
         para restringir distintas operaciones según la cuenta y su rol. El proveedor también publica su propia <InfoLink href="https://supabase.com/privacy">información de privacidad</InfoLink>.

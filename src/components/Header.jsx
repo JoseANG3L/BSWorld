@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } f
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   Search, Sun, Moon, User, LogOut, ShieldCheck, Settings, Upload,
-  LayoutGrid, Gamepad2, ChevronDown, Home, Crown, Bell, Info, Mail, Earth, Server, LibraryBig, ShoppingBag
+  LayoutGrid, Gamepad2, ChevronDown, Home, MessagesSquare, Bell, Info, Mail, Earth, Server, LibraryBig, ShoppingBag
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
@@ -24,8 +24,8 @@ const menuItems = [
   { to: "/mods", icon: Gamepad2, label: "Mods" },
   { to: "/colecciones", icon: LibraryBig, label: "Colecciones" },
   { to: "/servidores", icon: Server, label: "Servidores" },
-  { to: "/comunidad", icon: Crown, label: "Comunidad" },
-].filter((item) => item.to !== "/comunidad" || FEATURES.comunidad);
+  { to: "/foro", icon: MessagesSquare, label: "Foro" },
+].filter((item) => item.to !== "/foro" || FEATURES.comunidad);
 
 const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin, headerRef }) => {
   const { user, logout } = useAuth();
@@ -129,7 +129,7 @@ const Header = ({ toggleTheme, isDarkMode, isHidden, onPinnedChange, onOpenLogin
       {/* MENÚ DE NAVEGACIÓN (DESKTOP) */}
       <div className="hidden lg:flex items-center gap-1">
         {menuItems.map((item) => {
-          const isActive = location.pathname === item.to || (item.to === '/servidores' && location.pathname.startsWith('/servidor/')) ||
+          const isActive = location.pathname === item.to || (item.to === '/foro' && location.pathname.startsWith('/foro/')) || (item.to === '/servidores' && location.pathname.startsWith('/servidor/')) ||
             (item.to === '/colecciones' && (location.pathname.startsWith('/colecciones/') || viewingCollectionMod));
           return (
             <ContentListLink

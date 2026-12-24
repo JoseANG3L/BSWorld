@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Home, Gamepad2, Server, Upload, Bell, User, LayoutGrid, ShieldCheck, LogOut, Check, LibraryBig, ShoppingBag } from 'lucide-react';
+import { Home, Gamepad2, Server, MessagesSquare, Upload, Bell, User, LayoutGrid, ShieldCheck, LogOut, Check, LibraryBig, ShoppingBag } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
@@ -30,7 +30,8 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
   const isMods = /^\/(?:mods|mapas|personajes|minijuegos|modpacks|paquetes|view|buscar)(?:\/|$)/.test(catalogPath);
   const isCollections = catalogPath === '/colecciones' || catalogPath.startsWith('/colecciones/');
   const isServers = location.pathname === '/servidores' || location.pathname.startsWith('/servidor/');
-  const isCatalogActive = isMods || isCollections || isServers;
+  const isForum = location.pathname === '/foro' || location.pathname.startsWith('/foro/');
+  const isCatalogActive = isMods || isCollections || isServers || isForum;
   const pinned = isCatalogMenuOpen || Boolean(user && (isSubirModOpen || isAccountMenuOpen || isNotificationsOpen));
 
   useLayoutEffect(() => {
@@ -70,6 +71,7 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
     { to: '/mods', icon: Gamepad2, label: 'Mods', active: isMods },
     { to: '/colecciones', icon: LibraryBig, label: 'Colecciones', active: isCollections },
     { to: '/servidores', icon: Server, label: 'Servidores', active: isServers },
+    { to: '/foro', icon: MessagesSquare, label: 'Foro', active: isForum },
   ];
 
   // Tamaño de iconos

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  Home, Wrench, Crown, Info, Mail, ChevronLeft, ChevronRight, Earth, Server, LibraryBig
+  Home, Wrench, MessagesSquare, Info, Mail, ChevronLeft, ChevronRight, Earth, Server, LibraryBig
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -9,7 +9,7 @@ import { FEATURES } from '../config/features';
 
 const menuItems = [
   { to: "/", icon: Home, label: "Inicio" },
-  { to: "/comunidad", icon: Crown, label: "Comunidad" },
+  { to: "/foro", icon: MessagesSquare, label: "Foro" },
   // { to: "/mapas", icon: Map, label: "Mapas" },
   // { to: "/minijuegos", icon: Gamepad2, label: "Minijuegos" },
   // { to: "/modpacks", icon: Boxes, label: "Modpacks" },
@@ -20,7 +20,7 @@ const menuItems = [
   // { to: "/personajes", icon: User, label: "Personajes" },
   { to: "/acerca-de", icon: Info, label: "Acerca de" },
   { to: "/contacto", icon: Mail, label: "Contacto" },
-].filter((item) => item.to !== "/comunidad" || FEATURES.comunidad);
+].filter((item) => item.to !== "/foro" || FEATURES.comunidad);
 
 const SidebarItem = ({ to, icon: Icon, label, isCollapsed }) => (
   <NavLink

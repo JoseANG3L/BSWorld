@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Check, CheckCircle, ChevronLeft, ChevronRight, Edit3, FileText, Layers, LibraryBig, Plus, Search, Upload, X } from 'lucide-react';
@@ -89,6 +90,7 @@ function CollectionModList({ mods }) {
 }
 
 function CollectionModPicker({ selected, search, onSearchChange, saving, onSelectionChange, modal = false }) {
+  const pickerCount = useGridPlaceholderCount(modal ? 'list' : 'picker');
   const page = useCollectionPages(searchCollectionMods, { search, pageSize: 12, slot: 'collection-picker' });
   const resultsRef = useRef(null);
   const selectedIds = new Set(selected.map(mod => mod.id));
@@ -123,7 +125,7 @@ function CollectionModPicker({ selected, search, onSearchChange, saving, onSelec
         <div ref={resultsRef} role="region" aria-label="Resultados de búsqueda de mods" tabIndex={0} className={scrollArea}>
           <div className={clsx('grid gap-2', !modal && 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2')}>
             {page.items.map(mod => <PickerRow key={mod.id} mod={mod} selected={selectedIds.has(mod.id)} disabled={!selectedIds.has(mod.id) && selected.length >= MAX_COLLECTION_MODS} onToggle={() => toggle(mod)} />)}
-            {page.loading && <PlaceholderGroup className="contents" label="Cargando mods">{Array.from({ length: 4 }, (_, index) => (
+            {page.loading && <PlaceholderGroup className="contents" label="Cargando mods">{Array.from({ length: pickerCount }, (_, index) => (
               <div key={index} className="flex items-center gap-2 rounded-xl border border-gray-100 p-2 dark:border-gray-800">
                 <Placeholder className="h-12 w-[4.5rem] shrink-0 rounded-lg" /><Placeholder className="h-4 w-1/2 rounded" />
               </div>

@@ -18,18 +18,16 @@ export function useCatalogPages(options, slot = 'catalog', pageSize = PAGE_SIZE,
     if (!session || session.busy) return;
     session.busy = true;
     const offset = session.offset;
-    const expectedItems = Math.max(session.pageSize, session.restoreCount);
-    const placeholderCount = session.knownTotal == null ? null : Math.min(session.knownTotal, expectedItems);
     const keepVisible = session.keepVisible;
     if (!keepVisible) {
       setState(prev => offset
         ? { ...prev, loading: true, error: false }
-        : { ...EMPTY, placeholderCount });
+        : { ...EMPTY, placeholderCount: session.knownTotal });
     }
     let pending = true;
     const onTotal = offset === 0 && !keepVisible ? total => {
       if (!pending || active.current !== session || session.offset !== 0) return;
-      setState(prev => ({ ...prev, placeholderCount: Math.min(total, expectedItems) }));
+      setState(prev => ({ ...prev, placeholderCount: total }));
     } : undefined;
     try {
       let next;

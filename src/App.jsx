@@ -40,6 +40,7 @@ const Comunidad = lazy(() => import('./pages/Comunidad'));
 const ForoDetalle = lazy(() => import('./pages/ForoDetalle'));
 const PublicProfile = lazy(() => import('./pages/PublicProfile'));
 const Tienda = lazy(() => import('./pages/Tienda'));
+const ComprarPuntos = lazy(() => import('./pages/ComprarPuntos'));
 const Resultados = lazy(() => import('./pages/Resultados')); 
 const DetalleContenido = lazy(() => import('./pages/DetalleContenido'));
 const SubirModPage = lazy(() => import('./pages/SubirModPage'));
@@ -125,10 +126,11 @@ function App() {
               {/* --- BUSCADOR --- */}
               <Route path="buscar" element={<Resultados />} /> 
 
-              {/* --- COMUNIDAD (desactivada temporalmente) --- */}
+              {/* --- COMUNIDAD --- */}
               {FEATURES.comunidad && (
                 <>
-                  <Route path="comunidad" element={<Comunidad />} />
+                  <Route path="comunidad" element={<Navigate to="/foro" replace />} />
+                  <Route path="foro" element={<Comunidad />} />
                   <Route path="foro/:id" element={<ForoDetalle />} />
                 </>
               )}
@@ -146,6 +148,7 @@ function App() {
 
               {/* --- RUTAS PROTEGIDAS --- */}
               <Route path="tienda" element={<ProtectedRoute><Tienda /></ProtectedRoute>} />
+              <Route path="tienda/puntos" element={<ProtectedRoute><ComprarPuntos /></ProtectedRoute>} />
               <Route path="admin" element={
                   <ProtectedRoute requireAdmin={true}>
                     <AdminPanel />

@@ -4,7 +4,7 @@ import { Layers, Plus, LibraryBig, UserRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useOpenLogin } from '../context/LoginDialogContext';
 import { useVisitState } from '../hooks/useVisitState';
-import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
+import { useCatalogLayout } from '../hooks/useCatalogPageSize';
 import { useCollectionPages } from '../hooks/useCollectionPages';
 import { getCollectionsPage, collectionRevision, subscribeCollectionRevision } from '../services/collections';
 import { collectionDateStart, DEFAULT_COLLECTION_FILTERS, hasCollectionFilters } from '../config/collectionFilters';
@@ -32,7 +32,7 @@ export default function Colecciones() {
   const scope = own ? 'mine' : 'all';
   const revision = useSyncExternalStore(subscribeCollectionRevision, collectionRevision);
   const createdAfter = useMemo(() => collectionDateStart(filters.date), [filters.date]);
-  const pageSize = useCatalogPageSize(10);
+  const { pageSize, placeholderCount: gridLimit } = useCatalogLayout(10);
   const page = useCollectionPages(getCollectionsPage, { search, ownerId: own ? user.id : undefined, createdAfter, sort: filters.sort, pageSize, slot: 'collections', revision, keepVisitData: true });
   const hasCriteria = Boolean(search.trim() || hasCollectionFilters(filters));
 
@@ -63,7 +63,7 @@ export default function Colecciones() {
         <div className={catalogCardGrid} aria-busy={page.loading}>
           {page.items.map(collection => <CollectionCard key={collection.id} collection={collection} />)}
           {page.loading && <PlaceholderGroup className="contents" label="Cargando colecciones">
-            {Array.from({ length: Math.min(pageSize, 3) }, (_, index) => <CollectionCardSkeleton key={index} />)}
+            {Array.from({ length: gridLimit }, (_, index) => <CollectionCardSkeleton key={index} />)}
           </PlaceholderGroup>}
         </div>
       )}

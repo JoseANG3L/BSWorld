@@ -87,7 +87,7 @@ html:has([data-home-count-pending]) {
   scrollbar-gutter: stable;
 }
 
-/* El pie se muestra cuando se conoce la altura de la cuadrícula inicial. */
+/* Espera a que se muestren los mods para colocar el pie debajo de todas las filas. */
 main:has([data-home-count-pending="true"]) + footer {
   display: none;
 }

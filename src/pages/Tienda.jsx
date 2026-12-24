@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useGridLayout } from '../hooks/useCatalogPageSize';
 import { Link } from 'react-router-dom';
-import { ArrowDown, Check, Coins, Gift, Layers3, Palette, Search, ShoppingBag, Trophy, UserRound, X } from 'lucide-react';
+import { ArrowDown, Check, Gift, Layers3, Palette, Search, ShoppingBag, ShoppingCart, Trophy, UserRound, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
@@ -19,10 +20,10 @@ import MobileFilterButton from '../components/MobileFilterButton';
 import MobileFilterSheet from '../components/MobileFilterSheet';
 import ContentTabs from '../components/ContentTabs';
 import PageHeader from '../components/PageHeader';
-import { Placeholder, PlaceholderGroup } from '../components/Placeholder';
+import PointsBalance from '../components/PointsBalance';
+import { PlaceholderGroup } from '../components/Placeholder';
 
-const numberFormat = new Intl.NumberFormat('es-ES');
-const gridClass = 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-3 min-[1150px]:grid-cols-6';
+const gridClass = 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 md:gap-3 lg:grid-cols-5 min-[1150px]:grid-cols-6 min-[1400px]:grid-cols-7 2xl:grid-cols-8 3xl:grid-cols-10';
 const EFFECT_FILTERS = [
   { id: 'all', label: 'Todos los efectos', icon: Layers3 },
   ...FRAME_EFFECT_OPTIONS,
@@ -124,15 +125,24 @@ function FrameGroupHeading({ heading, count }) {
 }
 
 function ShopSkeleton({ tab, filters }) {
-  const groups = getShopSkeletonGroups(tab, filters);
-  if (tab === 'mine') return <PlaceholderGroup label="Cargando mis marcos" className="flex h-5 items-center">
-    <Placeholder className="h-3 w-28 rounded" />
+  const { columns, placeholderCount: limit, mobile } = useGridLayout('frames');
+  if (tab === 'mine') return <PlaceholderGroup label="Cargando mis marcos" className={gridClass}>
+    {Array.from({ length: limit }, (_, index) => <FrameCardSkeleton key={index} />)}
   </PlaceholderGroup>;
+  const groups = [];
+  let remaining = limit;
+  for (const group of getShopSkeletonGroups(tab, filters)) {
+    const visible = Math.min(remaining, group.count);
+    groups.push({ ...group, visible });
+    // Cada categoría empieza en su propia fila.
+    remaining -= mobile ? visible : Math.ceil(visible / columns) * columns;
+    if (remaining <= 0) break;
+  }
   return <PlaceholderGroup className="space-y-5" label="Cargando tienda">
-    {groups.map(({ kind, heading, count }) => <div key={`${kind}-${heading.id}`} className="space-y-2.5">
+    {groups.map(({ kind, heading, count, visible }) => <div key={`${kind}-${heading.id}`} className="space-y-2.5">
       <FrameGroupHeading heading={heading} count={count} />
       <div className={gridClass}>
-        {Array.from({ length: count }, (_, index) => <FrameCardSkeleton key={index} />)}
+        {Array.from({ length: visible }, (_, index) => <FrameCardSkeleton key={index} />)}
       </div>
     </div>)}
   </PlaceholderGroup>;
@@ -243,19 +253,19 @@ export default function Tienda() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[65vh] w-full max-w-7xl flex-col gap-4 p-3 md:gap-5 md:p-4">
-      <PageHeader title="Tienda" icon={ShoppingBag} />
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-transparent dark:bg-amber-500/10">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-200 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"><Coins size={25} /></span>
-          <div>
-            <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Puntos disponibles</p>
-            {currentShop ? <p className="text-2xl font-bold tabular-nums text-amber-900 dark:text-amber-100" aria-live="polite">{numberFormat.format(currentShop.balance)}</p>
-              : error ? <span className="text-sm text-amber-800 dark:text-amber-300">Sin conexión</span>
-                : <PlaceholderGroup label="Cargando puntos"><Placeholder className="h-7 w-20 rounded" /></PlaceholderGroup>}
-          </div>
-        </div>
-        {achievementsPath && <Link to={achievementsPath} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-600 px-3 text-xs font-semibold text-white hover:bg-primary-700 md:text-sm"><Trophy size={17} /> Ganar puntos</Link>}
+    <div className="flex min-h-[65vh] w-full flex-col gap-4 p-3 md:gap-5 md:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <PageHeader title="Tienda" icon={ShoppingBag} />
+        <PointsBalance balance={currentShop?.balance} failed={Boolean(error)}>
+          {achievementsPath && <Link to={achievementsPath} aria-label="Ganar puntos" title="Ganar puntos"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-500/15">
+            <Trophy size={17} aria-hidden="true" /><span className="hidden sm:inline">Ganar puntos</span>
+          </Link>}
+          <Link to="/tienda/puntos" aria-label="Comprar puntos" title="Comprar puntos"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-2.5 text-xs font-semibold text-white hover:bg-primary-700">
+            <ShoppingCart size={17} aria-hidden="true" /><span className="hidden sm:inline">Comprar puntos</span>
+          </Link>
+        </PointsBalance>
       </div>
       <section ref={catalogRef} className="flex scroll-mt-[calc(var(--sticky-header-height,0px)+0.75rem)] flex-col gap-3">
         <h2 className="text-base font-bold text-gray-900 dark:text-white">Marcos de avatar</h2>

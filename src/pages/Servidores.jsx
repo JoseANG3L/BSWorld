@@ -9,7 +9,7 @@ import MobileFilterSheet from '../components/MobileFilterSheet';
 import ServerCard, { ServerCardSkeleton } from '../components/ServerCard';
 import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import { InlinePlaceholder } from '../components/Placeholder';
-import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
+import { useCatalogPageSize, useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { usePublicServers } from '../hooks/usePublicServers';
 import { VisitContext, useVisitState } from '../hooks/useVisitState';
 import { getServerVersion } from '../services/publicServers';
@@ -80,6 +80,7 @@ export default function Servidores() {
   const [visiblePages, setVisiblePages] = useVisitState('server-pages', 1);
   const [draftFilters, setDraftFilters] = useState(null);
   // Una columna menos que el catálogo permite leer los nombres y direcciones.
+  const placeholderCount = useGridPlaceholderCount('wide');
   const catalogPageSize = useCatalogPageSize();
   const pageSize = catalogPageSize < 6 ? 10 : catalogPageSize - 2;
 
@@ -217,7 +218,7 @@ export default function Servidores() {
       {!error && stale && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">La fuente no ha actualizado los servidores recientemente.</p>}
 
       {initialLoading ? (
-        <div className={serverGrid} aria-busy="true">{Array.from({ length: pageSize }, (_, index) => <ServerCardSkeleton key={index} />)}</div>
+        <div className={serverGrid} aria-busy="true">{Array.from({ length: placeholderCount }, (_, index) => <ServerCardSkeleton key={index} />)}</div>
       ) : error && !snapshot ? (
         <div role="alert" className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-gray-200 p-6 text-center dark:border-white/10">
           <ServerOff size={40} className="text-gray-400" aria-hidden="true" />

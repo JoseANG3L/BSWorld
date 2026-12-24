@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { LibraryBig, Plus } from 'lucide-react';
 import { useVisitState } from '../hooks/useVisitState';
-import { useCatalogPageSize } from '../hooks/useCatalogPageSize';
+import { useCatalogLayout } from '../hooks/useCatalogPageSize';
 import { useCollectionPages } from '../hooks/useCollectionPages';
 import { getCollectionsPage } from '../services/collections';
 import { collectionDateStart, DEFAULT_COLLECTION_FILTERS, hasCollectionFilters } from '../config/collectionFilters';
@@ -28,7 +28,7 @@ function CollectionList({ profileId, own, revision, count }) {
   const [search, setSearch] = useVisitState('profile-collection-search', '');
   const [filters, setFilters] = useVisitState('profile-collection-filters', DEFAULT_COLLECTION_FILTERS);
   const createdAfter = useMemo(() => collectionDateStart(filters.date), [filters.date]);
-  const pageSize = useCatalogPageSize(10);
+  const { pageSize, placeholderCount: gridLimit } = useCatalogLayout(10);
   const page = useCollectionPages(getCollectionsPage, {
     ownerId: profileId, search, createdAfter, sort: filters.sort, pageSize, slot: 'profile-collections', revision, keepVisitData: true,
   });
@@ -36,7 +36,7 @@ function CollectionList({ profileId, own, revision, count }) {
   const hasCriteria = Boolean(search.trim() || hasCollectionFilters(filters));
   const clearFilters = () => { setSearch(''); setFilters(DEFAULT_COLLECTION_FILTERS); };
   const remaining = !search.trim() && !createdAfter && Number.isInteger(count) ? Math.max(0, count - page.items.length) : null;
-  const placeholderCount = remaining === null ? Math.min(pageSize, 3) : Math.min(pageSize, remaining);
+  const placeholderCount = Math.min(gridLimit, remaining ?? gridLimit);
   const showEmpty = !page.error && !page.items.length && (!page.loading || remaining === 0);
 
   return (
