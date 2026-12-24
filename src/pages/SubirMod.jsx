@@ -514,8 +514,8 @@ const SubirMod = ({ isOpen, onClose }) => {
 
         {/* FOOTER FIJO CON NAVEGACIÓN Y BOTONES DE ACCIÓN */}
         <div className="flex-shrink-0 bg-white dark:bg-dark-bg border-t border-gray-200 dark:border-gray-800 px-4 py-3">
-          {imageDraft.uploading && (
-            <p role="status" className="mb-2 text-right text-xs font-medium text-gray-600 dark:text-gray-300">Subiendo imágenes…</p>
+          {imageDraft.uploadMessage && (
+            <p role="status" className="mb-2 text-right text-xs font-medium text-gray-600 dark:text-gray-300">{imageDraft.uploadMessage}</p>
           )}
           <div className="flex gap-3 justify-between items-center">
             <button 

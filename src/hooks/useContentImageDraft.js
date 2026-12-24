@@ -22,7 +22,7 @@ function releasePreviews(entries) {
 export function useContentImageDraft() {
   const selections = useRef(new Map());
   const [files, setFiles] = useState(() => new Map());
-  const [uploading, setUploading] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState('');
 
   const clear = useCallback(() => {
     const entries = selections.current;
@@ -73,12 +73,15 @@ export function useContentImageDraft() {
     const entries = localUrls.map(url => selections.current.get(url));
     if (entries.some(entry => !entry)) throw new Error('Vuelve a seleccionar las imágenes desde tu dispositivo.');
     try {
-      setUploading(true);
       const resolved = new Map();
       for (const [index, entry] of entries.entries()) {
         if (entry.discarded) throw new Error('Vuelve a seleccionar las imágenes desde tu dispositivo.');
         if (!entry.upload || entry.upload.userId !== userId) {
-          entry.upload = await uploadContentImage(userId, entry.id, entry.file);
+          setUploadMessage('Subiendo imágenes…');
+          entry.upload = await uploadContentImage(userId, entry.id, entry.file, {
+            isDiscarded: () => entry.discarded,
+            onRetry: () => setUploadMessage('Reintentando la subida…'),
+          });
           if (entry.discarded) {
             removeUploads([entry.upload.path]);
             throw new Error('Vuelve a seleccionar las imágenes desde tu dispositivo.');
@@ -90,9 +93,9 @@ export function useContentImageDraft() {
       for (const entry of entries) entry.usedInSave = true;
       return values.map(url => resolved.get(url) ?? url);
     } finally {
-      setUploading(false);
+      setUploadMessage('');
     }
   };
 
-  return { files, selectFiles, discard, clear, resolveForSave, uploading };
+  return { files, selectFiles, discard, clear, resolveForSave, uploadMessage };
 }

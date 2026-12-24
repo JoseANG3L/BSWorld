@@ -472,7 +472,7 @@ function ContentEditor({ id, user }) {
           title={'Cambiar ' + FIELD_LABELS[editing.field].toLowerCase()}
           wide={['descripcion', 'tipo', 'visibilidad', 'creadores', 'galeria', 'descargas'].includes(editing.field)}
           saving={saving}
-          savingText={imageDraft.uploading ? 'Subiendo imágenes…' : undefined}
+          savingText={imageDraft.uploadMessage || undefined}
           hasChanges={hasChanges}
           error={editing.field === 'creadores' && editError?.validation ? null : editError?.message}
           onClose={closeEditor}
