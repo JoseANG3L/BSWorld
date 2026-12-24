@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, Check, Coins, Layers3, Search, ShoppingBag, Trophy, UserRound, X } from 'lucide-react';
+import { ArrowDown, Check, Coins, Gift, Layers3, Palette, Search, ShoppingBag, Trophy, UserRound, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
@@ -9,7 +9,9 @@ import { equipProfileFrame, getRewardShop, redeemProfileFrame } from '../service
 import { publishAvatarFrame } from '../services/avatarFrames';
 import { FRAME_RARITIES, getFrameRarity } from '../config/frameRarities';
 import { BORDER_EFFECT_LABELS } from '../config/frameBorderEffects';
-import { FRAME_EFFECT_OPTIONS, IMAGE_EFFECT_LABELS, getFrameEffectType, getFrameImageEffect } from '../config/frameImageEffects';
+import { FRAME_EFFECT_OPTIONS, IMAGE_EFFECT_LABELS, getFrameEffectType, getFrameImageEffect, getFrameThemeCategory } from '../config/frameImageEffects';
+import { FRAME_IMAGE_THEMES, FRAME_THEME_CATEGORIES } from '../config/frameThemes';
+import { filterShopFrames, getFrameShopSection, getShopSkeletonGroups, groupShopFrames } from '../utils/frameShopCatalog';
 import FrameCard, { FrameCardSkeleton, RarityBadge } from '../components/FrameCard';
 import FilterDropdown from '../components/FilterDropdown';
 import FilterOptionButton from '../components/FilterOptionButton';
@@ -29,15 +31,25 @@ const RARITY_FILTERS = [
   { id: 'all', label: 'Todas las rarezas', icon: Layers3 },
   ...FRAME_RARITIES.map(({ id, label, icon, color }) => ({ id, label, icon, iconClassName: color })),
 ];
-const DEFAULT_FILTERS = { rarities: [], effects: [] };
-const FILTER_GROUPS = [
-  { key: 'rarities', label: 'Rareza', options: RARITY_FILTERS, multipleLabel: 'rarezas' },
-  { key: 'effects', label: 'Tipo de efecto', options: EFFECT_FILTERS, multipleLabel: 'efectos' },
+const CATEGORY_FILTERS = [
+  { id: 'all', label: 'Todas las categorías', icon: Layers3 },
+  ...FRAME_THEME_CATEGORIES.filter(category => category.id !== 'festive' && Object.values(FRAME_IMAGE_THEMES).some(theme => (theme.category ?? 'other') === category.id))
+    .map(({ id, label, icon, color }) => ({ id, label, icon, iconClassName: color })),
 ];
+const DEFAULT_FILTERS = { rarities: [], effects: [], categories: [] };
+const DEFAULT_VIEW = { search: '', filters: DEFAULT_FILTERS };
+const RARITY_GROUP = { key: 'rarities', label: 'Rareza', options: RARITY_FILTERS, multipleLabel: 'rarezas' };
+const EFFECT_GROUP = { key: 'effects', label: 'Tipo de efecto', options: EFFECT_FILTERS, multipleLabel: 'efectos' };
+const CATEGORY_GROUP = { key: 'categories', label: 'Categoría', options: CATEGORY_FILTERS, multipleLabel: 'categorías' };
+const FILTER_GROUPS = {
+  general: [RARITY_GROUP, { ...EFFECT_GROUP, options: EFFECT_FILTERS.filter(option => option.id !== 'theme') }],
+  themes: [RARITY_GROUP, CATEGORY_GROUP],
+  festive: [RARITY_GROUP],
+  mine: [RARITY_GROUP, EFFECT_GROUP],
+};
 
-const hasFrameFilters = filters => filters.rarities.length > 0 || filters.effects.length > 0;
+const hasFrameFilters = filters => Object.values(filters).some(selection => selection.length > 0);
 const normalizeSearch = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-const matchesSelection = (selection, id) => selection.length === 0 || selection.includes(id);
 const frameCardId = id => `avatar-frame-${id}`;
 
 function toggleFrameFilter(filters, key, id) {
@@ -50,16 +62,19 @@ function matchesFrameSearch(frame, terms) {
   if (!terms.length) return true;
   const imageEffect = getFrameImageEffect(frame);
   const frameType = getFrameEffectType(frame);
+  const category = getFrameThemeCategory(frame);
   const text = normalizeSearch([
     frame.title, frame.description, frame.id, getFrameRarity(frame).label,
     frameType !== 'static' && BORDER_EFFECT_LABELS[frame.effect], IMAGE_EFFECT_LABELS[imageEffect],
-    EFFECT_FILTERS.find(option => option.id === frameType)?.label,
+    EFFECT_FILTERS.find(option => option.id === frameType)?.label, FRAME_THEME_CATEGORIES.find(item => item.id === category)?.label,
+    category === 'festive' && 'Festivos',
   ].filter(Boolean).join(' '));
   return terms.every(term => text.includes(term));
 }
 
-function FrameFilters({ search, onSearchChange, filters, onChange }) {
+function FrameFilters({ tab, search, onSearchChange, filters, onChange }) {
   const [draft, setDraft] = useState(null);
+  const filterGroups = FILTER_GROUPS[tab];
 
   return (
     <div className="flex min-w-0 items-center gap-2 md:gap-3">
@@ -75,7 +90,7 @@ function FrameFilters({ search, onSearchChange, filters, onChange }) {
       </div>
       <MobileFilterButton className="md:hidden" open={draft !== null} active={hasFrameFilters(filters)} onClick={() => setDraft(filters)} />
 
-      {FILTER_GROUPS.map(({ key, label, options, multipleLabel }) => (
+      {filterGroups.map(({ key, label, options, multipleLabel }) => (
         <div key={key} className="hidden min-w-0 shrink-0 md:block md:w-52">
           <FilterDropdown label={label} options={options} value={filters[key]} icon={Layers3} multipleLabel={multipleLabel}
             onChange={id => onChange(toggleFrameFilter(filters, key, id))} />
@@ -83,7 +98,7 @@ function FrameFilters({ search, onSearchChange, filters, onChange }) {
       ))}
 
       {draft && <MobileFilterSheet onClose={() => setDraft(null)} onApply={() => { onChange(draft); setDraft(null); }}>
-        {FILTER_GROUPS.map(({ key, label, options }) => <fieldset key={key} className="min-w-0">
+        {filterGroups.map(({ key, label, options }) => <fieldset key={key} className="min-w-0">
           <legend className="mb-2 text-sm font-semibold">{label}</legend>
           <div className="grid grid-cols-2 gap-2">
             {options.map(option => <FilterOptionButton key={option.id} variant="row" icon={option.icon} iconClassName={option.iconClassName}
@@ -99,29 +114,23 @@ function FrameFilters({ search, onSearchChange, filters, onChange }) {
   );
 }
 
-function RarityHeading({ rarity, count }) {
+function FrameGroupHeading({ heading, count }) {
   return <div className="flex items-center justify-between gap-2">
-    <h3 className={clsx('flex items-center gap-2 text-sm font-bold md:text-base', rarity.color)}>
-      <rarity.icon size={18} aria-hidden="true" /> {rarity.label}
+    <h3 className={clsx('flex items-center gap-2 text-sm font-bold md:text-base', heading.color)}>
+      <heading.icon size={18} aria-hidden="true" /> {heading.label}
     </h3>
-    <span className="text-xs text-gray-500 dark:text-gray-400">{count} {count === 1 ? 'marco' : 'marcos'}</span>
+    <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{count} {count === 1 ? 'marco' : 'marcos'}</span>
   </div>;
 }
 
-function ShopSkeleton({ filters }) {
-  const rarities = FRAME_RARITIES.filter(rarity => matchesSelection(filters.rarities, rarity.id)).map(rarity => {
-    const staticCount = rarity.id === 'common' ? rarity.catalogCount : 0;
-    return {
-      rarity,
-      count: (matchesSelection(filters.effects, 'static') ? staticCount : 0) +
-        (matchesSelection(filters.effects, 'image') ? rarity.imageCount : 0) +
-        (matchesSelection(filters.effects, 'theme') ? rarity.themeCount : 0) +
-        (matchesSelection(filters.effects, 'border') ? rarity.catalogCount - rarity.imageCount - rarity.themeCount - staticCount : 0),
-    };
-  }).filter(group => group.count > 0);
+function ShopSkeleton({ tab, filters }) {
+  const groups = getShopSkeletonGroups(tab, filters);
+  if (tab === 'mine') return <PlaceholderGroup label="Cargando mis marcos" className="flex h-5 items-center">
+    <Placeholder className="h-3 w-28 rounded" />
+  </PlaceholderGroup>;
   return <PlaceholderGroup className="space-y-5" label="Cargando tienda">
-    {rarities.map(({ rarity, count }) => <div key={rarity.id} className="space-y-2.5">
-      <RarityHeading rarity={rarity} count={count} />
+    {groups.map(({ kind, heading, count }) => <div key={`${kind}-${heading.id}`} className="space-y-2.5">
+      <FrameGroupHeading heading={heading} count={count} />
       <div className={gridClass}>
         {Array.from({ length: count }, (_, index) => <FrameCardSkeleton key={index} />)}
       </div>
@@ -136,11 +145,11 @@ export default function Tienda() {
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(null);
-  const [ownedOnly, setOwnedOnly] = useState(false);
-  const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [activeTab, setActiveTab] = useState('general');
+  const [tabViews, setTabViews] = useState({});
   const [frameJump, setFrameJump] = useState(null);
   const shopVersion = useRef(0);
+  const catalogRef = useRef(null);
   const userId = user?.id;
   const ready = Boolean(user?.username);
   const liveFrame = useAvatarFrame(userId);
@@ -165,23 +174,36 @@ export default function Tienda() {
   const frames = currentShop?.frames ?? [];
   const equippedFrameId = liveFrameId === undefined ? currentShop?.equipped_frame_id : liveFrameId;
   const equipped = frames.find(frame => frame.id === equippedFrameId);
-  const ownedCount = frames.filter(frame => frame.owned).length;
-  const activeTab = ownedOnly ? 'mine' : 'all';
+  const frameCounts = { general: 0, themes: 0, festive: 0, mine: 0 };
+  for (const frame of frames) {
+    frameCounts[getFrameShopSection(frame)]++;
+    if (frame.owned) frameCounts.mine++;
+  }
+  const ownedCount = frameCounts.mine;
   const shopTabs = [
-    { id: 'all', label: 'Todos', icon: Layers3, count: currentShop ? frames.length : error ? undefined : null },
-    { id: 'mine', label: 'Mis marcos', icon: UserRound, count: currentShop ? ownedCount : error ? undefined : null },
-  ];
+    { id: 'general', label: 'Generales', icon: Layers3 },
+    { id: 'themes', label: 'Temáticos', icon: Palette },
+    { id: 'festive', label: 'Festivos', icon: Gift },
+    { id: 'mine', label: 'Mis marcos', icon: UserRound },
+  ].map(tab => ({ ...tab, count: currentShop ? frameCounts[tab.id] : error ? undefined : null }));
+  const { search, filters } = tabViews[activeTab] ?? DEFAULT_VIEW;
+  const updateView = changes => setTabViews(previous => ({
+    ...previous, [activeTab]: { ...(previous[activeTab] ?? DEFAULT_VIEW), ...changes },
+  }));
+  const resetView = tab => setTabViews(previous => ({ ...previous, [tab]: DEFAULT_VIEW }));
   const searchTerms = normalizeSearch(search).split(/\s+/).filter(Boolean);
-  const available = (ownedOnly ? frames.filter(frame => frame.owned) : frames).filter(frame => {
-    const matchesEffect = matchesSelection(filters.effects, getFrameEffectType(frame));
-    return matchesEffect && matchesFrameSearch(frame, searchTerms);
-  });
-  const groups = FRAME_RARITIES.map(rarity => ({
-    rarity,
-    frames: available.filter(frame => getFrameRarity(frame).id === rarity.id)
-      .sort((first, second) => first.price - second.price || first.sort_order - second.sort_order)
-  })).filter(group => group.frames.length && matchesSelection(filters.rarities, group.rarity.id));
+  const available = filterShopFrames(frames, activeTab, filters).filter(frame => matchesFrameSearch(frame, searchTerms));
+  const groups = groupShopFrames(available);
   const achievementsPath = user.username ? `/u/${encodeURIComponent(user.username)}?tab=logros` : null;
+
+  const changeTab = id => {
+    if (id === activeTab) return;
+    const catalog = catalogRef.current;
+    if (catalog && catalog.getBoundingClientRect().top < 0) {
+      catalog.scrollIntoView({ block: 'start', behavior: 'auto' });
+    }
+    setActiveTab(id);
+  };
 
   useEffect(() => {
     if (!frameJump) return;
@@ -193,10 +215,10 @@ export default function Tienda() {
 
   const showEquippedFrame = () => {
     if (!equipped) return;
-    if (!groups.some(group => group.frames.some(frame => frame.id === equipped.id))) {
-      setSearch('');
-      setFilters(DEFAULT_FILTERS);
-      if (ownedOnly && !equipped.owned) setOwnedOnly(false);
+    if (!available.some(frame => frame.id === equipped.id)) {
+      const targetTab = activeTab === 'mine' && equipped.owned ? 'mine' : getFrameShopSection(equipped);
+      resetView(targetTab);
+      setActiveTab(targetTab);
     }
     setFrameJump({ id: equipped.id });
   };
@@ -235,14 +257,15 @@ export default function Tienda() {
         </div>
         {achievementsPath && <Link to={achievementsPath} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-600 px-3 text-xs font-semibold text-white hover:bg-primary-700 md:text-sm"><Trophy size={17} /> Ganar puntos</Link>}
       </div>
-      <section className="flex flex-col gap-3">
+      <section ref={catalogRef} className="flex scroll-mt-[calc(var(--sticky-header-height,0px)+0.75rem)] flex-col gap-3">
         <h2 className="text-base font-bold text-gray-900 dark:text-white">Marcos de avatar</h2>
         <div className="sticky top-[var(--sticky-header-height,0px)] z-30 -mx-3 bg-white px-3 pt-1.5 shadow-sm dark:bg-dark-bg dark:shadow-black/30 md:-mx-4 md:px-4 motion-safe:max-lg:transition-[top] motion-safe:max-lg:duration-200 motion-safe:max-lg:ease-out">
-          <ContentTabs tabs={shopTabs} active={activeTab} onChange={id => setOwnedOnly(id === 'mine')}
+          <ContentTabs tabs={shopTabs} active={activeTab} onChange={changeTab}
             label="Marcos de avatar" idPrefix="shop-tab" panelId="shop-frames-panel" disabled={!currentShop} />
         </div>
         <div id="shop-frames-panel" role="tabpanel" aria-labelledby={`shop-tab-${activeTab}`} className="isolate flex min-w-0 flex-col gap-3">
-          <FrameFilters search={search} onSearchChange={setSearch} filters={filters} onChange={setFilters} />
+          <FrameFilters key={activeTab} tab={activeTab} search={search} onSearchChange={value => updateView({ search: value })}
+            filters={filters} onChange={value => updateView({ filters: value })} />
           {equipped && <button type="button" onClick={showEquippedFrame}
             className="flex w-full items-center gap-2 rounded-lg bg-primary-50 px-3 py-2 text-left text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-primary-500/10 dark:text-primary-300 dark:hover:bg-primary-500/20">
             <Check size={16} className="shrink-0" aria-hidden="true" />
@@ -252,20 +275,21 @@ export default function Tienda() {
           {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/20 dark:text-red-300">
             <span>{error}</span><button type="button" className="font-semibold underline" onClick={() => { setError(null); setAttempt(value => value + 1); }}>Reintentar</button>
           </div>}
-          {!currentShop ? !error && <ShopSkeleton filters={filters} /> : groups.length > 0 ? (
-            <div className="space-y-5">{groups.map(({ rarity, frames }) => <section key={rarity.id} data-frame-category={rarity.id} className="space-y-2.5">
-              <RarityHeading rarity={rarity} count={frames.length} />
+          {!currentShop ? !error && <ShopSkeleton tab={activeTab} filters={filters} /> : groups.length > 0 ? (
+            <div className="space-y-5">{groups.map(({ kind, heading, frames }) => <section key={`${kind}-${heading.id}`}
+              data-frame-category={kind === 'rarity' ? heading.id : undefined} data-frame-theme-category={kind === 'theme' ? heading.id : undefined} className="space-y-2.5">
+              <FrameGroupHeading heading={heading} count={frames.length} />
               <div className={gridClass}>{frames.map(frame => <FrameCard key={frame.id} id={frameCardId(frame.id)} frame={frame} user={user} balance={currentShop.balance} equipped={frame.id === equippedFrameId} pending={pending}
                 onRedeem={id => changeFrame(id, true)} onEquip={changeFrame} />)}</div>
             </section>)}</div>
           ) : <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center text-sm text-gray-500 dark:text-gray-400">
             <ShoppingBag size={38} className="text-gray-300 dark:text-gray-600" />
-            <p>{ownedOnly && !ownedCount ? 'Todavía no tienes marcos.' : 'No se encontraron marcos con esta búsqueda o filtros.'}</p>
+            <p>{activeTab === 'mine' && !ownedCount ? 'Todavía no tienes marcos.' : 'No se encontraron marcos con esta búsqueda o filtros.'}</p>
             <button type="button" className="font-semibold text-primary-600 dark:text-primary-400" onClick={() => {
-              setSearch('');
-              setFilters(DEFAULT_FILTERS);
-              if (!ownedCount) setOwnedOnly(false);
-            }}>{ownedOnly && !ownedCount ? 'Explorar tienda' : 'Limpiar búsqueda y filtros'}</button>
+              const targetTab = activeTab === 'mine' && !ownedCount ? 'general' : activeTab;
+              resetView(targetTab);
+              changeTab(targetTab);
+            }}>{activeTab === 'mine' && !ownedCount ? 'Explorar tienda' : 'Limpiar búsqueda y filtros'}</button>
           </div>}
         </div>
       </section>

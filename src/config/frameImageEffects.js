@@ -105,3 +105,9 @@ export function getFrameEffectType(frame) {
   if (effect && Object.hasOwn(FRAME_IMAGE_THEMES, effect)) return 'theme';
   return effect ? 'image' : 'border';
 }
+
+export function getFrameThemeCategory(frame) {
+  const effect = getFrameImageEffect(frame);
+  const theme = effect && FRAME_IMAGE_THEMES[effect];
+  return theme ? theme.category ?? 'other' : null;
+}
