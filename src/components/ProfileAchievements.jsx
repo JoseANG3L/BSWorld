@@ -6,6 +6,7 @@ import AchievementCard, { AchievementCardSkeleton } from './AchievementCard';
 import { Placeholder, PlaceholderGroup } from './Placeholder';
 import { useToast } from '../hooks/useToast';
 import { claimAchievementPoints, getRewardBalance } from '../services/rewards';
+import { watchPointUpdates } from '../services/watchPointUpdates';
 
 const gridClass = 'grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 md:gap-3';
 const numberFormat = new Intl.NumberFormat('es-ES');
@@ -30,17 +31,18 @@ export default function ProfileAchievements({ profileId, own, achievements }) {
 
   useEffect(() => {
     if (!own || !profileId) return;
-    const controller = new AbortController();
-    const version = walletVersion.current;
-    getRewardBalance(controller.signal).then(balance => {
-      if (!controller.signal.aborted && version === walletVersion.current) {
-        setWallet(balance);
-        setWalletError(false);
+    return watchPointUpdates(async signal => {
+      const version = walletVersion.current;
+      try {
+        const balance = await getRewardBalance(signal);
+        if (!signal.aborted && version === walletVersion.current) {
+          setWallet(balance);
+          setWalletError(false);
+        }
+      } catch {
+        if (!signal.aborted && version === walletVersion.current) setWalletError(true);
       }
-    }).catch(() => {
-      if (!controller.signal.aborted && version === walletVersion.current) setWalletError(true);
     });
-    return () => controller.abort();
   }, [own, profileId, walletRetry]);
 
   const claim = async id => {
@@ -72,7 +74,7 @@ export default function ProfileAchievements({ profileId, own, achievements }) {
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-200 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"><Coins size={23} aria-hidden="true" /></span>
           <div>
             <h2 className="text-xs font-semibold text-amber-800 dark:text-amber-300">Puntos disponibles</h2>
-            {walletError ? <button type="button" className="text-xs font-semibold text-amber-700 underline dark:text-amber-300" onClick={() => setWalletRetry(value => value + 1)}>Reintentar</button>
+            {walletError && wallet === null ? <button type="button" className="text-xs font-semibold text-amber-700 underline dark:text-amber-300" onClick={() => setWalletRetry(value => value + 1)}>Reintentar</button>
               : wallet === null ? <PlaceholderGroup label="Cargando puntos" className="h-6"><Placeholder className="h-5 w-16 rounded" /></PlaceholderGroup>
                 : <p className="text-xl font-bold tabular-nums text-amber-900 dark:text-amber-100" aria-live="polite">{numberFormat.format(wallet)}</p>}
           </div>

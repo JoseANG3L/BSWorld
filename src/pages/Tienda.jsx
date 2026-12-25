@@ -6,7 +6,8 @@ import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
 import useAvatarFrame from '../hooks/useAvatarFrame';
-import { equipProfileFrame, getRewardShop, redeemProfileFrame } from '../services/rewards';
+import { equipProfileFrame, getRewardBalance, getRewardShop, redeemProfileFrame } from '../services/rewards';
+import { watchPointUpdates } from '../services/watchPointUpdates';
 import { publishAvatarFrame } from '../services/avatarFrames';
 import { FRAME_RARITIES, getFrameRarity } from '../config/frameRarities';
 import { BORDER_EFFECT_LABELS } from '../config/frameBorderEffects';
@@ -181,6 +182,18 @@ export default function Tienda() {
   }, [userId, ready, attempt, liveFrameId]);
 
   const currentShop = shop?.userId === userId ? shop : null;
+  const hasShop = Boolean(currentShop);
+  useEffect(() => {
+    if (!hasShop || pending) return;
+    return watchPointUpdates(async signal => {
+      const version = shopVersion.current;
+      const balance = await getRewardBalance(signal).catch(() => null);
+      if (signal.aborted || balance == null || version !== shopVersion.current) return;
+      setShop(previous => previous?.userId === userId && previous.balance !== balance
+        ? { ...previous, balance } : previous);
+    }, { immediate: false });
+  }, [hasShop, userId, pending]);
+
   const frames = currentShop?.frames ?? [];
   const equippedFrameId = liveFrameId === undefined ? currentShop?.equipped_frame_id : liveFrameId;
   const equipped = frames.find(frame => frame.id === equippedFrameId);

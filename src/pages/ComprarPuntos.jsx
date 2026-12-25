@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ShoppingBag, ShoppingCart, CheckCircle2, Coins, CreditCard, ExternalLink, Info, LockKeyhole, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getRewardBalance } from '../services/rewards';
+import { watchPointUpdates } from '../services/watchPointUpdates';
 import { getPointCatalog, getPointOrders, requestCheckout } from '../services/pointCheckout';
 import { trialPacks } from '../config/pointPacks';
 import PageHeader from '../components/PageHeader';
@@ -35,7 +36,7 @@ function PointsCheckout() {
   const [history, setHistory] = useState(null);
   const [historyError, setHistoryError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [confirmation, setConfirmation] = useState(null);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [retry, setRetry] = useState(0);
@@ -44,6 +45,10 @@ function PointsCheckout() {
   const testing = catalog?.mode !== 'live';
   const selected = catalog?.packages.find(pack => pack.points === selection);
   const canBuy = catalog?.ready && selected && history && !historyError && !busy && !returning;
+  const confirmedOrder = history?.orders.find(order => order.order_id === confirmation?.orderId);
+  const message = confirmation && receipt(confirmedOrder?.refunded_cents
+    ? { status: 'refunded' }
+    : confirmation.result, testing);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -56,19 +61,18 @@ function PointsCheckout() {
   }, [retry]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    getRewardBalance(controller.signal).then(value => {
-      if (!controller.signal.aborted) setBalance(value);
-    }).catch(() => { if (!controller.signal.aborted) setBalance(undefined); });
-    if (catalog?.ready) {
-      getPointOrders(catalog.mode, controller.signal).then(data => {
-        if (!controller.signal.aborted) {
-          setHistory(data);
-          setHistoryError(false);
-        }
-      }).catch(() => { if (!controller.signal.aborted) setHistoryError(true); });
-    }
-    return () => controller.abort();
+    if (!catalog) return;
+    return watchPointUpdates(async signal => {
+      const [wallet, orders] = await Promise.allSettled([
+        getRewardBalance(signal),
+        catalog.ready ? getPointOrders(catalog.mode, signal) : null,
+      ]);
+      if (signal.aborted) return;
+      if (wallet.status === 'fulfilled') setBalance(wallet.value);
+      else setBalance(previous => previous ?? undefined);
+      if (orders.status === 'fulfilled') setHistory(orders.value);
+      setHistoryError(orders.status === 'rejected');
+    });
   }, [catalog, refresh]);
 
   // El regreso de PayPal solo inicia la verificación. El saldo se calcula en Supabase.
@@ -77,7 +81,7 @@ function PointsCheckout() {
     let active = true;
     requestCheckout({ action: 'confirm', orderId }).then(result => {
       if (!active) return;
-      setMessage(receipt(result, catalog.mode === 'sandbox'));
+      setConfirmation({ orderId, result });
       setParams({}, { replace: true });
       setRefresh(n => n + 1);
     }).catch(cause => { if (active) setError(cause.message); });
@@ -88,7 +92,7 @@ function PointsCheckout() {
     if (busy || !catalog?.ready || returning) return;
     setBusy(true);
     setError('');
-    setMessage('');
+    setConfirmation(null);
     try {
       const result = await requestCheckout(existingId
         ? { action: 'confirm', orderId: existingId }
@@ -99,7 +103,7 @@ function PointsCheckout() {
         window.location.assign(result.url);
         return;
       }
-      setMessage(receipt(result, testing));
+      setConfirmation({ orderId: existingId, result });
       setRefresh(n => n + 1);
     } catch (cause) {
       setError(cause.message);
@@ -124,7 +128,7 @@ function PointsCheckout() {
       {catalog && testing && <div className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300">
         <Info size={17} className="mt-0.5 shrink-0" />
         <div>
-          {history && <p className="font-semibold text-gray-900 dark:text-white">Saldo de prueba · {number.format(history.test_balance)} puntos</p>}
+          {history && <p aria-live="polite" className="font-semibold text-gray-900 dark:text-white">Saldo de prueba · {number.format(history.test_balance)} puntos</p>}
           <p>PayPal Sandbox · Precios de prueba. Los pagos son simulados y los puntos de prueba se guardan por separado.</p>
         </div>
       </div>}
@@ -182,7 +186,7 @@ function PointsCheckout() {
                   <p className="font-semibold">{number.format(order.points)} puntos · {money.format(order.amount_cents / 100)}</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">{date.format(new Date(order.created_at))} · {order.order_id}</p>
                 </div>
-                {order.refunded_cents ? <span>Reembolso de {money.format(order.refunded_cents / 100)}</span>
+                {order.refunded_cents ? <span role="status">Reembolso de {money.format(order.refunded_cents / 100)}</span>
                   : order.paid_at ? <span className="text-green-600 dark:text-green-400">Acreditado</span>
                     : <button type="button" className="font-semibold text-primary-600 dark:text-primary-400" disabled={busy || returning}
                       onClick={() => checkout(order.order_id)}>Verificar pedido</button>}
