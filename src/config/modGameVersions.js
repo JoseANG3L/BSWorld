@@ -1,7 +1,6 @@
 import { DOWNLOAD_LABELS } from './downloadLabels.js';
 
 export const UNSPECIFIED_GAME_VERSION = 'Sin versión indicada';
-export const PRESET_GAME_VERSIONS = DOWNLOAD_LABELS.filter(label => label.startsWith('API '));
 
 const VERSION = '\\d+\\.\\d+(?:\\.\\d+)?(?:(?:a|b|rc)\\d+)?';
 const API_LABEL = new RegExp(`^API\\s*(\\d+)\\s*\\(\\s*(${VERSION})\\s*(\\+?)\\s*\\)`, 'i');
@@ -21,6 +20,8 @@ export function getModGameVersions(downloads) {
   }
   return versions.size ? [...versions] : [UNSPECIFIED_GAME_VERSION];
 }
+
+export const PRESET_GAME_VERSIONS = getModGameVersions(DOWNLOAD_LABELS.map(label => ({ label })));
 
 export function sortModGameVersions(versions) {
   return [...new Set(versions)].sort((a, b) => {

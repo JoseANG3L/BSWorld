@@ -11,6 +11,7 @@ import { InlinePlaceholder } from '../components/Placeholder';
 import { useAuth } from '../context/AuthContext';
 import { toLocalDateInput, toLocalDateTimeInput } from '../utils/contentDate';
 import { withDownloadId } from '../utils/downloadId';
+import { editableDownload } from '../utils/downloadProviders';
 import { v4 as uuidv4 } from 'uuid';
 import Card from '../components/Card';
 
@@ -68,7 +69,7 @@ const AdminUpload = () => {
           setCreationDateEdited(false);
 
           if (data.descargas && data.descargas.length > 0) {
-            setDescargas(data.descargas.map(withDownloadId));
+            setDescargas(data.descargas.map(withDownloadId).map(editableDownload));
           }
         } else {
           alert("No se encontró el contenido a editar");

@@ -2,6 +2,7 @@ import { supabase } from './supabaseClient';
 import { v4 as uuidv4 } from 'uuid';
 import { CARD_COLUMNS, catalogStamp, isCatalogVersionCurrent, clearCatalogPages, isMissingView, literalPattern, readPublicRows } from './catalog';
 import { withDownloadId } from '../utils/downloadId';
+import { withDownloadProviders } from '../utils/downloadProviders';
 import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
 import { PUBLIC_USER_COLUMNS } from '../config/publicUserFields';
 import { rememberAvatarFrame } from './avatarFrames';
@@ -180,7 +181,7 @@ async function saveContentRow(id, changes, columns) {
   if (Array.isArray(changes.descargas)) {
     return updateDownloadsSafely(id, currentDownloads => ({
       ...changes,
-      descargas: preserveDownloadCounts(changes.descargas, currentDownloads)
+      descargas: withDownloadProviders(preserveDownloadCounts(changes.descargas, currentDownloads))
     }), columns);
   }
 
@@ -293,6 +294,7 @@ export const createRevision = async (originalId, data, userId) => {
       likes_count: 0
     };
     
+    if (Array.isArray(data.descargas)) revisionData.descargas = withDownloadProviders(data.descargas);
     const { error: insertError } = await supabase
       .from('content')
       .insert(revisionData);
@@ -482,7 +484,7 @@ export const createContent = async (data, isUserSubmission = false) => {
 
   const payload = { ...data, id: newId, creado: data.creado || new Date().toISOString(), estado: finalStatus, vistas: 0 };
   if (Array.isArray(payload.descargas)) {
-    payload.descargas = payload.descargas.map(download => ({ ...download, id: download.id || uuidv4() }));
+    payload.descargas = withDownloadProviders(payload.descargas).map(download => ({ ...download, id: download.id || uuidv4() }));
   }
   const { error } = await supabase.from('content').insert(payload);
   if (error) throw error;

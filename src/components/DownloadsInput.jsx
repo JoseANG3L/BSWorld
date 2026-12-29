@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { DOWNLOAD_LABELS, DEFAULT_DOWNLOAD_LABEL, CUSTOM_DOWNLOAD_LABEL } from '../config/downloadLabels';
+import { downloadOptions } from '../utils/downloadProviders';
 
 function revealOption(menu, option) {
   if (!option) return;
@@ -33,6 +34,7 @@ const DownloadsInput = ({
   const menuId = useId();
 
   const activeDownloads = Array.isArray(downloads) ? downloads : internalDownloads;
+  const options = downloadOptions(activeDownloads);
 
   const isValidUrl = (url) => {
     if (!url) return true;
@@ -75,7 +77,10 @@ const DownloadsInput = ({
         updatedItem.label = value;
         updatedItem.presetLabel = customLabel;
       } else if (field === 'url') {
+        if (value.trim() !== item.url?.trim()) delete updatedItem.variant;
         updatedItem.url = value;
+      } else if (field === 'variant') {
+        updatedItem.variant = value;
       }
 
       return updatedItem;
@@ -208,11 +213,14 @@ const DownloadsInput = ({
             : presets.includes(currentLabel) ? currentLabel : customLabel;
           const isCustom = currentPreset === customLabel;
           const isOpen = openDropdown?.index === index;
+          const { needsVariant, suggestion, displayLabel } = options[index];
+          const duplicate = needsVariant && options.some((other, i) =>
+            i !== index && other.displayLabel === displayLabel);
           
           return (
-            <div key={`download-item-${index}`} className={clsx(
-              inlineOptions ? 'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-1.5 py-3 first:pt-0 last:pb-0' : 'flex flex-col items-center gap-1 md:flex-row',
-              inlineOptions && (isCustom ? 'md:grid-cols-[10rem_10rem_minmax(0,1fr)_auto]' : 'md:grid-cols-[10rem_minmax(0,1fr)_auto]')
+            <div key={download.id || `download-item-${index}`} className={clsx(
+              inlineOptions ? 'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-1.5 py-3 first:pt-0 last:pb-0' : 'grid grid-cols-1 items-center gap-1',
+              isCustom ? 'md:grid-cols-[10rem_10rem_minmax(0,1fr)_auto]' : 'md:grid-cols-[10rem_minmax(0,1fr)_auto]'
             )}>
               {/* Selector de preset */}
               <div className={clsx('relative w-full md:min-w-40 md:max-w-40', inlineOptions && 'col-span-2 md:col-span-1')}>
@@ -280,7 +288,7 @@ const DownloadsInput = ({
                   aria-label={`Etiqueta personalizada ${index + 1}`}
                   onChange={(e) => handleDownloadChange(index, 'label', e.target.value)}
                   placeholder={customPlaceholder}
-                  className={clsx("w-full px-3 py-2 text-sm bg-white dark:bg-[#222529] transition-all duration-300 border border-gray-300 rounded-xl outline-none dark:text-white shadow-sm", inlineOptions ? 'col-span-2 min-w-0 md:col-span-1' : 'md:w-48 md:shrink-0', withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
+                  className={clsx("min-w-0 w-full px-3 py-2 text-sm bg-white dark:bg-[#222529] transition-all duration-300 border border-gray-300 rounded-xl outline-none dark:text-white shadow-sm", inlineOptions && 'col-span-2 md:col-span-1', withBorder ? "dark:border-gray-700" : "dark:border-transparent")}
                 />
               )}
 
@@ -308,6 +316,24 @@ const DownloadsInput = ({
               >
                 <Trash2 size={16} />
               </button>
+              {needsVariant && (
+                <label className="col-span-full flex flex-wrap items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
+                  Variante
+                  <input
+                    type="text"
+                    value={download.variant || ''}
+                    aria-label={`Variante de descarga ${index + 1}`}
+                    placeholder={suggestion ? `Automática · ${suggestion}` : 'Android, Windows, Español…'}
+                    onChange={event => handleDownloadChange(index, 'variant', event.target.value)}
+                    className={clsx('min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary-500 dark:bg-[#222529] dark:text-white', withBorder ? 'dark:border-gray-700' : 'dark:border-transparent')}
+                  />
+                  {duplicate && (
+                    <span className="w-full text-amber-700 dark:text-amber-400">
+                      Otra descarga tiene la misma etiqueta. Indica qué distingue a este archivo.
+                    </span>
+                  )}
+                </label>
+              )}
             </div>
           );
         })}

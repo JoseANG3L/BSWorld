@@ -154,7 +154,7 @@ const SubirMod = ({ isOpen, onClose }) => {
         visibilidad: 'publico',
         tags: [],
         galeria: [],
-        descargas: []
+        descargas: [{ presetLabel: DEFAULT_DOWNLOAD_LABEL, label: DEFAULT_DOWNLOAD_LABEL, url: '' }]
       });
       setHasChanges(false);
       savedSubmission.current = null;
@@ -262,7 +262,13 @@ const SubirMod = ({ isOpen, onClose }) => {
 
       const processedDescargas = formData.descargas
         .filter(d => d.url?.trim())
-        .map(d => ({ id: d.id, label: (d.label ?? d.nombre ?? DEFAULT_DOWNLOAD_LABEL).trim() || DEFAULT_DOWNLOAD_LABEL, url: d.url.trim(), count: 0 }));
+        .map(d => ({
+          id: d.id,
+          label: (d.label ?? d.nombre ?? DEFAULT_DOWNLOAD_LABEL).trim() || DEFAULT_DOWNLOAD_LABEL,
+          ...(d.variant?.trim() && { variant: d.variant.trim() }),
+          url: d.url.trim(),
+          count: 0
+        }));
 
       phase = 'images';
       const [imagen, ...galeria] = await imageDraft.resolveForSave(
@@ -449,10 +455,8 @@ const SubirMod = ({ isOpen, onClose }) => {
               <div className="flex flex-col gap-3 md:gap-4">
                 {/* Enlaces de descarga */}
                 <DownloadsInput
-                  onChange={(newDownloads) => setFormData(prev => ({ 
-                    ...prev, 
-                    descargas: newDownloads.map(d => ({ nombre: d.label, url: d.url })) 
-                  }))}
+                  downloads={formData.descargas}
+                  onChange={descargas => setFormData(prev => ({ ...prev, descargas }))}
                   withBorder={false}
                 />
 

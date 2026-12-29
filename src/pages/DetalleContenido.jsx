@@ -4,6 +4,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useContex
 import { VisitContext } from '../hooks/useVisitState';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
 import { getDownloadCount } from '../utils/downloadCount';
+import { downloadOptions } from '../utils/downloadProviders';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Download, Tag, User, Users, Share2, ShieldCheck, MessageCircle, Facebook, Twitter, Layers, ChevronLeft, ChevronRight, PlayCircle, Link as LinkIcon, Mail, Send, Check, Copy, AlertCircle, Code, Info, X, Edit, Trash2, Wrench, Map, Gamepad2, Boxes, Package, FolderPlus } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -312,6 +313,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
     const [fresh] = useState(() => isCatalogCurrent(restored?.stamp));
     const detailStamp = useRef(restored?.stamp);
     const [item, setItem] = useState(restored?.item || null);
+    const downloads = useMemo(() => downloadOptions(item?.descargas), [item?.descargas]);
     const [missing, setMissing] = useState(false);
     const [loading, setLoading] = useState(!restored);
     const [downloading, setDownloading] = useState(null);
@@ -763,9 +765,9 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                 Descargas
                             </h3>
                         </div>
-                        {item.descargas && item.descargas.length > 0 ? (
+                        {downloads.length > 0 ? (
                             <div className="flex flex-col gap-2">
-                                {item.descargas.map((d, idx) => (
+                                {downloads.map(({ download: d, displayLabel }, idx) => (
                                     <button 
                                         key={idx} 
                                         onClick={() => handleDownload(d)}
@@ -777,10 +779,8 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                                 : "bg-primary-600 dark:bg-primary-700 border-primary-600 dark:border-primary-700 hover:bg-primary-700 dark:hover:bg-primary-800"
                                         )}
                                     >
-                                        <div className="flex flex-col truncate pr-2">
-                                            <div className="flex items-center gap-2">
-                                                <span className="truncate font-bold text-sm text-white">{d.label}</span>
-                                            </div>
+                                        <div className="flex min-w-0 flex-col pr-2">
+                                            <span className="whitespace-normal break-words font-bold text-sm text-white">{displayLabel}</span>
                                             <span className="text-[11px] flex items-center gap-1 text-white/80">
                                                 {formatNumber(getDownloadCount(d.count))} descargas
                                             </span>
@@ -837,9 +837,9 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                 Descargas
                             </h3>
                         </div>
-                        {item.descargas && item.descargas.length > 0 ? (
+                        {downloads.length > 0 ? (
                             <div className="flex flex-col gap-2">
-                                {item.descargas.map((d, idx) => (
+                                {downloads.map(({ download: d, displayLabel }, idx) => (
                                     <button 
                                         key={idx} 
                                         onClick={() => handleDownload(d)}
@@ -851,10 +851,8 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                                 : "bg-primary-600 dark:bg-primary-700 border-primary-600 dark:border-primary-700 hover:bg-primary-700 dark:hover:bg-primary-800"
                                         )}
                                     >
-                                        <div className="flex flex-col truncate pr-2">
-                                            <div className="flex items-center gap-2">
-                                                <span className="truncate font-bold text-sm text-white">{d.label}</span>
-                                            </div>
+                                        <div className="flex min-w-0 flex-col pr-2">
+                                            <span className="whitespace-normal break-words font-bold text-sm text-white">{displayLabel}</span>
                                             <span className="text-[11px] flex items-center gap-1 text-white/80">
                                                 {formatNumber(getDownloadCount(d.count))} descargas
                                             </span>

@@ -11,6 +11,7 @@ import { useContentImageDraft } from '../hooks/useContentImageDraft';
 import { isContentImageLink } from '../services/contentImages';
 import { getDownloadCount } from '../utils/downloadCount';
 import { withDownloadId } from '../utils/downloadId';
+import { editableDownload, downloadOptions } from '../utils/downloadProviders';
 import { DOWNLOAD_LABELS, CUSTOM_DOWNLOAD_LABEL } from '../config/downloadLabels';
 import { MOD_TYPES } from '../config/modTypes';
 import { VISIBILITY_OPTIONS } from '../config/visibilityOptions';
@@ -65,7 +66,8 @@ function normalizeTags(tipo, tags) {
 function normalizeDownloads(downloads) {
   if (!Array.isArray(downloads)) return [];
 
-  return downloads.map(withDownloadId).map(({ nombre, ...download }) => {
+  return downloads.map(withDownloadId).map(entry => {
+    const { nombre, ...download } = editableDownload(entry);
     const label = download.label || nombre || '';
     return {
       ...download,
@@ -100,8 +102,9 @@ function sectionChanges(content, field, value) {
       return { galeria: value.map(url => url.trim()).filter(Boolean) };
     case 'descargas':
       return {
-        descargas: value.filter(download => download.url.trim()).map(({ presetLabel: _presetLabel, ...download }) => ({
+        descargas: value.filter(download => download.url.trim()).map(({ presetLabel: _presetLabel, variant, ...download }) => ({
           ...download,
+          ...(variant?.trim() && { variant: variant.trim() }),
           label: download.label?.trim() || '',
           url: download.url.trim()
         }))
@@ -114,7 +117,7 @@ function sectionChanges(content, field, value) {
 function editableSnapshot(changes) {
   // Los contadores se concilian con la base de datos al guardar descargas.
   if (!Array.isArray(changes.descargas)) return JSON.stringify(changes);
-  return JSON.stringify(changes.descargas.map(({ id, label, url }) => [id, label, url]));
+  return JSON.stringify(changes.descargas.map(({ id, label, url, variant }) => [id, label, url, variant]));
 }
 
 function nextStatus(content, changes, role) {
@@ -162,10 +165,10 @@ function DownloadSummary({ downloads }) {
 
   return (
     <ul className={ROW_DIVIDERS}>
-      {downloads.map(download => (
+      {downloadOptions(downloads).map(({ download, displayLabel }) => (
         <li key={download.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <span className="font-semibold text-gray-800 dark:text-gray-200">{download.label || 'Descarga'}</span>
+            <span className="font-semibold text-gray-800 dark:text-gray-200">{displayLabel || 'Descarga'}</span>
             <span className="text-xs text-gray-500 dark:text-gray-400">{getDownloadCount(download.count).toLocaleString('es-ES')} descargas</span>
           </div>
           <p className="select-text text-xs leading-relaxed [overflow-wrap:anywhere]">{download.url || 'Sin enlace'}</p>

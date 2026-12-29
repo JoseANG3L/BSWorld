@@ -14,6 +14,7 @@ import { getTranslationState, subscribeTranslation } from '../services/siteTrans
 import { imageSources, thumbSrcSet } from '../utils/image';
 import { canManageContent } from '../utils/contentPermissions';
 import { getDownloadCount, getTotalDownloads } from '../utils/downloadCount';
+import { downloadOptions } from '../utils/downloadProviders';
 import CreatorsModal from './CreatorsModal';
 import { useToast } from '../hooks/useToast';
 import Modal from './Modal';
@@ -711,59 +712,44 @@ const Card = ({
         {/* Reserva el alto del botón también en las tarjetas sin descargas. */}
         <div className={cardLayout.downloads} ref={downloadRef}>
           {localDescargas.length > 0 && (
-            localDescargas.length === 1 ? (
-              <a 
-                href={localDescargas[0].url} 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                onClick={() => handleDownloadClick(localDescargas[0].url)}
-                className="flex h-full w-full min-w-0 items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-2.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-primary-700 hover:shadow-lg active:scale-95 sm:px-3"
+            <>
+              <button
+                type="button"
+                aria-expanded={isOpenDownload}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsOpenDownload(open => !open);
+                }}
+                className="flex h-full w-full min-w-0 items-center justify-between gap-1.5 rounded-lg bg-primary-600 px-2.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-primary-700 hover:shadow-lg active:scale-95 sm:px-3"
               >
-                <Download size={16} strokeWidth={2.5} className="shrink-0" />
-                <DownloadButtonLabel />
-              </a>
-            ) : (
-              <>
-                <button 
-                  type="button"
-                  aria-expanded={isOpenDownload}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsOpenDownload(!isOpenDownload);
-                  }}
-                  className="flex h-full w-full min-w-0 items-center justify-between gap-1.5 rounded-lg bg-primary-600 px-2.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-primary-700 hover:shadow-lg active:scale-95 sm:px-3"
-                >
-                  <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                    <Download size={16} strokeWidth={2.5} className="shrink-0" />
-                    <DownloadButtonLabel />
-                    <span className="shrink-0 px-1.5 py-0.5 bg-white/20 rounded text-xs">{localDescargas.length}</span>
-                  </div>
-                  <ChevronDown size={16} className={clsx("shrink-0 transition-transform duration-200", isOpenDownload && "rotate-180")} />
-                </button>
+                <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                  <Download size={16} strokeWidth={2.5} className="shrink-0" />
+                  <DownloadButtonLabel />
+                  <span className="shrink-0 px-1.5 py-0.5 bg-white/20 rounded text-xs">{localDescargas.length}</span>
+                </div>
+                <ChevronDown size={16} className={clsx("shrink-0 transition-transform duration-200", isOpenDownload && "rotate-180")} />
+              </button>
 
-                {isOpenDownload && (
-                  <div className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-[#252525] border border-gray-300 dark:border-0 rounded-xl shadow-xl z-50 overflow-hidden animate-fade-in-up origin-bottom" style={{ animationDuration: '200ms' }}>
-                    <div className="py-1 max-h-48 overflow-y-auto">
-                      {localDescargas.map((option, index) => (
-                        <a 
-                          key={index} 
-                          href={option.url} 
-                          target="_blank" 
-                          rel="noopener noreferrer" 
-                          onClick={() => handleDownloadClick(option.url)} 
-                          className="flex min-h-11 sm:min-h-0 items-center justify-between px-3 sm:px-4 py-3 sm:py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors border-b border-gray-50 dark:border-gray-800 last:border-0 group/item cursor-pointer"
-                        >
-                          <div className="flex flex-col truncate pr-2">
-                            <span className="truncate font-bold group-hover/item:text-primary-600 dark:group-hover/item:text-primary-400 transition-colors">{option.label}</span>
-                          </div>
-                          <Download size={16} className="shrink-0 text-gray-400 group-hover/item:text-primary-500 transition-colors" />
-                        </a>
-                      ))}
-                    </div>
+              {isOpenDownload && (
+                <div className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-[#252525] border border-gray-300 dark:border-0 rounded-xl shadow-xl z-50 overflow-hidden animate-fade-in-up origin-bottom" style={{ animationDuration: '200ms' }}>
+                  <div className="py-1 max-h-48 overflow-y-auto">
+                    {downloadOptions(localDescargas).map(({ download: option, displayLabel }, index) => (
+                      <a
+                        key={index}
+                        href={option.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => handleDownloadClick(option.url)}
+                        className="flex min-h-11 sm:min-h-0 items-center justify-between px-3 sm:px-4 py-3 sm:py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors border-b border-gray-50 dark:border-gray-800 last:border-0 group/item cursor-pointer"
+                      >
+                        <span className="min-w-0 break-words pr-2 font-bold group-hover/item:text-primary-600 dark:group-hover/item:text-primary-400 transition-colors">{displayLabel || <DownloadButtonLabel />}</span>
+                        <Download size={16} className="shrink-0 text-gray-400 group-hover/item:text-primary-500 transition-colors" />
+                      </a>
+                    ))}
                   </div>
-                )}
-              </>
-            )
+                </div>
+              )}
+            </>
           )}
         </div>
 
