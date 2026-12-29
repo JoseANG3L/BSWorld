@@ -5,7 +5,7 @@ import { clsx } from 'clsx';
 import { getContentById, updateContent, getUserPublicProfile, getUserByUsername } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { canManageContent } from '../utils/contentPermissions';
-import { formatContentDate } from '../utils/contentDate';
+import { formatContentDate, getModPublicationDate } from '../utils/contentDate';
 import { useToast } from '../hooks/useToast';
 import { useContentImageDraft } from '../hooks/useContentImageDraft';
 import { isContentImageLink } from '../services/contentImages';
@@ -364,6 +364,7 @@ function ContentEditor({ id, user }) {
     );
   }
 
+  const publicationDate = getModPublicationDate(content);
   const renderEditor = () => {
     const { field, value } = editing;
     const invalid = Boolean(editError?.validation);
@@ -413,7 +414,7 @@ function ContentEditor({ id, user }) {
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader title="Editar Contenido" icon={Edit} gradientClass="from-primary-500 to-primary-600" />
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-          <span>Creado el <time dateTime={content.creado}>{formatContentDate(content.creado)}</time></span>
+          <span>Creado el <time dateTime={publicationDate}>{formatContentDate(publicationDate)}</time></span>
           {content.actualizado && <span>Modificado el <time dateTime={content.actualizado}>{formatContentDate(content.actualizado)}</time></span>}
         </div>
       </header>

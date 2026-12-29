@@ -192,7 +192,7 @@ async function saveContentRow(id, changes, columns) {
 }
 
 export const updateContent = async (id, data) => {
-  const { creado: _created, ...changes } = data;
+  const { creado: _created, fecha_youtube: _youtubeDate, ...changes } = data;
   const { data: currentData } = await supabase
     .from('content')
     .select('estado, visibilidad, aporte, titulo, tipo, imagen')
@@ -289,6 +289,7 @@ export const createRevision = async (originalId, data, userId) => {
       parent_id: originalId,
       estado: 'revision',
       creado: new Date().toISOString(),
+      fecha_youtube: null,
       actualizado: new Date().toISOString(),
       vistas: 0, // Reset stats for revision
       likes_count: 0
@@ -1563,7 +1564,7 @@ export const getRecommendedContent = async (currentId, limit = 5) => {
   try {
     const { data, error } = await supabase
       .from('content')
-      .select(CARD_COLUMNS)
+      .select(`${CARD_COLUMNS},fecha_youtube`)
       .eq('estado', 'aceptado')
       .eq('visibilidad', 'publico')
       .is('parent_id', null)

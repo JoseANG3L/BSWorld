@@ -17,6 +17,7 @@ const ControlPanelCard = ({
   descargas, 
   vistas, 
   creado,
+  fecha_youtube,
   mensaje_rechazo,
   isEditable = true,
   handleDelete,
@@ -94,7 +95,7 @@ const ControlPanelCard = ({
               </span>
             </div>
             <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
-              {formatContentDate(creado)}
+              {formatContentDate(fecha_youtube ?? creado)}
             </span>
           </div>
           

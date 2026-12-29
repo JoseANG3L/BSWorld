@@ -1,5 +1,10 @@
 const dateOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
+// Solo para mostrar la fecha. Los filtros y el orden usan el instante de creado.
+export function getModPublicationDate(mod) {
+  return mod.fecha_youtube ?? mod.creado;
+}
+
 function parseContentDate(value) {
   const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
   return new Date(dateOnly ? `${value}T00:00:00` : value);

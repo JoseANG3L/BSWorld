@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { useOpenLogin } from '../context/LoginDialogContext';
 import { useToast } from '../hooks/useToast';
 import { canManageContent } from '../utils/contentPermissions';
-import { formatContentDate } from '../utils/contentDate';
+import { formatContentDate, getModPublicationDate } from '../utils/contentDate';
 import { lockPageScroll } from '../utils/lockPageScroll';
 import CardActionsMenu from '../components/CardActionsMenu';
 import ContentListLink from '../components/ContentListLink';
@@ -158,7 +158,7 @@ const RecommendedItem = ({ content }) => {
                     •
                     <div className="flex items-center gap-1">
                         <span>
-                            {formatContentDate(content.creado)}
+                            {formatContentDate(getModPublicationDate(content))}
                         </span>
                     </div>
                 </div>
@@ -750,7 +750,7 @@ const DetalleMod = ({ id, user, authLoading }) => {
                                 </button>
                             </div>
 
-                            <DetailStats views={item.vistas} likes={item.likes_count} liked={isLiked} saving={likeLoading} onLike={handleLike} createdAt={item.creado} />
+                            <DetailStats views={item.vistas} likes={item.likes_count} liked={isLiked} saving={likeLoading} onLike={handleLike} createdAt={getModPublicationDate(item)} />
                         </div>
                     </div>
 

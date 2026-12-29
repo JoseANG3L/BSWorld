@@ -9,7 +9,7 @@ import { createContent, getContentById, updateContent } from '../services/api';
 import { PageSkeleton } from '../components/LoadingSkeletons';
 import { InlinePlaceholder } from '../components/Placeholder';
 import { useAuth } from '../context/AuthContext';
-import { toLocalDateInput, toLocalDateTimeInput } from '../utils/contentDate';
+import { getModPublicationDate, toLocalDateInput, toLocalDateTimeInput } from '../utils/contentDate';
 import { withDownloadId } from '../utils/downloadId';
 import { editableDownload } from '../utils/downloadProviders';
 import { v4 as uuidv4 } from 'uuid';
@@ -56,7 +56,7 @@ const AdminUpload = () => {
             ? data.tags.filter(t => t !== data.tipo).join(', ') 
             : '';
 
-          const fechaInput = toLocalDateInput(data.creado || new Date());
+          const fechaInput = toLocalDateInput(getModPublicationDate(data) || new Date());
 
           setFormData({
             titulo: data.titulo || '',

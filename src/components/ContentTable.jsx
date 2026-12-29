@@ -13,7 +13,7 @@ import { InlinePlaceholder } from './Placeholder';
 import PlaceholderImage from './PlaceholderImage';
 import CreatorsInput from './CreatorsInput';
 import PageHeader from './PageHeader';
-import { formatContentDate } from '../utils/contentDate';
+import { formatContentDate, getModPublicationDate } from '../utils/contentDate';
 import { getTotalDownloads } from '../utils/downloadCount';
 import FilterOptionButton, { FilterLeadingIcon } from './FilterOptionButton';
 import { getSortFilterIcon, getTypeFilterProps, getVisibilityFilterProps, getStatusFilterProps } from '../config/filterIcons';
@@ -928,7 +928,7 @@ const ContentTable = ({
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-1.5 text-[11px] text-gray-500 dark:border-gray-800 dark:text-gray-400">
                       {columns.visibility && <span className={visibilidad.style}>{visibilidad.label}</span>}
                       {columns.date && item.creado && (
-                        <span>{formatContentDate(item.creado)}</span>
+                        <span>{formatContentDate(getModPublicationDate(item))}</span>
                       )}
                       {columns.views && <span className="inline-flex items-center gap-1"><Eye size={12} />{formatNumber(item.vistas || 0)}</span>}
                       {columns.likes && <span className="inline-flex items-center gap-1"><Heart size={12} />{formatNumber(item.likes_count || 0)}</span>}
@@ -1100,7 +1100,7 @@ const ContentTable = ({
                     {/* Fecha */}
                     {columns.date && (
                       <td className="p-3 text-center text-gray-600 dark:text-gray-400">
-                        {formatContentDate(item.creado)}
+                        {formatContentDate(getModPublicationDate(item))}
                       </td>
                     )}
 
