@@ -1,5 +1,5 @@
 import { createElement, useContext, useLayoutEffect, useMemo, useState } from 'react';
-import { ArrowDownWideNarrow, ArrowDownAZ, ArrowUpWideNarrow, Circle, CircleCheck, CircleDot, Filter, Gamepad2, Globe2, ListOrdered, RefreshCw, Search, Server, ServerOff, Users } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowDownAZ, ArrowUpWideNarrow, Circle, CircleCheck, CircleDot, Filter, Gamepad2, Globe2, Heart, ListOrdered, RefreshCw, Search, Server, ServerOff, Users } from 'lucide-react';
 import { clsx } from 'clsx';
 import PageHeader from '../components/PageHeader';
 import FilterDropdown from '../components/FilterDropdown';
@@ -11,8 +11,10 @@ import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import { InlinePlaceholder } from '../components/Placeholder';
 import { useCatalogPageSize, useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { usePublicServers } from '../hooks/usePublicServers';
+import { useServerLikeCounts } from '../hooks/useServerLikes';
 import { VisitContext, useVisitState } from '../hooks/useVisitState';
 import { getServerVersion } from '../services/publicServers';
+import { compareServersByLikes } from '../services/serverLikes';
 
 const EMPTY = [];
 const serverGrid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6 md:gap-4';
@@ -30,6 +32,7 @@ const STATUS_OPTIONS = [
 
 const SORT_OPTIONS = [
   { id: 'players', label: 'Más jugadores', icon: ArrowDownWideNarrow },
+  { id: 'likes', label: 'Más likes', icon: Heart, iconClassName: 'text-rose-600 dark:text-rose-400' },
   { id: 'name', label: 'Nombre (A-Z)', icon: ArrowDownAZ },
   { id: 'capacity', label: 'Mayor capacidad', icon: ArrowUpWideNarrow },
   { id: 'build', label: 'Compilación reciente', icon: ArrowDownWideNarrow }
@@ -77,6 +80,7 @@ export default function Servidores() {
   const [selectedLanguages, setSelectedLanguages] = useVisitState('server-languages', EMPTY);
   const [savedVersions, setSelectedVersions] = useVisitState('server-versions', EMPTY);
   const [sort, setSort] = useVisitState('server-sort', 'players');
+  const likeCounts = useServerLikeCounts(servers, sort === 'likes');
   const [visiblePages, setVisiblePages] = useVisitState('server-pages', 1);
   const [draftFilters, setDraftFilters] = useState(null);
   // Una columna menos que el catálogo permite leer los nombres y direcciones.
@@ -129,6 +133,7 @@ export default function Servidores() {
       return terms.every(term => text.includes(term));
     });
     result.sort((a, b) => {
+      if (likeCounts) return compareServersByLikes(a, b, likeCounts);
       const nameOrder = a.name.localeCompare(b.name, 'es');
       if (sort === 'capacity') return (b.capacity ?? 0) - (a.capacity ?? 0) || nameOrder;
       if (sort === 'build') return (b.build ?? 0) - (a.build ?? 0) || nameOrder;
@@ -136,7 +141,7 @@ export default function Servidores() {
       return b.players - a.players || nameOrder;
     });
     return result;
-  }, [servers, search, selectedStatuses, selectedLanguages, selectedVersions, sort]);
+  }, [servers, search, selectedStatuses, selectedLanguages, selectedVersions, sort, likeCounts]);
 
   const changeFilter = setter => value => {
     setter(value);
@@ -164,6 +169,8 @@ export default function Servidores() {
     setVisiblePages(1);
   };
   const initialLoading = loading && !snapshot;
+  const loadingLikes = sort === 'likes' && filtered.length > 0 && !likeCounts;
+  const missingLikes = likeCounts && filtered.some(server => !likeCounts.has(server.id));
   const visible = filtered.slice(0, visiblePages * pageSize);
   const hasMore = filtered.length > visible.length;
   const stale = snapshot && snapshot.fetchedAt - snapshot.updatedAt > 5 * 60_000;
@@ -217,7 +224,8 @@ export default function Servidores() {
       {error && snapshot && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700/40 dark:bg-amber-950/20 dark:text-amber-300">No se pudo actualizar la lista. Se muestran los últimos datos recibidos.</p>}
       {!error && stale && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">La fuente no ha actualizado los servidores recientemente.</p>}
 
-      {initialLoading ? (
+      {missingLikes && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Faltan algunos contadores de Me gusta. Esos servidores aparecen al final. Pulsa Actualizar para reintentar.</p>}
+      {initialLoading || loadingLikes ? (
         <div className={serverGrid} aria-busy="true">{Array.from({ length: placeholderCount }, (_, index) => <ServerCardSkeleton key={index} />)}</div>
       ) : error && !snapshot ? (
         <div role="alert" className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-gray-200 p-6 text-center dark:border-white/10">
@@ -253,7 +261,7 @@ export default function Servidores() {
             <legend className="mb-2 text-sm font-semibold">Ordenar por</legend>
             <div className="grid grid-cols-2 gap-2">
               {SORT_OPTIONS.map(option => (
-                <FilterOptionButton key={option.id} variant="row" icon={option.icon} selected={draftFilters.sort === option.id}
+                <FilterOptionButton key={option.id} variant="row" icon={option.icon} iconClassName={option.iconClassName} selected={draftFilters.sort === option.id}
                   onClick={() => setDraftFilters(previous => ({ ...previous, sort: option.id }))}>
                   {option.label}
                 </FilterOptionButton>

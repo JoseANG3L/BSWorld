@@ -1,5 +1,12 @@
 const BATCH_SIZE = 100;
 
+export function compareServersByLikes(a, b, counts) {
+  return (counts.get(b.id) ?? -1) - (counts.get(a.id) ?? -1)
+    || b.players - a.players
+    || a.name.localeCompare(b.name, 'es')
+    || a.id.localeCompare(b.id);
+}
+
 function stats(row) {
   return { count: Number(row.likes_count), liked: row.liked_by_me, saving: false };
 }
@@ -56,8 +63,9 @@ export function createServerLikes(client) {
       entry = { id, viewer, listeners: new Set(), value: null };
       entries.set(id, entry);
     }
+    // Las tarjetas que aparecen al desplazarse reutilizan los datos del orden por likes.
+    if (!entry.listeners.size) schedule(entry);
     entry.listeners.add(notify);
-    schedule(entry);
     return () => {
       entry.listeners.delete(notify);
       queueMicrotask(() => release(entry));
@@ -67,6 +75,33 @@ export function createServerLikes(client) {
   function get(id, viewer) {
     const entry = entries.get(id);
     return entry && entry.viewer === viewer ? entry.value : null;
+  }
+
+  function subscribeCounts(servers, viewer, onCounts) {
+    let active = true;
+    let scheduled = false;
+    // Esperar al último lote evita reordenar la cuadrícula con cada respuesta.
+    function update() {
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        if (!active) return;
+        const counts = new Map();
+        for (const { id } of servers) {
+          const value = get(id, viewer);
+          if (!value) return;
+          if (!value.failed) counts.set(id, value.count);
+        }
+        onCounts(counts);
+      });
+    }
+    const unsubscribe = servers.map(({ id }) => subscribe(id, viewer, update));
+    update();
+    return () => {
+      active = false;
+      unsubscribe.forEach(stop => stop());
+    };
   }
 
   async function toggle(id, viewer) {
@@ -92,5 +127,5 @@ export function createServerLikes(client) {
     }
   }
 
-  return { subscribe, get, toggle };
+  return { subscribe, subscribeCounts, get, toggle };
 }
