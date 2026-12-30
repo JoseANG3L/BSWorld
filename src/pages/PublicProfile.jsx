@@ -3,12 +3,15 @@ import MobileFilterSheet from '../components/MobileFilterSheet';
 import { VisitContext, useVisitState } from '../hooks/useVisitState';
 import { useCatalogPageSize, useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { useProfileLikedCollections } from '../hooks/useProfileLikedCollections';
+import { useProfileLikedServers } from '../hooks/useProfileLikedServers';
+import { compareProfileDates } from '../services/profileServerLikes';
 import { useProfileAchievements } from '../hooks/useProfileAchievements';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useContext, useSyncExternalStore } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { getContentByCreator, getUserByUsername, getUserLikedContent, getFollowCounts } from '../services/api';
 import Card from '../components/Card';
 import CollectionCard from '../components/CollectionCard';
+import ServerCard from '../components/ServerCard';
 import { Calendar, Shield, UserX, Heart, Youtube, Twitter, Instagram, Linkedin, Github, Globe, MessageCircle, Download, Grid, Boxes, Gamepad2, Package, Wrench, User, Search, ChevronDown, Edit3, Settings, X, Eye, Pencil, LibraryBig, Trophy } from 'lucide-react';
 import { clsx } from 'clsx';
 import FramedAvatar from '../components/FramedAvatar';
@@ -45,6 +48,7 @@ function getTabScrollPosition(panel, tabs) {
 const capitalizeText = (str) => {
   if (!str) return '';
   if (str === 'coleccion') return 'Colecciones';
+  if (str === 'servidor') return 'Servidores';
   const stringValue = str.toString();
   return stringValue.charAt(0).toUpperCase() + stringValue.slice(1).toLowerCase();
 };
@@ -144,10 +148,16 @@ const ProfileContent = ({ username, currentUser }) => {
   const [selectedTypes, setSelectedTypes] = isLikesTab ? [likedTypes, setLikedTypes] : [modTypes, setModTypes];
   const sortOptions = isLikesTab ? LIKED_SORT_OPTIONS : PROFILE_SORT_OPTIONS;
   const likedCollections = useProfileLikedCollections({ profileId, viewerId: currentUser?.id, active: isLikesTab, collectionsVersion });
+  const likedServers = useProfileLikedServers({ profileId, active: isLikesTab });
   const likedEntries = useMemo(() => [
     ...likedContent,
+    ...likedServers.items,
     ...likedCollections.items.map(collection => ({ ...collection, isCollection: true, tipo: 'coleccion', titulo: collection.title, creado: collection.created_at }))
-  ], [likedContent, likedCollections.items]);
+  ], [likedContent, likedCollections.items, likedServers.items]);
+  const likesError = likedCollections.error || likedServers.error;
+  const favoriteCounts = [likedContent.length, likedCollections.count, likedServers.count];
+  const likesCount = loadingLikes || favoriteCounts.includes(null) ? null
+    : favoriteCounts.includes(undefined) ? undefined : favoriteCounts.reduce((sum, count) => sum + count, 0);
   const [visibleListings, setVisibleListings] = useVisitState('profile-visible-listings', {});
   const [tabPositions, setTabPositions] = useVisitState('profile-tab-positions', {});
   const tabsRef = useRef(null);
@@ -243,9 +253,10 @@ const ProfileContent = ({ username, currentUser }) => {
 
   // Tipos disponibles
   const availableTypes = useMemo(() => {
-    const types = [...new Set((isLikesTab ? likedEntries : content).map(item => item.tipo))];
-    return types.filter(Boolean);
-  }, [content, isLikesTab, likedEntries]);
+    const types = new Set((isLikesTab ? likedEntries : content).map(item => item.tipo));
+    if (isLikesTab && selectedTypes.includes('servidor')) types.add('servidor');
+    return [...types].filter(Boolean);
+  }, [content, isLikesTab, likedEntries, selectedTypes]);
 
   // Función para formatear números con K/M
   const formatNumber = (num) => {
@@ -391,8 +402,7 @@ const ProfileContent = ({ username, currentUser }) => {
     }
 
     resultado.sort((a, b) => {
-      if (orden === 'recientes') return new Date(b.creado) - new Date(a.creado);
-      if (orden === 'antiguos') return new Date(a.creado) - new Date(b.creado);
+      if (orden === 'recientes' || orden === 'antiguos') return compareProfileDates(a, b, orden === 'recientes');
       if (orden === 'az') return a.titulo.localeCompare(b.titulo);
       if (orden === 'za') return b.titulo.localeCompare(a.titulo);
       if (orden === 'mas_vistas') return (b.vistas || 0) - (a.vistas || 0);
@@ -430,7 +440,7 @@ const ProfileContent = ({ username, currentUser }) => {
   const tabs = [
     { id: 'todos', label: 'Mods', icon: Grid, count: content.length },
     { id: 'colecciones', label: 'Colecciones', icon: LibraryBig, count: profileId ? collectionCount : 0 },
-    { id: 'likes', label: 'Me gusta', icon: Heart, count: loadingLikes || likedCollections.count === null ? null : likedCollections.count === undefined ? undefined : likedContent.length + likedCollections.count },
+    { id: 'likes', label: 'Me gusta', icon: Heart, count: likesCount },
     { id: 'logros', label: 'Logros', icon: Trophy, count: achievements.count },
   ];
 
@@ -605,7 +615,7 @@ const ProfileContent = ({ username, currentUser }) => {
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input 
               type="text" 
-              placeholder={isLikesTab ? 'Buscar mods o colecciones...' : 'Buscar por título o etiquetas...'}
+              placeholder={isLikesTab ? 'Buscar en Me gusta...' : 'Buscar por título o etiquetas...'}
               value={busqueda} 
               onChange={(e) => setBusqueda(e.target.value)} 
               className="w-full pl-10 pr-4 py-2.5 h-10 rounded-xl bg-white dark:bg-[#222529] border border-gray-300 dark:border-transparent text-gray-700 dark:text-gray-200 outline-none transition-all text-sm"
@@ -706,11 +716,16 @@ const ProfileContent = ({ username, currentUser }) => {
         <span>No se pudieron cargar las colecciones que le gustan a este usuario.</span>
         <button type="button" onClick={likedCollections.retry} className="shrink-0 font-semibold underline">Reintentar</button>
       </div>}
-      {isLikesTab && (loadingLikes || likedCollections.loading) ? <CardGridSkeleton className={profileCardGrid} count={profilePlaceholders} /> : filteredContent.length > 0 ? (
+      {isLikesTab && (likedServers.error || likedServers.liveError) && <div role="alert" className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-400">
+        <span>{likedServers.error ? 'No se pudieron cargar los servidores favoritos.' : 'No se pudo actualizar la lista de servidores públicos.'}</span>
+        <button type="button" onClick={likedServers.retry} className="shrink-0 font-semibold underline">Reintentar</button>
+      </div>}
+      {isLikesTab && (loadingLikes || likedCollections.loading || likedServers.loading) ? <CardGridSkeleton className={profileCardGrid} count={profilePlaceholders} /> : filteredContent.length > 0 ? (
         <>
           <div className={profileCardGrid}>
           {visibleContent.map((item) => (
-              item.isCollection ? <CollectionCard key={`collection-${item.id}`} collection={item} /> : <Card key={`mod-${item.id}`} {...item} imageSizes={profileCardSizes} />
+              item.server ? <ServerCard key={`server-${item.id}`} server={item.server} />
+                : item.isCollection ? <CollectionCard key={`collection-${item.id}`} collection={item} /> : <Card key={`mod-${item.id}`} {...item} imageSizes={profileCardSizes} />
           ))}
           </div>
           <InfiniteScrollTrigger enabled={visibleContent.length < filteredContent.length && !isFiltersModalOpen && !followListMode}
@@ -725,10 +740,10 @@ const ProfileContent = ({ username, currentUser }) => {
             <>
               <Heart size={48} className="mb-4 opacity-20" />
               <p className="text-lg font-medium">
-                {likedEntries.length === 0 && !likedCollections.error ? isOwnProfile ? 'Aún no has dado Me gusta a mods o colecciones' : 'Este usuario aún no ha dado Me gusta a mods o colecciones' : 'No se encontraron resultados'}
+                {likedEntries.length === 0 && !likesError ? isOwnProfile ? 'Aún no has dado Me gusta a mods, colecciones o servidores' : 'Este usuario aún no ha dado Me gusta a mods, colecciones o servidores' : 'No se encontraron resultados'}
               </p>
               <p className="text-sm">
-                {likedEntries.length === 0 && !likedCollections.error && isOwnProfile ? 'Explora el contenido y marca tus favoritos.' : likedEntries.length > 0 ? 'Intenta con otro término de búsqueda.' : ''}
+                {likedEntries.length === 0 && !likesError && isOwnProfile ? 'Explora el contenido y marca tus favoritos.' : likedEntries.length > 0 ? 'Intenta con otro término de búsqueda.' : ''}
               </p>
             </>
           ) : (

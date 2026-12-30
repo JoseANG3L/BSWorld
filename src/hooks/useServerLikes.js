@@ -6,6 +6,10 @@ import { useVisitState } from './useVisitState';
 
 const likes = createServerLikes(supabase);
 
+export function useServerLikeChange() {
+  return useSyncExternalStore(likes.subscribeChanges, likes.getLastChange);
+}
+
 export function useServerLike(server) {
   const { user, loading } = useAuth();
   const viewer = user?.id;

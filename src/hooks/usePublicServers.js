@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCachedServers, getPublicServers, SERVER_REFRESH_INTERVAL, subscribeToServerVersions } from '../services/publicServers';
 
-export function usePublicServers({ restoreSnapshot = null } = {}) {
+export function usePublicServers({ restoreSnapshot = null, enabled = true } = {}) {
   const [restored] = useState(restoreSnapshot);
   const [snapshot, setSnapshot] = useState(() => restored ?? getCachedServers());
   const [loading, setLoading] = useState(!snapshot);
@@ -23,6 +23,7 @@ export function usePublicServers({ restoreSnapshot = null } = {}) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     const activeRequest = request.current;
     const resumedAt = Date.now();
     const unsubscribe = subscribeToServerVersions(next => {
@@ -43,7 +44,7 @@ export function usePublicServers({ restoreSnapshot = null } = {}) {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', refreshIfVisible);
     };
-  }, [refresh, restored]);
+  }, [enabled, refresh, restored]);
 
   return { snapshot, loading, error, refresh: () => refresh(true) };
 }

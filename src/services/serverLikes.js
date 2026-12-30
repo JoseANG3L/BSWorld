@@ -16,6 +16,13 @@ function stats(row) {
 export function createServerLikes(client) {
   const entries = new Map();
   const queued = new Set();
+  const changeListeners = new Set();
+  let lastChange = null;
+
+  function subscribeChanges(notify) {
+    changeListeners.add(notify);
+    return () => changeListeners.delete(notify);
+  }
 
   function publish(entry, value) {
     entry.value = value;
@@ -117,7 +124,10 @@ export function createServerLikes(client) {
     try {
       const { data, error } = await client.rpc('set_server_like', { p_server_id: id, p_liked: !current.liked });
       if (error) throw error;
-      publish(entry, stats(data[0]));
+      const saved = stats(data[0]);
+      publish(entry, saved);
+      lastChange = { id, viewer, liked: saved.liked, count: saved.count };
+      changeListeners.forEach(notify => notify());
     } catch (error) {
       publish(entry, current);
       schedule(entry);
@@ -127,5 +137,5 @@ export function createServerLikes(client) {
     }
   }
 
-  return { subscribe, subscribeCounts, get, toggle };
+  return { subscribe, subscribeCounts, get, toggle, subscribeChanges, getLastChange: () => lastChange };
 }

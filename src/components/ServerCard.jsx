@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, ChevronRight, Copy, Globe2, Server, Users } from 'lucide-react';
+import { Activity, ChevronRight, Copy, Globe2, Server, ServerOff, Users } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useToast } from '../hooks/useToast';
 import { Placeholder, PlaceholderGroup } from './Placeholder';
@@ -65,6 +65,22 @@ export default function ServerCard({ server }) {
   const detailUrl = `/servidor/${encodeURIComponent(server.id)}`;
   const detailState = { contentList: { pathname, search, hash } };
   const anchor = `server-card-${server.id}`;
+  if (server.unavailable) {
+    return (
+      <article data-scroll-anchor={anchor} data-scroll-stable="" className={cardClass}>
+        <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+          <ServerOff size={20} aria-hidden="true" />
+          <h2 className="text-sm font-bold">Servidor no disponible</h2>
+        </div>
+        <code className="select-text break-all text-xs text-gray-700 dark:text-gray-200">{server.address}</code>
+        <p className="text-xs text-gray-500 dark:text-gray-400">No aparece en la lista pública en este momento.</p>
+        <div className="mt-auto flex items-center justify-end gap-2">
+          <CopyServerValue value={server.address} iconOnly />
+          <ServerLikeButton server={server} />
+        </div>
+      </article>
+    );
+  }
   return (
     <article data-scroll-anchor={anchor} data-scroll-stable="" className={clsx(cardClass, 'border-primary-300 dark:border-transparent')}>
       <div className="flex h-[52px] shrink-0 min-w-0 items-center gap-2.5">
