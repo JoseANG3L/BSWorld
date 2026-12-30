@@ -3,6 +3,7 @@ import { Activity, ChevronRight, Copy, Globe2, Server, Users } from 'lucide-reac
 import { clsx } from 'clsx';
 import { useToast } from '../hooks/useToast';
 import { Placeholder, PlaceholderGroup } from './Placeholder';
+import ServerLikeButton from './ServerLikeButton';
 
 const cardClass = 'flex h-[192px] min-w-0 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-colors dark:border-white/5 dark:bg-[#1e1e1e]';
 
@@ -85,9 +86,12 @@ export default function ServerCard({ server }) {
         <span className="flex min-w-0 items-center gap-1" title={server.language}><Globe2 size={13} className="shrink-0" aria-hidden="true" /><span className="truncate">{server.language}</span></span>
         <span className="flex shrink-0 items-center gap-1" title={server.version ? `BombSquad ${server.version} · Compilación ${server.build}` : 'Compilación de BombSquad'}><Activity size={13} aria-hidden="true" /> {server.version ?? server.build ?? '—'}</span>
       </div>
-      <div className="mt-auto flex min-w-0 items-center gap-1.5 rounded-lg bg-gray-50 p-1 dark:bg-[#171717] border border-gray-300 dark:border-transparent">
-        <code title={server.address} className="min-w-0 flex-1 select-text truncate pl-1.5 text-[11px] font-medium text-gray-700 dark:text-gray-200">{server.address}</code>
-        <CopyServerValue value={server.address} label={`Copiar dirección de ${server.name}`} iconOnly />
+      <div className="mt-auto flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-gray-50 p-1 dark:bg-[#171717] border border-gray-300 dark:border-transparent">
+          <code title={server.address} className="min-w-0 flex-1 select-text truncate pl-1.5 text-[11px] font-medium text-gray-700 dark:text-gray-200">{server.address}</code>
+          <CopyServerValue value={server.address} label={`Copiar dirección de ${server.name}`} iconOnly />
+        </div>
+        <ServerLikeButton server={server} />
       </div>
     </article>
   );
@@ -103,7 +107,9 @@ export function ServerCardSkeleton() {
       </div>
       <div className="space-y-1.5"><div className="flex justify-between"><Placeholder className="h-3 w-20 rounded" /><Placeholder className="h-3 w-10 rounded" /></div><Placeholder className="h-1.5 w-full rounded-full" /></div>
       <div className="flex justify-between"><Placeholder className="h-3 w-20 rounded" /><Placeholder className="h-3 w-12 rounded" /></div>
-      <div className="mt-auto flex h-11 items-center gap-2 rounded-lg bg-gray-50 p-1 dark:bg-[#171717]"><Placeholder className="ml-1 h-3 flex-1 rounded" /><Placeholder className="h-9 w-9 rounded-lg" /></div>
+      <div className="mt-auto flex h-[46px] items-center gap-2">
+        <Placeholder className="h-full flex-1 rounded-lg" /><Placeholder className="h-10 w-12 rounded-xl" />
+      </div>
     </PlaceholderGroup>
   );
 }

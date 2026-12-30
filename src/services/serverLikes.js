@@ -1,0 +1,96 @@
+const BATCH_SIZE = 100;
+
+function stats(row) {
+  return { count: Number(row.likes_count), liked: row.liked_by_me, saving: false };
+}
+
+// Las tarjetas que se montan juntas comparten una consulta. Una escritura
+// pendiente sigue disponible al pasar del listado al detalle y viceversa.
+export function createServerLikes(client) {
+  const entries = new Map();
+  const queued = new Set();
+
+  function publish(entry, value) {
+    entry.value = value;
+    entry.listeners.forEach(notify => notify());
+  }
+
+  function release(entry) {
+    if (!entry.listeners.size && !entry.value?.saving && entries.get(entry.id) === entry) {
+      entries.delete(entry.id);
+    }
+  }
+
+  async function readBatch(batch) {
+    const previous = batch.map(entry => entry.value);
+    let rows;
+    try {
+      const { data, error } = await client.rpc('get_server_likes', { p_server_ids: batch.map(entry => entry.id) });
+      if (error) throw error;
+      rows = new Map(data.map(row => [row.server_id, row]));
+    } catch {
+      // No convertir un fallo de red en un contador de cero.
+      rows = new Map();
+    }
+    batch.forEach((entry, index) => {
+      if (entry.value !== previous[index]) return;
+      const row = rows.get(entry.id);
+      publish(entry, row ? stats(row) : entry.value ?? { failed: true });
+    });
+  }
+
+  function flush() {
+    const batch = [...queued].filter(entry => entry.listeners.size && !entry.value?.saving);
+    queued.clear();
+    for (let i = 0; i < batch.length; i += BATCH_SIZE) readBatch(batch.slice(i, i + BATCH_SIZE));
+  }
+
+  function schedule(entry) {
+    if (!queued.size) queueMicrotask(flush);
+    queued.add(entry);
+  }
+
+  function subscribe(id, viewer, notify) {
+    let entry = entries.get(id);
+    if (!entry || entry.viewer !== viewer) {
+      entry = { id, viewer, listeners: new Set(), value: null };
+      entries.set(id, entry);
+    }
+    entry.listeners.add(notify);
+    schedule(entry);
+    return () => {
+      entry.listeners.delete(notify);
+      queueMicrotask(() => release(entry));
+    };
+  }
+
+  function get(id, viewer) {
+    const entry = entries.get(id);
+    return entry && entry.viewer === viewer ? entry.value : null;
+  }
+
+  async function toggle(id, viewer) {
+    const entry = entries.get(id);
+    const current = get(id, viewer);
+    if (!viewer || !current || current.saving) return;
+    if (current.failed) {
+      publish(entry, null);
+      schedule(entry);
+      return;
+    }
+    publish(entry, { ...current, saving: true });
+    try {
+      const { data, error } = await client.rpc('set_server_like', { p_server_id: id, p_liked: !current.liked });
+      if (error) throw error;
+      publish(entry, stats(data[0]));
+    } catch (error) {
+      publish(entry, current);
+      schedule(entry);
+      throw error;
+    } finally {
+      release(entry);
+    }
+  }
+
+  return { subscribe, get, toggle };
+}

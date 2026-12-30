@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom';
 import { Activity, Gamepad2, Globe2, ListOrdered, RefreshCw, Server, ServerOff, Users, Wifi } from 'lucide-react';
 import { usePublicServers } from '../hooks/usePublicServers';
 import { CopyServerValue, ServerPlayers, ServerStatus } from '../components/ServerCard';
+import ServerLikeButton from '../components/ServerLikeButton';
 import { Placeholder, PlaceholderGroup, InlinePlaceholder } from '../components/Placeholder';
 
 const panel = 'rounded-xl border border-gray-300 bg-white p-4 dark:border-transparent dark:bg-[#1e1e1e] sm:p-5';
@@ -24,6 +25,7 @@ function DetailSkeleton() {
       <div className={`${panel} flex items-center gap-4`}>
         <Placeholder className="h-16 w-16 shrink-0 rounded-2xl" />
         <div className="flex min-w-0 flex-1 flex-col gap-3"><Placeholder className="h-6 w-3/5 rounded" /><Placeholder className="h-4 w-24 rounded" /></div>
+        <Placeholder className="h-10 w-12 rounded-xl" /><Placeholder className="h-10 w-10 rounded-xl" />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from({ length: 2 }, (_, index) => <div key={index} className={`${panel} space-y-4`}><Placeholder className="h-5 w-32 rounded" /><Placeholder className="h-16 w-full rounded-xl" /><Placeholder className="h-16 w-full rounded-xl" /></div>)}
@@ -58,9 +60,12 @@ export default function DetalleServidor() {
           <h1 className="break-words text-xl font-bold leading-tight text-gray-900 dark:text-white sm:text-2xl">{server.name}</h1>
           <div className="mt-1"><ServerStatus status={server.status} /></div>
         </div>
-        <button type="button" onClick={refresh} disabled={loading} aria-label="Actualizar servidor" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-200 text-primary-600 hover:bg-primary-50 disabled:opacity-60 dark:border-white/10 dark:text-primary-300 dark:hover:bg-white/5">
-          {loading ? <InlinePlaceholder size={16} /> : <RefreshCw size={18} aria-hidden="true" />}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <ServerLikeButton server={server} />
+          <button type="button" onClick={refresh} disabled={loading} aria-label="Actualizar servidor" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-200 text-primary-600 hover:bg-primary-50 disabled:opacity-60 dark:border-white/10 dark:text-primary-300 dark:hover:bg-white/5">
+            {loading ? <InlinePlaceholder size={16} /> : <RefreshCw size={18} aria-hidden="true" />}
+          </button>
+        </div>
       </div>
 
       {error && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Se muestran los últimos datos disponibles. No se pudo actualizar el servidor.</p>}
