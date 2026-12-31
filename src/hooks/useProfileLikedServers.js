@@ -40,7 +40,7 @@ export function useProfileLikedServers({ profileId, active }) {
   const favorites = useMemo(() => applyServerVote(rows, profileId, pendingChange), [pendingChange, profileId, rows]);
 
   const enabled = active && favorites.length > 0;
-  const live = usePublicServers({ enabled, autoRetry: true });
+  const live = usePublicServers({ enabled });
   const items = useMemo(() => profileServerEntries(favorites, live.snapshot?.servers ?? EMPTY),
     [favorites, live.snapshot]);
   const loading = Boolean(profileId && active && ((!current?.rows && !failed) || (enabled && !live.snapshot && !live.error)));

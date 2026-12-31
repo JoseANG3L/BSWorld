@@ -168,7 +168,7 @@ export default function Servidores() {
     setSort('players');
     setVisiblePages(1);
   };
-  const initialLoading = loading && !snapshot;
+  const initialLoading = loading && !snapshot && !error;
   const loadingLikes = sort === 'likes' && filtered.length > 0 && !likeCounts;
   const missingLikes = likeCounts && filtered.some(server => !likeCounts.has(server.id));
   const visible = filtered.slice(0, visiblePages * pageSize);
@@ -221,18 +221,17 @@ export default function Servidores() {
         <div className="hidden min-w-0 md:block"><FilterDropdown label="Ordenar por" value={sort} options={SORT_OPTIONS} onChange={changeFilter(setSort)} icon={ArrowDownWideNarrow} /></div>
       </div>
 
-      {error && snapshot && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700/40 dark:bg-amber-950/20 dark:text-amber-300">No se pudo actualizar la lista. Se muestran los últimos datos recibidos.</p>}
+      {error && snapshot && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700/40 dark:bg-amber-950/20 dark:text-amber-300">Se muestran los últimos datos disponibles. Reintentando actualizar la lista automáticamente…</p>}
       {!error && stale && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">La fuente no ha actualizado los servidores recientemente.</p>}
 
-      {missingLikes && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Faltan algunos contadores de Me gusta. Esos servidores aparecen al final. Pulsa Actualizar para reintentar.</p>}
+      {missingLikes && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Los servidores sin contador de Me gusta aparecen al final. Reintentando cargar los contadores automáticamente…</p>}
       {initialLoading || loadingLikes ? (
         <div className={serverGrid} aria-busy="true">{Array.from({ length: placeholderCount }, (_, index) => <ServerCardSkeleton key={index} />)}</div>
       ) : error && !snapshot ? (
-        <div role="alert" className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-gray-200 p-6 text-center dark:border-white/10">
+        <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-gray-200 p-6 text-center dark:border-white/10">
           <ServerOff size={40} className="text-gray-400" aria-hidden="true" />
           <h2 className="font-bold text-gray-900 dark:text-white">No se pudieron cargar los servidores</h2>
-          <p className="max-w-sm text-sm text-gray-500 dark:text-gray-400">El servicio de partidas públicas no respondió. Intenta actualizar la lista.</p>
-          <button type="button" onClick={refresh} className="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">Reintentar</button>
+          <p className="max-w-sm text-sm text-gray-500 dark:text-gray-400">El servicio de partidas públicas no respondió. Reintentando automáticamente…</p>
         </div>
       ) : filtered.length ? (
         <>

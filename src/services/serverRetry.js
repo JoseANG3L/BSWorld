@@ -1,20 +1,21 @@
-// Los temporizadores y eventos pertenecen a una sola lectura del perfil.
+// Cada lectura libera sus temporizadores y eventos al reanudarse o cancelarse.
 function waitForRetry(delay, signal) {
+  const { window, document, navigator } = globalThis;
   return new Promise(resolve => {
     function finish() {
       clearTimeout(timer);
       signal.removeEventListener('abort', finish);
-      window.removeEventListener('online', resume);
-      document.removeEventListener('visibilitychange', resume);
+      window?.removeEventListener('online', resume);
+      document?.removeEventListener('visibilitychange', resume);
       resolve();
     }
     function resume() {
-      if (!document.hidden && navigator.onLine !== false) finish();
+      if (!document?.hidden && navigator?.onLine !== false) finish();
     }
     const timer = setTimeout(resume, delay);
     signal.addEventListener('abort', finish);
-    window.addEventListener('online', resume);
-    document.addEventListener('visibilitychange', resume);
+    window?.addEventListener('online', resume);
+    document?.addEventListener('visibilitychange', resume);
   });
 }
 

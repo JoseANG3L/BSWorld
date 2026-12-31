@@ -39,15 +39,15 @@ export default function DetalleServidor() {
   const { snapshot, loading, error, refresh } = usePublicServers();
   const server = snapshot?.servers.find(item => item.id === id);
 
-  if (!snapshot && loading) return <DetailSkeleton />;
+  if (!snapshot && loading && !error) return <DetailSkeleton />;
 
   if (!server) {
     return (
       <div className="flex min-h-[55vh] flex-col items-center justify-center gap-3 p-6 text-center">
         <ServerOff size={48} className="text-gray-400" aria-hidden="true" />
         <h1 className="text-xl font-bold text-gray-800 dark:text-white">{error ? 'Error al cargar el servidor' : 'Servidor no disponible'}</h1>
-        <p className="max-w-sm text-sm text-gray-500 dark:text-gray-400">{error ? 'No se pudo consultar la lista pública de BombSquad.' : 'Este servidor ya no aparece en la lista de partidas públicas.'}</p>
-        <button type="button" onClick={refresh} disabled={loading} className="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60">Actualizar</button>
+        <p role="status" className="max-w-sm text-sm text-gray-500 dark:text-gray-400">{error ? 'No se pudo consultar la lista pública de BombSquad. Reintentando automáticamente…' : 'Este servidor ya no aparece en la lista de partidas públicas.'}</p>
+        {!error && <button type="button" onClick={refresh} disabled={loading} className="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60">Actualizar</button>}
       </div>
     );
   }
@@ -68,7 +68,7 @@ export default function DetalleServidor() {
         </div>
       </div>
 
-      {error && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Se muestran los últimos datos disponibles. No se pudo actualizar el servidor.</p>}
+      {error && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Se muestran los últimos datos disponibles. Reintentando actualizar el servidor automáticamente…</p>}
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className={panel} aria-labelledby="connection-heading">

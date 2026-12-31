@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCachedServers, getPublicServers, SERVER_REFRESH_INTERVAL, subscribeToServerVersions } from '../services/publicServers';
 import { retryServerRead } from '../services/serverRetry';
 
-export function usePublicServers({ restoreSnapshot = null, enabled = true, autoRetry = false } = {}) {
+export function usePublicServers({ restoreSnapshot = null, enabled = true } = {}) {
   const [restored] = useState(restoreSnapshot);
   const [snapshot, setSnapshot] = useState(() => restored ?? getCachedServers());
   const [loading, setLoading] = useState(!snapshot);
@@ -12,29 +12,20 @@ export function usePublicServers({ restoreSnapshot = null, enabled = true, autoR
   const refresh = useCallback(async (force = false) => {
     // La actualización periódica no debe iniciar una segunda serie de reintentos.
     const pending = request.current;
-    if (autoRetry && pending.controller) return;
+    if (pending.controller) return;
     const controller = new AbortController();
     pending.controller = controller;
-    const read = () => getPublicServers({ force });
     setLoading(true);
     setError(false);
-    try {
-      const result = autoRetry
-        ? await retryServerRead(read, controller.signal, () => setError(true))
-        : await read();
-      if (pending.controller === controller) {
-        setSnapshot(getCachedServers() ?? result);
-        setError(false);
-      }
-    } catch {
-      if (pending.controller === controller) setError(true);
-    } finally {
-      if (pending.controller === controller) {
-        pending.controller = null;
-        setLoading(false);
-      }
-    }
-  }, [autoRetry]);
+    const result = await retryServerRead(
+      () => getPublicServers({ force }), controller.signal, () => setError(true)
+    );
+    if (controller.signal.aborted) return;
+    pending.controller = null;
+    setSnapshot(getCachedServers() ?? result);
+    setError(false);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -43,8 +34,11 @@ export function usePublicServers({ restoreSnapshot = null, enabled = true, autoR
     const unsubscribe = subscribeToServerVersions(next => {
       setSnapshot(previous => !previous || previous.fetchedAt === next.fetchedAt ? next : previous);
     });
-    // A history visit retains its listing until the next regular refresh.
-    if (!restored) refresh();
+    // Al volver se conserva la lista. Omitir también los montajes ya descartados.
+    let disposed = false;
+    if (!restored) queueMicrotask(() => {
+      if (!disposed) refresh();
+    });
     const refreshIfVisible = () => {
       if (document.visibilityState === 'visible' && (!restored || Date.now() - resumedAt >= SERVER_REFRESH_INTERVAL)) refresh();
     };
@@ -53,6 +47,7 @@ export function usePublicServers({ restoreSnapshot = null, enabled = true, autoR
     }, SERVER_REFRESH_INTERVAL);
     document.addEventListener('visibilitychange', refreshIfVisible);
     return () => {
+      disposed = true;
       activeRequest.controller?.abort();
       activeRequest.controller = null;
       unsubscribe();

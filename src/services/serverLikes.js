@@ -1,3 +1,5 @@
+import { retryServerRead } from './serverRetry.js';
+
 const BATCH_SIZE = 100;
 
 export function compareServersByLikes(a, b, counts) {
@@ -29,32 +31,49 @@ export function createServerLikes(client) {
     entry.listeners.forEach(notify => notify());
   }
 
+  // Un voto o un cambio de pantalla puede invalidar una sola lectura del lote.
+  function cancelRead(entry) {
+    const batch = entry.batch;
+    if (!batch) return;
+    entry.batch = null;
+    batch.pending.delete(entry);
+    if (!batch.pending.size) batch.controller.abort();
+  }
+
   function release(entry) {
     if (!entry.listeners.size && !entry.value?.saving && entries.get(entry.id) === entry) {
+      cancelRead(entry);
       entries.delete(entry.id);
     }
   }
 
-  async function readBatch(batch) {
-    const previous = batch.map(entry => entry.value);
-    let rows;
-    try {
-      const { data, error } = await client.rpc('get_server_likes', { p_server_ids: batch.map(entry => entry.id) });
+  function readBatch(items) {
+    const pending = new Set(items);
+    const controller = new AbortController();
+    const batch = { pending, controller };
+    for (const entry of pending) entry.batch = batch;
+    return retryServerRead(async () => {
+      const { data, error } = await client.rpc('get_server_likes', { p_server_ids: Array.from(pending, entry => entry.id) });
       if (error) throw error;
-      rows = new Map(data.map(row => [row.server_id, row]));
-    } catch {
-      // No convertir un fallo de red en un contador de cero.
-      rows = new Map();
-    }
-    batch.forEach((entry, index) => {
-      if (entry.value !== previous[index]) return;
-      const row = rows.get(entry.id);
-      publish(entry, row ? stats(row) : entry.value ?? { failed: true });
+      const rows = new Map(data.map(row => [row.server_id, row]));
+      for (const entry of pending) {
+        const row = rows.get(entry.id);
+        if (!row) continue;
+        pending.delete(entry);
+        entry.batch = null;
+        publish(entry, stats(row));
+      }
+      if (pending.size) throw new Error('Faltan contadores de Me gusta.');
+    }, controller.signal, () => {
+      // Mantener los valores conocidos mientras se recuperan los pendientes.
+      for (const entry of pending) {
+        if (!entry.value) publish(entry, { failed: true });
+      }
     });
   }
 
   function flush() {
-    const batch = [...queued].filter(entry => entry.listeners.size && !entry.value?.saving);
+    const batch = [...queued].filter(entry => entry.listeners.size && !entry.batch && !entry.value?.saving && entries.get(entry.id) === entry);
     queued.clear();
     for (let i = 0; i < batch.length; i += BATCH_SIZE) readBatch(batch.slice(i, i + BATCH_SIZE));
   }
@@ -67,6 +86,7 @@ export function createServerLikes(client) {
   function subscribe(id, viewer, notify) {
     let entry = entries.get(id);
     if (!entry || entry.viewer !== viewer) {
+      if (entry) cancelRead(entry);
       entry = { id, viewer, listeners: new Set(), value: null };
       entries.set(id, entry);
     }
@@ -115,6 +135,7 @@ export function createServerLikes(client) {
     const entry = entries.get(id);
     const current = get(id, viewer);
     if (!viewer || !current || current.saving) return;
+    cancelRead(entry);
     if (current.failed) {
       publish(entry, null);
       schedule(entry);
