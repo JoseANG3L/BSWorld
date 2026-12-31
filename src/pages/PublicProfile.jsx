@@ -716,9 +716,8 @@ const ProfileContent = ({ username, currentUser }) => {
         <span>No se pudieron cargar las colecciones que le gustan a este usuario.</span>
         <button type="button" onClick={likedCollections.retry} className="shrink-0 font-semibold underline">Reintentar</button>
       </div>}
-      {isLikesTab && (likedServers.error || likedServers.liveError) && <div role="alert" className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-400">
-        <span>{likedServers.error ? 'No se pudieron cargar los servidores favoritos.' : 'No se pudo actualizar la lista de servidores públicos.'}</span>
-        <button type="button" onClick={likedServers.retry} className="shrink-0 font-semibold underline">Reintentar</button>
+      {isLikesTab && (likedServers.error || likedServers.liveError) && <div role="status" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+        {likedServers.error ? 'No se pudieron cargar los servidores favoritos. Reintentando automáticamente…' : 'No se pudieron actualizar los servidores en vivo. Reintentando automáticamente…'}
       </div>}
       {isLikesTab && (loadingLikes || likedCollections.loading || likedServers.loading) ? <CardGridSkeleton className={profileCardGrid} count={profilePlaceholders} /> : filteredContent.length > 0 ? (
         <>
@@ -734,7 +733,7 @@ const ProfileContent = ({ username, currentUser }) => {
             }))}
             cursor={`${listingKey}:${visibleContent.length}:${profilePageSize}`} />
         </>
-      ) : (
+      ) : isLikesTab && likedServers.error && !likedEntries.length ? null : (
         <div className="flex flex-col items-center justify-center py-20 text-gray-400 dark:text-gray-600">
           {activeTab === 'likes' ? (
             <>
