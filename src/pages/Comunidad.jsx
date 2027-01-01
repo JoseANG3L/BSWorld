@@ -55,7 +55,6 @@ const UsersSection = () => {
           {items.map((user) => (
             <CreatorCard
               key={user.id}
-              userId={user.id}
               username={user.username}
               avatar={user.avatar}
               role={user.role}

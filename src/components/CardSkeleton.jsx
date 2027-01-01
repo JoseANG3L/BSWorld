@@ -57,7 +57,7 @@ export const CardGridSkeleton = ({ className, users = false, count }) => {
 };
 
 export const PostSkeleton = ({ reply = false }) => (
-  <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 dark:border-white/5 dark:bg-dark-surface md:p-4">
+  <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 dark:border-transparent dark:bg-dark-surface md:p-4">
     <div className="flex items-center gap-2.5">
       <Placeholder className="h-9 w-9 shrink-0 rounded-full" />
       <div className="flex flex-1 flex-col gap-1.5">

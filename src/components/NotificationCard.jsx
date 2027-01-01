@@ -64,7 +64,7 @@ const NotificationCard = ({
                   compact ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-9 w-9'
                 )}
               >
-                <AvatarRenderer avatar={actor?.imagen} name={actor?.nombre} userId={notification.actorid} />
+                <AvatarRenderer avatar={actor?.imagen} name={actor?.nombre} />
               </div>
               <span
                 className={clsx(

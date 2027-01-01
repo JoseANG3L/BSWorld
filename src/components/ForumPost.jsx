@@ -122,10 +122,10 @@ export default function ForumPost({ post, detail = false, onChange, onDelete, on
 
   return (
     <>
-      <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 dark:border-white/5 dark:bg-dark-surface md:p-4">
+      <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 dark:border-transparent dark:bg-dark-surface md:p-4">
         <header className="flex min-w-0 items-center justify-between gap-3">
           <Link to={username ? '/u/' + encodeURIComponent(username) : path} className="flex min-w-0 items-center gap-2.5 hover:text-primary-600 dark:hover:text-primary-400">
-            <span className="h-9 w-9 shrink-0"><AvatarRenderer userId={post.user_id} avatar={avatar} name={username} /></span>
+            <span className="h-9 w-9 shrink-0"><AvatarRenderer avatar={avatar} name={username} /></span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{username || 'Usuario'}</span>
               <span className="block truncate text-xs font-normal text-gray-500 dark:text-gray-400">

@@ -11,7 +11,7 @@ export default function CollectionFilters({ search, onSearchChange, filters, onC
   const active = hasCollectionFilters(filters);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:gap-3">
+    <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />

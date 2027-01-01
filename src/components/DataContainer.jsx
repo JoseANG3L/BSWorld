@@ -266,7 +266,7 @@ const DataContainer = ({
           />
         )}
         {/* BARRA DE FILTROS */}
-        <div className={clsx('flex min-w-0 flex-1 basis-0 flex-row flex-nowrap items-center gap-1 md:gap-3', enableVersionFilter && 'md:grid md:grid-cols-3 lg:flex')}>
+        <div className={clsx('flex min-w-0 flex-1 basis-0 flex-row flex-nowrap items-center gap-1 md:gap-2', enableVersionFilter && 'md:grid md:grid-cols-3 lg:flex')}>
           {/* Búsqueda */}
           <div className={clsx('relative min-w-0 flex-[2_1_0%]', enableVersionFilter && 'md:col-span-3')}>
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />

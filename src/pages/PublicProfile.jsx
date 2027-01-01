@@ -14,7 +14,7 @@ import CollectionCard from '../components/CollectionCard';
 import ServerCard from '../components/ServerCard';
 import { Calendar, Shield, UserX, Heart, Youtube, Twitter, Instagram, Linkedin, Github, Globe, MessageCircle, Download, Grid, Boxes, Gamepad2, Package, Wrench, User, Search, ChevronDown, Edit3, Settings, X, Eye, Pencil, LibraryBig, Trophy } from 'lucide-react';
 import { clsx } from 'clsx';
-import FramedAvatar from '../components/FramedAvatar';
+import { ProfileAvatar } from '../components/FramedAvatar';
 import FollowButton from '../components/FollowButton';
 import FollowListDialog from '../components/FollowListDialog';
 import { useAuth } from '../context/AuthContext';
@@ -464,7 +464,7 @@ const ProfileContent = ({ username, currentUser }) => {
         <div className="flex-1 flex flex-row items-start text-left gap-3 md:gap-6 min-w-0">
             {/* AVATAR */}
             <div className="relative group shrink-0 items-center text-center">
-              <FramedAvatar key={profileId ?? username} animateFrame avatar={displayAvatar} name={username} userId={profileId} initialFrame={profile?.frame} className="w-14 h-14 md:w-32 md:h-32" />
+              <ProfileAvatar key={profileId ?? username} avatar={displayAvatar} name={username} userId={profileId} initialFrame={profile?.frame} className="w-14 h-14 md:w-32 md:h-32" />
               {profile?.role === 'admin' && (
                   <div className="absolute bottom-0 right-0 z-[2] bg-yellow-400 text-yellow-900 p-0.5 md:p-1 rounded-full border-2 border-white dark:border-[#121212]" title="Admin">
                       <Shield size={10} className="md:w-3 md:h-3" fill="currentColor" />
@@ -609,7 +609,7 @@ const ProfileContent = ({ username, currentUser }) => {
       ) : (
         <>
       {/* SECCIÓN 3: BARRA DE BÚSQUEDA Y ORDENAMIENTO */}
-      <div className="mb-2 md:mb-4 flex flex-row gap-2 md:gap-3 items-start md:items-center">
+      <div className="mb-2 md:mb-4 flex flex-row gap-2 items-start md:items-center">
           {/* Búsqueda */}
           <div className="relative w-full md:flex-1">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />

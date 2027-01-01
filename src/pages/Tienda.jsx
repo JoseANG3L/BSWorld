@@ -79,7 +79,7 @@ function FrameFilters({ tab, search, onSearchChange, filters, onChange }) {
   const filterGroups = FILTER_GROUPS[tab];
 
   return (
-    <div className="flex min-w-0 items-center gap-2 md:gap-3">
+    <div className="flex min-w-0 items-center gap-2">
       <div className="relative min-w-0 flex-1">
         <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
         <input type="search" value={search} onChange={event => onSearchChange(event.target.value)}

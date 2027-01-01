@@ -203,7 +203,7 @@ export default function Servidores() {
         ))}
       </dl>
 
-      <div className="grid min-w-0 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-[minmax(0,1fr)_repeat(4,minmax(0,11rem))] xl:grid-cols-[minmax(0,1fr)_repeat(4,minmax(0,12rem))]">
+      <div className="grid min-w-0 gap-2 md:grid-cols-4 lg:grid-cols-[minmax(0,1fr)_repeat(4,minmax(0,11rem))] xl:grid-cols-[minmax(0,1fr)_repeat(4,minmax(0,12rem))]">
         <div className="flex min-w-0 items-center gap-1 md:col-span-4 lg:col-span-1">
           <div className="relative min-w-0 flex-1">
             <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />

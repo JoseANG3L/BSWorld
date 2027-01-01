@@ -182,7 +182,7 @@ const MobileBottomNav = ({ isHidden, onPinnedChange, onOpenLogin }) => {
                 )}
               >
                 <span className="h-8 w-8 overflow-hidden rounded-full">
-                  <AvatarRenderer avatar={user.avatar} name={user.username} userId={user.id} />
+                  <AvatarRenderer avatar={user.avatar} name={user.username} />
                 </span>
               </button>
               {isAccountMenuOpen && (

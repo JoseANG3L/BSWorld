@@ -61,7 +61,15 @@ Each OAuth provider must register the callback URL supplied by Supabase, `https:
 
 ### Achievement milestones
 
-For projects with achievements and the points shop already installed, run `migrations/achievement_milestones.sql` once in the Supabase SQL Editor. It adds 30 goals across nine activity categories. The profile and activity triggers check existing progress automatically. Previously earned awards and point claims are preserved.
+For projects with 100 achievements, apply steps 10–12 below in order. The lowest target pays 200 points. Each distinct higher target adds 40 points across the catalog. Equal targets share a reward.
+
+The catch-up migration credits only the positive difference for earlier claims. It preserves the original amount in `points_before_increase`, keeps the original claim date and records the adjustment in `increased_at`. The balance and the claimed card both use the updated total. Running the migration again skips adjusted claims. Frame purchases and PayPal orders are unchanged.
+
+For projects with 98 achievements, run `migrations/achievement_account_age.sql` to reach 100. The two new milestones unlock on the first profile visit after 7 and 30 full days from the account's original Supabase Auth registration time.
+
+For projects with the 80 original achievements, run `migrations/achievement_goals.sql` in the Supabase SQL Editor. It lowers the activity targets and adds two goals to each of the nine activity categories, for 98 achievements including the one-time welcome award. Projects with only 50 achievements should first apply `migrations/achievement_milestones.sql`.
+
+The profile and activity triggers check existing progress automatically. Award IDs and tiers stay unchanged to preserve earned achievements and point claims. Read the threshold from `target` because older IDs retain their original numeric suffix.
 
 For a fresh installation, apply the achievement migrations in this order after setting up the catalog, collections, follows, notifications, and username history.
 
@@ -72,6 +80,11 @@ For a fresh installation, apply the achievement migrations in this order after s
 5. `migrations/achievement_toasts.sql`
 6. `migrations/achievement_rewards_shop.sql`
 7. `migrations/achievement_milestones.sql`
+8. `migrations/achievement_goals.sql`
+9. `migrations/achievement_account_age.sql`
+10. `migrations/achievement_progressive_points.sql`
+11. `migrations/achievement_reward_increase.sql`
+12. `migrations/achievement_reward_catchup.sql`
 
 ## Available commands
 

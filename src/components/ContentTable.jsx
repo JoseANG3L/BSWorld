@@ -463,7 +463,7 @@ const ContentTable = ({
         />}
 
       {/* BARRA DE FILTROS */}
-      <div className="flex min-w-0 flex-1 basis-0 flex-nowrap items-center gap-1 md:gap-3 xl:flex-wrap xl:justify-end">
+      <div className="flex min-w-0 flex-1 basis-0 flex-nowrap items-center gap-1 md:gap-2 xl:flex-wrap xl:justify-end">
         {/* Búsqueda */}
         <div className="relative min-w-0 flex-1 xl:min-w-[12rem]">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
