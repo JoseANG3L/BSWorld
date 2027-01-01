@@ -125,18 +125,3 @@
   99.1666667% { mask-position: 100% 100%; animation-timing-function: step-end; }
   100% { mask-position: 0% 0%; }
 }
-
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-vfx::before,
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-vfx::after,
-.profile-avatar-frame[data-frame-visible='false'] .profile-portrait-vfx::before { animation-play-state: paused; }
-
-@media (prefers-reduced-motion: reduce) {
-  [data-vfx-engine='pixi'] > .profile-vfx-canvas { visibility: hidden; }
-  .profile-frame-vfx::before,
-  .profile-frame-vfx::after,
-  .profile-portrait-vfx::before {
-    animation: none !important;
-    mask-position: 45.454545% 33.333333%;
-    -webkit-mask-position: 45.454545% 33.333333%;
-  }
-}

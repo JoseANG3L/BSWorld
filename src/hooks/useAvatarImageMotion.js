@@ -1,72 +1,63 @@
 import { useEffect, useRef } from 'react';
 import { MOTION_IMAGE_EFFECTS } from '../config/frameImageEffects';
-import { watchAvatarAnimation } from '../utils/avatarAnimationVisibility';
+import { FRAME_FADE_MS, watchAvatarAnimation } from '../utils/avatarAnimationVisibility';
 
-let motionImport;
+const fadeEasing = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
-function loadMotion() {
-  motionImport ??= import('motion/mini').catch(error => {
-    motionImport = undefined;
-    throw error;
-  });
-  return motionImport;
-}
-
-export default function useAvatarImageMotion(effect, size, hasFrame) {
+export default function useAvatarImageMotion(effect, size, animated) {
   const pictureRef = useRef(null);
 
   useEffect(() => {
+    if (!animated) return;
     const element = pictureRef.current;
     const avatar = element?.closest('.profile-avatar-frame');
+    if (!avatar) return;
+
     const preset = Object.hasOwn(MOTION_IMAGE_EFFECTS, effect) ? MOTION_IMAGE_EFFECTS[effect] : null;
-    if (!element || !avatar || !hasFrame) return;
+    let motion;
+    let transition;
 
-    let animation;
-    let active = false;
-    let loading = false;
-    let disposed = false;
+    function reset() {
+      transition?.cancel();
+      motion?.cancel();
+      transition = motion = undefined;
+    }
 
-    const unobserve = watchAvatarAnimation(avatar, (isActive, reducedMotion) => {
-      active = isActive;
-      if (!preset) return;
-      if (reducedMotion) {
-        animation?.cancel();
-        animation = undefined;
+    avatar.style.setProperty('--frame-fade', `${FRAME_FADE_MS}ms ${fadeEasing}`);
+    const unobserve = watchAvatarAnimation(avatar, phase => {
+      // Themed ornaments animate independently. Only cinema grades the photo.
+      if (!effect || (avatar.dataset.imageTheme && effect !== 'theme-cinema')) return;
+      if (phase === 'off' || phase === 'idle') {
+        reset();
         return;
       }
-      if (!active) {
-        animation?.pause();
+      if (!element.animate) {
+        if (preset) avatar.dataset.imageMotionFallback = '';
         return;
       }
-      if (animation) {
-        animation.play();
-        return;
-      }
-      if (loading) return;
 
-      loading = true;
-      loadMotion().then(({ animate }) => {
-        if (disposed || !active) return;
-        animation = animate(element, size === 'compact' ? preset.compact : preset.full, {
-          duration: preset.duration,
-          ease: 'easeInOut',
-          repeat: Infinity
+      if (phase === 'playing' && preset) {
+        const frames = size === 'compact' ? preset.compact : preset.full;
+        motion = element.animate({ ...frames, easing: 'ease-in-out' }, {
+          duration: preset.duration * 1000,
+          iterations: Infinity,
         });
-        delete avatar.dataset.imageMotionFallback;
-      }).catch(error => {
-        if (disposed) return;
-        avatar.dataset.imageMotionFallback = '';
-        console.warn('No se pudo animar la imagen del avatar:', error);
-      })
-        .finally(() => { loading = false; });
+      }
+      // The empty keyframe follows the underlying CSS or Web Animation.
+      const normal = { transform: 'none', filter: 'none' };
+      const exiting = phase === 'fading';
+      transition = element.animate(exiting ? [{}, normal] : [normal, {}], {
+        duration: FRAME_FADE_MS, easing: fadeEasing, fill: exiting ? 'forwards' : 'none',
+      });
     });
+
     return () => {
-      disposed = true;
       unobserve();
-      animation?.cancel();
+      reset();
+      avatar.style.removeProperty('--frame-fade');
       delete avatar.dataset.imageMotionFallback;
     };
-  }, [effect, size, hasFrame]);
+  }, [effect, size, animated]);
 
   return pictureRef;
 }

@@ -59,6 +59,20 @@ Configure the Google, GitHub and Discord authentication providers in the Supabas
 
 Each OAuth provider must register the callback URL supplied by Supabase, `https://<project-ref>.supabase.co/auth/v1/callback`. The Discord Developer Portal requires an exact match in OAuth2 > Redirects and the same application's client ID and secret in Supabase. Keep the client secret in Supabase's provider settings.
 
+### Achievement milestones
+
+For projects with achievements and the points shop already installed, run `migrations/achievement_milestones.sql` once in the Supabase SQL Editor. It adds 30 goals across nine activity categories. The profile and activity triggers check existing progress automatically. Previously earned awards and point claims are preserved.
+
+For a fresh installation, apply the achievement migrations in this order after setting up the catalog, collections, follows, notifications, and username history.
+
+1. `migrations/user_achievements.sql`
+2. `migrations/expand_user_achievements.sql`
+3. `migrations/automatic_user_achievements.sql`
+4. `migrations/achievement_notifications.sql`
+5. `migrations/achievement_toasts.sql`
+6. `migrations/achievement_rewards_shop.sql`
+7. `migrations/achievement_milestones.sql`
+
 ## Available commands
 
 - `npm run dev` — start Vite in development mode

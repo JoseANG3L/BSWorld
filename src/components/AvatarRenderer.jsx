@@ -71,20 +71,22 @@ const AvatarImage = ({ avatar, name }) => {
   );
 };
 
-const AvatarRenderer = ({ avatar, name, userId, lookupName, frame, initialFrame, className, size = 'compact' }) => {
+const AvatarRenderer = ({ avatar, name, userId, lookupName, frame, initialFrame, className, size = 'compact', animateFrame = false }) => {
   const equipped = useAvatarFrame(frame === undefined ? userId : null, frame === undefined ? lookupName : null);
   const activeFrame = frame !== undefined ? frame : equipped === undefined ? initialFrame : equipped;
   const rarity = activeFrame ? getFrameRarity(activeFrame) : null;
   const imageEffect = getFrameImageEffect(activeFrame);
   const imageTheme = imageEffect && FRAME_IMAGE_THEMES[imageEffect];
-  const vfxIntensity = rarity?.vfxIntensity ?? 0;
+  const animated = Boolean(animateFrame && rarity && rarity.id !== 'common');
+  const vfxIntensity = animated ? rarity.vfxIntensity : 0;
   const borderVfx = !imageTheme && vfxIntensity > 0 && BORDER_VFX[activeFrame.effect];
   const portraitVfx = !imageTheme && vfxIntensity > 0 && imageEffect && PORTRAIT_VFX[imageEffect];
-  const pictureRef = useAvatarImageMotion(imageEffect, size, Boolean(rarity && rarity.id !== 'common'));
-  const usesMotion = imageEffect && Object.hasOwn(MOTION_IMAGE_EFFECTS, imageEffect);
+  const pictureRef = useAvatarImageMotion(imageEffect, size, animated);
+  const usesMotion = animated && imageEffect && Object.hasOwn(MOTION_IMAGE_EFFECTS, imageEffect);
   return (
     <span className={clsx('relative isolate block h-full w-full rounded-full', activeFrame && 'profile-avatar-frame', className)}
       data-frame-id={activeFrame?.id} data-frame-effect={activeFrame?.effect} data-frame-rarity={rarity?.id} data-frame-size={size}
+      data-frame-animated={animated ? '' : undefined}
       data-image-effect={imageEffect || undefined} data-image-engine={usesMotion ? 'motion' : undefined}
       data-image-theme={imageTheme ? imageEffect : undefined}
       style={activeFrame ? {
@@ -111,4 +113,4 @@ const AvatarRenderer = ({ avatar, name, userId, lookupName, frame, initialFrame,
   );
 };
 
-export default AvatarRenderer;
+export default React.memo(AvatarRenderer);

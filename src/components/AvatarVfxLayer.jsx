@@ -2,6 +2,25 @@ import { useEffect, useRef } from 'react';
 import { watchAvatarAnimation } from '../utils/avatarAnimationVisibility';
 
 let rendererImport;
+const pending = new Set();
+let warmupTimer;
+
+// Prepare both profile layers during the initial pause.
+function queueWarmup(prepare) {
+  pending.add(prepare);
+  warmupTimer ??= setTimeout(() => {
+    warmupTimer = undefined;
+    for (const load of pending) load();
+    pending.clear();
+  }, 250);
+}
+
+function cancelWarmup(prepare) {
+  if (pending.delete(prepare) && !pending.size) {
+    clearTimeout(warmupTimer);
+    warmupTimer = undefined;
+  }
+}
 
 function loadRenderer() {
   rendererImport ??= import('../services/avatarVfxRenderer').catch(error => {
@@ -12,58 +31,71 @@ function loadRenderer() {
 }
 
 export default function AvatarVfxLayer({ effect, variant, size, frame, intensity = 1 }) {
-  const canvasRef = useRef(null);
+  const layerRef = useRef(null);
   const { color_primary: primary, color_secondary: secondary, color_accent: accent } = frame;
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const avatar = canvas?.closest('.profile-avatar-frame');
+    const layer = layerRef.current;
+    const avatar = layer?.closest('.profile-avatar-frame');
     if (!avatar) return;
 
-    let active = false;
-    let request = 0;
-    let detach;
+    let playing = false;
+    let request;
+    let target;
 
-    const release = () => {
-      request++;
-      detach?.();
-      detach = undefined;
+    const prepare = async () => {
+      if (target || request) return;
+      const current = new AbortController();
+      request = current;
+      try {
+        const { registerAvatarVfx } = await loadRenderer();
+        if (current.signal.aborted) return;
+        const options = { effect, variant, primary, secondary, accent, intensity, size };
+        const registration = await registerAvatarVfx(layer, options, current.signal);
+        if (current.signal.aborted) {
+          registration?.dispose();
+          return;
+        }
+        target = registration;
+        target?.setPlaying(playing);
+      } catch {
+        // Keep the CSS sprite when WebGL or the texture is unavailable.
+      } finally {
+        if (request === current) request = undefined;
+      }
     };
 
-    const unobserve = watchAvatarAnimation(avatar, isActive => {
-      if (isActive === active) return;
-      active = isActive;
-      if (!active) {
-        release();
-        return;
-      }
+    const release = () => {
+      cancelWarmup(prepare);
+      request?.abort();
+      request = undefined;
+      target?.dispose();
+      target = undefined;
+    };
 
-      const currentRequest = ++request;
-      const stillActive = () => active && currentRequest === request;
-      loadRenderer().then(({ registerAvatarVfx }) => {
-        if (!stillActive()) return;
-        return registerAvatarVfx(canvas, { effect, variant, primary, secondary, accent, intensity }, stillActive);
-      }).then(unregister => {
-        if (stillActive()) detach = unregister;
-        else unregister?.();
-      }).catch(() => {
-        // The CSS sprite remains available if the device cannot load the GPU engine.
-      });
+    const unobserve = watchAvatarAnimation(avatar, phase => {
+      if (phase === 'fading') return;
+      playing = phase === 'playing';
+      if (phase === 'off') {
+        release();
+      } else if (target) {
+        target.setPlaying(playing);
+      } else if (playing) {
+        cancelWarmup(prepare);
+        void prepare();
+      } else if (!request) {
+        queueWarmup(prepare);
+      }
     });
 
     return () => {
-      active = false;
       release();
       unobserve();
     };
   }, [effect, variant, size, primary, secondary, accent, intensity]);
 
-  const pixels = size === 'compact' ? 64 : 128;
-
   return (
-    <span className={variant === 'border' ? 'profile-frame-vfx' : 'profile-portrait-vfx'}
-      data-avatar-vfx={effect} aria-hidden="true">
-      <canvas ref={canvasRef} className="profile-vfx-canvas" width={pixels} height={pixels} />
-    </span>
+    <span ref={layerRef} className={variant === 'border' ? 'profile-frame-vfx' : 'profile-portrait-vfx'}
+      data-avatar-vfx={effect} aria-hidden="true" />
   );
 }

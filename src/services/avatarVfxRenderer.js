@@ -18,7 +18,9 @@ async function createRenderer() {
   });
   const stage = new Container({ eventMode: 'none' });
   const groups = new Map();
+  const playing = new Set();
   const targets = new Map();
+  let largeTargets = 0;
   let rowSize = 1;
   let layoutDirty = true;
   let frameRequest = 0;
@@ -26,10 +28,11 @@ async function createRenderer() {
   let suspended = false;
   let failed = false;
 
-  const fallback = target => delete target.canvas.parentElement?.dataset.vfxEngine;
-
   function showFallback() {
-    for (const target of targets.values()) fallback(target);
+    for (const target of targets.values()) {
+      target.lastCopy = -Infinity;
+      delete target.layer.dataset.vfxEngine;
+    }
   }
 
   function stop() {
@@ -38,7 +41,7 @@ async function createRenderer() {
   }
 
   function schedule() {
-    if (!frameRequest && groups.size && !suspended && !failed) {
+    if (!frameRequest && playing.size && !suspended && !failed) {
       frameRequest = requestAnimationFrame(draw);
     }
   }
@@ -56,8 +59,8 @@ async function createRenderer() {
 
   function layout() {
     // Grow in blocks to avoid resizing the GPU surface as users scroll.
-    const columns = Math.min(8, Math.ceil(Math.sqrt(groups.size)));
-    const neededRows = Math.ceil(groups.size / columns);
+    const columns = Math.min(8, Math.ceil(Math.sqrt(playing.size)));
+    const neededRows = Math.ceil(playing.size / columns);
     if (renderer.width < columns * TILE || renderer.height < neededRows * TILE) {
       const width = Math.max(columns * TILE, renderer.width);
       const height = Math.max(neededRows * TILE, renderer.height);
@@ -66,7 +69,7 @@ async function createRenderer() {
     rowSize = Math.floor(renderer.width / TILE);
 
     let index = 0;
-    for (const group of groups.values()) {
+    for (const group of playing) {
       group.x = (index % rowSize) * TILE;
       group.y = Math.floor(index / rowSize) * TILE;
       group.scene.container.position.set(group.x, group.y);
@@ -77,11 +80,10 @@ async function createRenderer() {
 
   function draw(timestamp) {
     frameRequest = 0;
-    if (!groups.size || suspended || failed) return;
+    if (!playing.size || suspended || failed) return;
 
     // Use 60 Hz for ordinary pages and reduce the update rate for dense grids.
-    const hasLargeAvatar = Array.from(targets.keys()).some(canvas => canvas.width > 64);
-    const interval = groups.size > 20 || !hasLargeAvatar ? 1000 / 30 : 1000 / 60;
+    const interval = playing.size > 20 || !largeTargets ? 1000 / 30 : 1000 / 60;
     if (timestamp - lastRender < interval - .5) {
       schedule();
       return;
@@ -91,17 +93,17 @@ async function createRenderer() {
     try {
       if (layoutDirty) layout();
       const seconds = timestamp / 1000;
-      for (const group of groups.values()) group.scene.update(seconds);
+      for (const group of playing) group.scene.update(seconds);
       renderer.render({ container: stage });
 
-      for (const group of groups.values()) {
-        for (const target of group.targets) {
+      for (const group of playing) {
+        for (const target of group.active) {
           const { canvas, context } = target;
           // Small avatars can share the same GPU frames while updating their copies at 30 Hz.
-          if (canvas.width <= 64 && timestamp - target.lastCopy < 1000 / 30 - .5) continue;
+          if (!target.large && timestamp - target.lastCopy < 1000 / 30 - .5) continue;
           context.drawImage(renderer.canvas, group.x, group.y, TILE, TILE, 0, 0, canvas.width, canvas.height);
+          if (target.lastCopy === -Infinity) target.layer.dataset.vfxEngine = 'pixi';
           target.lastCopy = timestamp;
-          if (canvas.parentElement) canvas.parentElement.dataset.vfxEngine = 'pixi';
         }
       }
     } catch {
@@ -112,57 +114,79 @@ async function createRenderer() {
     schedule();
   }
 
-  function remove(target) {
-    if (targets.get(target.canvas) !== target) return;
-    targets.delete(target.canvas);
-    fallback(target);
+  // Keep the scene between bursts but render only groups with active copies.
+  function setPlaying(target, enabled) {
     const group = target.group;
-    group.targets.delete(target);
-    if (!group.targets.size) {
-      stage.removeChild(group.scene.container);
-      group.scene.container.destroy({ children: true });
-      groups.delete(group.key);
+    if (group.active.has(target) === enabled) return;
+    if (target.large) largeTargets += enabled ? 1 : -1;
+    if (enabled) group.active.add(target);
+    else group.active.delete(target);
+    if (playing.has(group) !== Boolean(group.active.size)) {
+      if (enabled) playing.add(group);
+      else playing.delete(group);
+      group.scene.container.visible = enabled;
       layoutDirty = true;
     }
-    if (!groups.size) {
+    if (enabled) schedule();
+    else if (!playing.size) {
       stop();
       lastRender = -Infinity;
     }
   }
 
-  function register(canvas, options, textures) {
+  function remove(target) {
+    if (targets.get(target.layer) !== target) return;
+    setPlaying(target, false);
+    targets.delete(target.layer);
+    delete target.layer.dataset.vfxEngine;
+    target.canvas.remove();
+    const group = target.group;
+    if (--group.references === 0) {
+      stage.removeChild(group.scene.container);
+      group.scene.container.destroy({ children: true });
+      groups.delete(group.key);
+    }
+  }
+
+  function register(layer, options, textures) {
     if (failed) return;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'profile-vfx-canvas';
+    canvas.width = canvas.height = options.size === 'compact' ? 64 : TILE;
     const context = canvas.getContext('2d');
     if (!context) return;
     context.globalCompositeOperation = 'copy';
 
-    const previous = targets.get(canvas);
+    const previous = targets.get(layer);
     if (previous) remove(previous);
 
     const key = JSON.stringify([options.effect, options.variant, options.primary, options.secondary, options.accent, options.intensity]);
     let group = groups.get(key);
     if (!group) {
       const scene = createAvatarVfxScene(options, textures);
-      group = { key, scene, targets: new Set(), x: 0, y: 0 };
+      scene.container.visible = false;
+      group = { key, scene, active: new Set(), references: 0, x: 0, y: 0 };
       groups.set(key, group);
       stage.addChild(scene.container);
-      layoutDirty = true;
     }
 
-    const target = { canvas, context, group, lastCopy: -Infinity };
-    group.targets.add(target);
-    targets.set(canvas, target);
-    schedule();
-    return () => remove(target);
+    const target = { layer, canvas, context, group, large: canvas.width > 64, lastCopy: -Infinity };
+    layer.appendChild(canvas);
+    group.references++;
+    targets.set(layer, target);
+    return {
+      setPlaying: enabled => setPlaying(target, enabled),
+      dispose: () => remove(target),
+    };
   }
 
   return { register };
 }
 
-export async function registerAvatarVfx(canvas, options, isActive) {
+export async function registerAvatarVfx(layer, options, signal) {
   const renderer = await getRenderer();
-  if (!renderer || !isActive()) return;
+  if (!renderer || signal.aborted) return;
   const textures = await getAvatarVfxTextures(options.effect);
-  if (!isActive()) return;
-  return renderer.register(canvas, options, textures);
+  if (signal.aborted) return;
+  return renderer.register(layer, options, textures);
 }

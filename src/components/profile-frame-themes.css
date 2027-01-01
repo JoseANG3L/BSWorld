@@ -221,12 +221,3 @@
 @keyframes theme-trim-beat { 0%, 100% { opacity: .58; } 45% { opacity: 1; } }
 @keyframes theme-cinema-grade { 0%, 100% { filter: grayscale(.38) contrast(1.05); } 50% { filter: grayscale(.04) contrast(1.02); } }
 @keyframes theme-cinema-grade-compact { 0%, 100% { filter: grayscale(.18) contrast(1.02); } 50% { filter: grayscale(0) contrast(1); } }
-
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-theme::before,
-.profile-avatar-frame[data-frame-visible='false'] .profile-theme-ornament svg,
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-picture { animation-play-state: paused; }
-
-@media (prefers-reduced-motion: reduce) {
-  .profile-frame-theme::before,
-  .profile-theme-ornament svg { animation: none !important; }
-}

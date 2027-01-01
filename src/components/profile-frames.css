@@ -341,10 +341,12 @@
 }
 .profile-avatar-frame[data-frame-rarity='mythic'][data-frame-size='large'] .profile-frame-halo { filter: blur(8px); }
 
-/* Common frames are static; rare frames use lightweight border motion. */
-.profile-avatar-frame[data-frame-rarity='common'] .profile-frame-effects *,
-.profile-avatar-frame[data-frame-rarity='common'] .profile-frame-effects *::before,
-.profile-avatar-frame[data-frame-rarity='common'] .profile-frame-effects *::after { animation: none !important; }
+/* Keep the equipped ring and ornaments visible on every static avatar. */
+.profile-avatar-frame:not([data-frame-animated]) .profile-frame-theme::before,
+.profile-avatar-frame:not([data-frame-animated]) .profile-theme-ornament svg,
+.profile-avatar-frame:not([data-frame-animated]) .profile-frame-effects *,
+.profile-avatar-frame:not([data-frame-animated]) .profile-frame-effects *::before,
+.profile-avatar-frame:not([data-frame-animated]) .profile-frame-effects *::after { animation: none !important; }
 .profile-avatar-frame[data-frame-rarity='common'] .profile-frame-halo { opacity: .28; }
 .profile-avatar-frame[data-frame-rarity='common'] .profile-frame-detail,
 .profile-avatar-frame[data-frame-rarity='common'] .profile-frame-particles { display: none; }
@@ -415,12 +417,38 @@
 @keyframes frame-comet { 0%, 100% { transform: translateX(-15%); opacity: .6; } 50% { transform: translateX(15%); opacity: 1; } }
 @keyframes frame-portal { 0%, 100% { transform: scale(.94, 1.04); opacity: .65; } 50% { transform: scale(1.07, .94); opacity: 1; } }
 
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-effects *,
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-effects *::before,
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-effects *::after { animation-play-state: paused; }
+/* Only the profile portrait fades between the original image and its effects. */
+.profile-avatar-frame[data-frame-animated] :is(.profile-frame-effects, .profile-frame-theme, .profile-portrait-vfx),
+.profile-avatar-frame[data-frame-animated][data-image-effect] .profile-frame-image::before,
+.profile-avatar-frame[data-frame-animated][data-image-effect] .profile-frame-image::after {
+  transition: opacity var(--frame-fade);
+  @starting-style { opacity: 0 !important; }
+}
 
-@media (prefers-reduced-motion: reduce) {
-  .profile-frame-effects *,
-  .profile-frame-effects *::before,
-  .profile-frame-effects *::after { animation: none !important; }
+/* Let the outer ring settle around the portrait, then drift out as it fades. */
+.profile-avatar-frame[data-frame-size='large'][data-frame-phase] :is(.profile-frame-effects, .profile-frame-theme) {
+  transition: opacity var(--frame-fade), transform var(--frame-fade);
+  @starting-style { transform: scale(1.05); }
+}
+
+.profile-avatar-frame[data-frame-size='large'][data-frame-phase='fading'] :is(.profile-frame-effects, .profile-frame-theme) {
+  transform: scale(1.05);
+}
+
+.profile-avatar-frame[data-frame-phase='fading'] :is(.profile-frame-effects, .profile-frame-theme, .profile-portrait-vfx),
+.profile-avatar-frame[data-image-effect][data-frame-phase='fading'] .profile-frame-image::before,
+.profile-avatar-frame[data-image-effect][data-frame-phase='fading'] .profile-frame-image::after {
+  opacity: 0 !important;
+}
+
+/* Stop CSS work entirely after the fade, including the sprite fallback. */
+.profile-avatar-frame[data-frame-animated]:not([data-frame-phase]) :is(.profile-frame-effects, .profile-frame-theme, .profile-portrait-vfx),
+.profile-avatar-frame[data-image-effect]:not([data-frame-phase]) .profile-frame-image::before,
+.profile-avatar-frame[data-image-effect]:not([data-frame-phase]) .profile-frame-image::after {
+  display: none;
+}
+
+.profile-avatar-frame[data-image-effect]:not([data-frame-phase]) .profile-frame-picture {
+  animation: none !important;
+  filter: none !important;
 }

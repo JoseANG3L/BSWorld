@@ -359,13 +359,3 @@
   36%, 76% { transform: translateX(calc(-1 * var(--portrait-slide))) skewX(calc(-1 * var(--portrait-turn))) scale(var(--portrait-zoom)); filter: var(--portrait-filter) hue-rotate(var(--portrait-hue)); }
   40%, 82% { transform: translateX(var(--portrait-slide)) skewX(var(--portrait-turn)) scale(var(--portrait-zoom)); filter: var(--portrait-filter) hue-rotate(calc(-1 * var(--portrait-hue))); }
 }
-
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-picture,
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-image::before,
-.profile-avatar-frame[data-frame-visible='false'] .profile-frame-image::after { animation-play-state: paused; }
-
-@media (prefers-reduced-motion: reduce) {
-  .profile-avatar-frame[data-image-effect] .profile-frame-picture,
-  .profile-avatar-frame[data-image-effect] .profile-frame-image::before,
-  .profile-avatar-frame[data-image-effect] .profile-frame-image::after { animation: none !important; }
-}

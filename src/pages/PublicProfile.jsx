@@ -458,13 +458,13 @@ const ProfileContent = ({ username, currentUser }) => {
   return (
     <div className="flex flex-col p-2 md:p-4 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
       
-      {/* SECCIÓN 1: PERFIL */}
-      <div className="flex flex-col md:flex-row items-center gap-2 md:gap-4 md:text-left justify-center md:justify-between mb-2 md:mb-6 px-1 md:px-4">
+      {/* El efecto exterior del marco sobresale un 18% del avatar. */}
+      <div className="flex flex-col md:flex-row items-center gap-2 md:gap-4 md:text-left justify-center md:justify-between mb-2 md:mb-6 px-1 md:px-4 pt-1 md:pt-2">
         {/* AVATAR, NOMBRE, FECHA Y REDES IZQUIERDA */}
         <div className="flex-1 flex flex-row items-start text-left gap-3 md:gap-6 min-w-0">
             {/* AVATAR */}
             <div className="relative group shrink-0 items-center text-center">
-              <FramedAvatar avatar={displayAvatar} name={username} userId={profileId} initialFrame={profile?.frame} className="w-14 h-14 md:w-32 md:h-32" />
+              <FramedAvatar key={profileId ?? username} animateFrame avatar={displayAvatar} name={username} userId={profileId} initialFrame={profile?.frame} className="w-14 h-14 md:w-32 md:h-32" />
               {profile?.role === 'admin' && (
                   <div className="absolute bottom-0 right-0 z-[2] bg-yellow-400 text-yellow-900 p-0.5 md:p-1 rounded-full border-2 border-white dark:border-[#121212]" title="Admin">
                       <Shield size={10} className="md:w-3 md:h-3" fill="currentColor" />
