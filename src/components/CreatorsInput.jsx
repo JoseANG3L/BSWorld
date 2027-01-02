@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { getUserByUsername, searchUsers } from '../services/api';
 import AvatarRenderer from './AvatarRenderer';
 import { Placeholder, PlaceholderGroup } from './Placeholder';
@@ -13,6 +13,7 @@ const CreatorsInput = ({
   error = false,
   placeholder = "Buscar usuario...",
   allowExternal = true,
+  showAddButton = false,
   inlineSuggestions = false,
   withBorder = true
 }) => {
@@ -80,46 +81,49 @@ const CreatorsInput = ({
     setShowSuggestions(false);
   };
 
-  const addTextCreator = async (e) => {
+  const addTextCreator = async () => {
+    if (!input.trim() || creatorLookupRef.current) return;
+    const name = input.trim();
+    const matchesName = creator => creator?.nombre?.toLowerCase() === name.toLowerCase();
+    const lookup = {};
+    creatorLookupRef.current = lookup;
+    setIsAddingCreator(true);
+
+    try {
+      const profile = suggestions.find(matchesName) || await getUserByUsername(name);
+      if (creatorLookupRef.current !== lookup) return;
+
+      const registeredCreator = matchesName(profile) ? {
+        nombre: profile.nombre,
+        imagen: profile.imagen,
+        uid: profile.uid
+      } : null;
+
+      if (!registeredCreator && !allowExternal) return;
+
+      const creator = registeredCreator || { nombre: name, imagen: null, uid: null };
+      const existingIndex = creators.findIndex(matchesName);
+      if (existingIndex === -1) {
+        onChange([...creators, creator]);
+      } else if (registeredCreator && !creators[existingIndex].uid) {
+        onChange(creators.map((item, index) => index === existingIndex ? registeredCreator : item));
+      }
+      setInput('');
+      setShowSuggestions(false);
+    } catch (error) {
+      console.error('Error buscando el perfil del creador:', error);
+    } finally {
+      if (creatorLookupRef.current === lookup) {
+        creatorLookupRef.current = null;
+        setIsAddingCreator(false);
+      }
+    }
+  };
+
+  const handleCreatorKey = e => {
     if (e.key === 'Enter' && input.trim()) {
       e.preventDefault();
-      if (creatorLookupRef.current) return;
-
-      const name = input.trim();
-      const matchesName = creator => creator?.nombre?.toLowerCase() === name.toLowerCase();
-      const lookup = {};
-      creatorLookupRef.current = lookup;
-      setIsAddingCreator(true);
-
-      try {
-        const profile = suggestions.find(matchesName) || await getUserByUsername(name);
-        if (creatorLookupRef.current !== lookup) return;
-
-        const registeredCreator = matchesName(profile) ? {
-          nombre: profile.nombre,
-          imagen: profile.imagen,
-          uid: profile.uid
-        } : null;
-
-        if (!registeredCreator && !allowExternal) return;
-
-        const creator = registeredCreator || { nombre: name, imagen: null, uid: null };
-        const existingIndex = creators.findIndex(matchesName);
-        if (existingIndex === -1) {
-          onChange([...creators, creator]);
-        } else if (registeredCreator && !creators[existingIndex].uid) {
-          onChange(creators.map((item, index) => index === existingIndex ? registeredCreator : item));
-        }
-        setInput('');
-        setShowSuggestions(false);
-      } catch (error) {
-        console.error('Error buscando el perfil del creador:', error);
-      } finally {
-        if (creatorLookupRef.current === lookup) {
-          creatorLookupRef.current = null;
-          setIsAddingCreator(false);
-        }
-      }
+      addTextCreator();
     }
     if (e.key === 'Backspace' && !input && creators.length > 0) {
       e.preventDefault();
@@ -142,21 +146,22 @@ const CreatorsInput = ({
         error ? "border-red-500 dark:border-red-500" : withBorder ? "border-gray-300 dark:border-gray-700" : "border-gray-300 dark:border-transparent"
       )}>
         {creators.map((creator, idx) => (
-          <div key={idx} className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-700 shadow-sm border border-gray-300 dark:border-transparent pl-1.5 pr-2 py-1 rounded-xl group">
+          <div key={idx} className="flex max-w-full items-center gap-1.5 bg-gray-100 dark:bg-gray-700 shadow-sm border border-gray-300 dark:border-transparent pl-1.5 pr-2 py-1 rounded-xl group">
             <a
               href={`/u/${creator.nombre}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
+              className="flex min-w-0 items-center gap-1.5 hover:opacity-80 transition-opacity"
             >
-              <div className="w-6 h-6 rounded-full">
+              <div className="w-6 h-6 shrink-0 rounded-full">
                 <AvatarRenderer avatar={creator.imagen} name={creator.nombre} />
               </div>
-              <span className="text-sm font-bold text-gray-800 dark:text-gray-200">{creator.nombre}</span>
+              <span className="truncate text-sm font-bold text-gray-800 dark:text-gray-200">{creator.nombre}</span>
             </a>
             <button 
               type="button" 
               disabled={isAddingCreator}
+              aria-label={`Quitar a ${creator.nombre}`}
               onClick={(e) => { e.stopPropagation(); removeCreator(idx); }} 
               className="text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 p-0.5"
             >
@@ -172,14 +177,20 @@ const CreatorsInput = ({
           aria-busy={isAddingCreator}
           readOnly={isAddingCreator}
           onChange={handleSearch} 
-          onKeyDown={addTextCreator} 
+          onKeyDown={handleCreatorKey}
           placeholder={placeholder} 
-          className="flex-1 bg-transparent outline-none text-sm dark:text-white px-2 py-1" 
+          className={clsx('flex-1 bg-transparent outline-none text-sm dark:text-white px-2 py-1', showAddButton && 'min-w-0 basis-28')}
         />
+        {showAddButton && input.trim() && (
+          <button type="button" onClick={addTextCreator} disabled={isAddingCreator} aria-label={`Añadir a ${input.trim()}`}
+            className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-lg px-1 text-xs font-semibold text-primary-600 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-500/10">
+            <Plus size={15} aria-hidden="true" /> Añadir
+          </button>
+        )}
       </div>
       {error && <p role="alert" className="text-center md:text-left text-xs text-red-500 font-semibold mt-2">El nombre del creador es obligatorio.</p>}
 
-      {showSuggestions && input.length > 1 && (
+      {showSuggestions && input.length > 1 && (!showAddButton || isSearching || isAddingCreator || suggestions.length > 0) && (
         <div ref={suggestionsRef} className={clsx('mt-2 max-h-48 overflow-y-auto overflow-x-hidden rounded-xl border border-gray-300 bg-white p-1 dark:border-0 dark:bg-[#1D1F23]', !inlineSuggestions && 'absolute left-0 right-0 top-full z-50 shadow-lg')}>
           {isSearching || isAddingCreator ? (
             <PlaceholderGroup label="Buscando creadores" className={suggestionRowClass}>
@@ -203,7 +214,7 @@ const CreatorsInput = ({
                 </li>
               ))}
             </ul>
-          ) : (allowExternal && (
+          ) : (allowExternal && !showAddButton && (
             <div className="p-3 text-center text-xs text-gray-400">
               Presiona <b>Enter</b> para agregarlo como creador externo.
             </div>

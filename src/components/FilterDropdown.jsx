@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { clsx } from 'clsx';
 import FilterOptionButton from './FilterOptionButton';
 
-export default function FilterDropdown({ label, value, options, onChange, icon: DefaultIcon, multipleLabel = 'seleccionados' }) {
+export default function FilterDropdown({ label, value, options, onChange, icon: DefaultIcon, multipleLabel = 'seleccionados', align = 'right' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const triggerRef = useRef(null);
@@ -44,7 +44,8 @@ export default function FilterDropdown({ label, value, options, onChange, icon: 
         <ChevronDown size={16} aria-hidden="true" className={clsx('shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 flex max-h-[min(22rem,50vh)] w-full min-w-[11rem] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]">
+        <div className={clsx('absolute top-full z-50 mt-2 flex max-h-[min(22rem,50vh)] w-full min-w-[11rem] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-transparent dark:bg-[#1D1F23]',
+          align === 'left' ? 'left-0' : 'right-0')}>
           {options.map(option => (
             <FilterOptionButton key={option.id} icon={option.icon || DefaultIcon} iconClassName={option.iconClassName}
               selected={multiple ? (option.id === 'all' ? value.length === 0 : value.includes(option.id)) : value === option.id}

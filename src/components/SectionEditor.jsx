@@ -48,7 +48,7 @@ export function SummaryRow({ field, label, onEdit, wide = false, children, actio
   );
 }
 
-export function EditSectionDialog({ title, wide, saving, hasChanges, hasUnsavedChanges = hasChanges, error, onClose, onSubmit, children, confirmText = 'Guardar cambios', savingText = 'Guardando...', confirmIcon, showConfirm = true, cancelText = 'Cancelar', danger = false, noValidate = true }) {
+export function EditSectionDialog({ title, wide, saving, hasChanges, hasUnsavedChanges = hasChanges, error, onClose, onSubmit, children, footerNote, confirmText = 'Guardar cambios', savingText = 'Guardando...', confirmIcon, showConfirm = true, cancelText = 'Cancelar', danger = false, noValidate = true }) {
   const dialogRef = useRef(null);
   const scrollAreaRef = useRef(null);
   const titleId = useId();
@@ -87,7 +87,11 @@ export function EditSectionDialog({ title, wide, saving, hasChanges, hasUnsavedC
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      onCancel={event => { event.preventDefault(); requestClose(); }}
+      onCancel={event => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        requestClose();
+      }}
       onClick={event => { if (event.target === event.currentTarget) requestClose(); }}
       className="fixed left-0 top-0 m-0 flex h-dvh w-full max-h-none max-w-none items-center justify-center overflow-hidden border-0 bg-transparent p-3 text-gray-900 backdrop:bg-black/60 backdrop:backdrop-blur-sm dark:text-white sm:p-4"
       style={visibleViewport ?? undefined}
@@ -124,6 +128,7 @@ export function EditSectionDialog({ title, wide, saving, hasChanges, hasUnsavedC
           )}
         </div>
         <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-gray-100 px-4 py-3 dark:border-transparent">
+          {footerNote && <div className="min-w-0 basis-full">{footerNote}</div>}
           <button
             type="button"
             disabled={saving}

@@ -29,9 +29,9 @@ export default function ServerLikeButton({ server }) {
       aria-pressed={state?.liked} title={action}
       aria-label={`${action} · ${server.name}${state?.count != null ? `, ${state.count} en total` : ''}`}
       className={clsx(
-        'group inline-flex h-10 min-w-12 shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-xs font-semibold tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 disabled:cursor-wait',
+        'group inline-flex h-10 min-w-12 shrink-0 items-center justify-center gap-1 rounded-xl border border-gray-300 px-2 text-xs font-semibold tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 disabled:cursor-wait dark:border-transparent',
         state?.liked ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
-          : 'bg-gray-50 text-gray-600 hover:bg-rose-50 dark:bg-[#171717] dark:text-gray-300 dark:hover:bg-rose-500/10'
+          : 'bg-gray-50 text-gray-600 hover:bg-rose-50 dark:bg-[#252525] dark:text-gray-300 dark:hover:bg-rose-500/10'
       )}>
       {failed && viewer ? <RefreshCw size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : (
         <Heart size={16} aria-hidden="true" className={clsx(

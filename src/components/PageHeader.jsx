@@ -10,6 +10,7 @@ const PageHeader = ({
   iconContainerClassName,
   gradientClass = 'from-primary-500 to-primary-700',
   trailing,
+  wrapTitle = false,
   hideTitleOnMobile = false,
   className
 }) => (
@@ -25,7 +26,8 @@ const PageHeader = ({
       {React.createElement(Icon, { size: iconSize, strokeWidth: 2.5, className: iconClassName })}
     </span>
     <span className={clsx(
-      'min-w-0 truncate',
+      'min-w-0',
+      wrapTitle ? 'break-words' : 'truncate',
       hideTitleOnMobile && 'sr-only md:not-sr-only'
     )}>{title}</span>
     {trailing}

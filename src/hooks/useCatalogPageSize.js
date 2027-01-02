@@ -46,7 +46,7 @@ export function useGridLayout(name = 'catalog') {
   const mobile = !grid.tablet?.matches;
   const columns = Math.max(1, columnsByLayout[name]?.(layout.columns) ?? layout.columns);
   const placeholderCount = mobile ? MOBILE_PLACEHOLDERS : columns * PLACEHOLDER_ROWS;
-  return { mobile, columns, placeholderCount };
+  return { mobile, desktop: layout.minWidth >= screens.lg, columns, placeholderCount };
 }
 
 export function useGridPlaceholderCount(name) {

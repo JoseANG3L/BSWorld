@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
-import { useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
+import { useGridLayout, useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageSquare, Users } from 'lucide-react';
+import { MessageSquare, TrendingUp, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useOpenLogin } from '../context/LoginDialogContext';
 import { useCatalogPages } from '../hooks/useCatalogPages';
@@ -11,12 +11,14 @@ import { PageHeaderWithCreate } from '../components/PageHeader';
 import ContentTabs from '../components/ContentTabs';
 import { CardSkeletonItems } from '../components/CardSkeleton';
 import ForumSection, { ForumSearch } from '../components/ForumSection';
-import { ForumEditor } from '../components/ForumPost';
+import ForumEditor from '../components/ForumEditor';
 
-const tabs = [
+const mobileTabs = [
   { id: 'foro', label: 'Temas', icon: MessageSquare },
+  { id: 'populares', label: 'Populares', icon: TrendingUp },
   { id: 'usuarios', label: 'Miembros', icon: Users },
 ];
+const desktopTabs = mobileTabs.filter(tab => tab.id !== 'populares');
 
 const UsersSection = () => {
   const [busqueda, setBusqueda] = useState('');
@@ -36,13 +38,6 @@ const UsersSection = () => {
     <div className="flex min-w-0 flex-col gap-4 md:gap-5">
       <ForumSearch label="Buscar usuarios" value={busqueda} onChange={setBusqueda} />
 
-      {/* Título y subtítulo */}
-      <div className="mb-2">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Miembros de la Comunidad</h2>
-        <p className="text-sm text-gray-600 dark:text-gray-400">Descubre a los creadores, desarrolladores y miembros que hacen parte de BSWorld</p>
-      </div>
-
-      {/* Grid de usuarios */}
       {items.length > 0 || loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4">
           {items.map((user) => (
@@ -83,10 +78,12 @@ export default function Comunidad() {
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const [params, setParams] = useSearchParams();
-  const active = params.get('tab') === 'usuarios' ? 'usuarios' : 'foro';
+  const { desktop } = useGridLayout();
+  const tabs = desktop ? desktopTabs : mobileTabs;
+  const active = tabs.find(tab => tab.id === params.get('tab'))?.id ?? 'foro';
   const changeTab = tab => setParams(previous => {
-    if (tab === 'usuarios') previous.set('tab', tab);
-    else previous.delete('tab');
+    if (tab === 'foro') previous.delete('tab');
+    else previous.set('tab', tab);
     return previous;
   }, { replace: true });
 
@@ -99,7 +96,9 @@ export default function Comunidad() {
         idPrefix="forum-tab" panelId="forum-panel" />
 
       <div id="forum-panel" role="tabpanel" aria-labelledby={`forum-tab-${active}`} className="min-w-0">
-        {active === 'usuarios' ? <UsersSection /> : <ForumSection userId={user?.id} />}
+        {active === 'usuarios' ? <UsersSection /> : (
+          <ForumSection userId={user?.id} desktop={desktop} popularOnly={active === 'populares'} />
+        )}
       </div>
       {creating && user && <ForumEditor onClose={() => setCreating(false)} onSaved={post => navigate('/foro/' + post.id)} />}
     </div>

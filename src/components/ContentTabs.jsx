@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { InlinePlaceholder } from './Placeholder';
 
-export default function ContentTabs({ tabs, active, onChange, label, idPrefix, panelId, disabled = false }) {
+export default function ContentTabs({ tabs, active, onChange, label, idPrefix, panelId, disabled = false, stretch = false }) {
   const handleKeyDown = (event, index) => {
     let next = index;
     if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
@@ -20,8 +20,11 @@ export default function ContentTabs({ tabs, active, onChange, label, idPrefix, p
         <button key={tab.id} id={`${idPrefix}-${tab.id}`} role="tab" type="button" aria-selected={active === tab.id} disabled={disabled}
           aria-controls={panelId} tabIndex={!disabled && active === tab.id ? 0 : -1} onClick={() => onChange(tab.id)} onKeyDown={event => handleKeyDown(event, index)}
           className={clsx(
-            'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 pb-2.5 pt-0.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed md:flex-none md:pb-3 md:text-sm',
-            tabs.length > 3 ? 'sm:flex-row sm:gap-2 md:px-6' : 'min-[420px]:flex-row min-[420px]:gap-2 md:px-10',
+            'flex min-w-0 flex-1 items-center justify-center pb-2.5 pt-0.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed md:pb-3 md:text-sm',
+            stretch ? 'min-h-10 gap-2 px-1' : [
+              'flex-col gap-1 px-1 md:flex-none',
+              tabs.length > 3 ? 'sm:flex-row sm:gap-2 md:px-6' : 'min-[420px]:flex-row min-[420px]:gap-2 md:px-10'
+            ],
             active === tab.id
               ? tab.id === 'likes'
                 ? 'border-b-2 border-red-500 text-red-500 dark:border-red-400 dark:text-red-400'

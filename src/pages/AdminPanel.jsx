@@ -1,7 +1,7 @@
 import { useVisitState } from '../hooks/useVisitState';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
 import React, { useState, useEffect, useCallback } from 'react';
-import { LayoutDashboard, FileBox, Users, Download, Heart, Wrench, UserRound, Map, Gamepad2, Boxes, Package, Flag } from 'lucide-react';
+import { LayoutDashboard, FileBox, Users, Download, Heart, Wrench, UserRound, Map, Gamepad2, Boxes, Package, Flag, Server } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
 import { deleteContent, getAdminContent } from '../services/api';
 import ContentTable from '../components/ContentTable';
@@ -12,6 +12,8 @@ import AdminReports from '../components/AdminReports';
 import ContentTabs from '../components/ContentTabs';
 import PageHeader from '../components/PageHeader';
 import { getPendingReportCount } from '../services/reports';
+
+const ServerSuggestions = React.lazy(() => import('../components/ServerSuggestions'));
 
 const AdminContent = () => {
   const [content, setContent] = useVisitState('content', []);
@@ -143,11 +145,13 @@ const AdminPanel = () => {
     <>
       <div className="space-y-3 px-2 pt-2 md:px-4 md:pt-4">
         <PageHeader title="Panel Admin" icon={LayoutDashboard} gradientClass="from-blue-500 to-indigo-600" />
-        <ContentTabs tabs={[{ id: 'mods', label: 'Mods', icon: FileBox }, { id: 'reports', label: 'Reportes', icon: Flag, count: pendingCount }]}
+        <ContentTabs tabs={[{ id: 'mods', label: 'Mods', icon: FileBox }, { id: 'reports', label: 'Reportes', icon: Flag, count: pendingCount }, { id: 'servers', label: 'Servidores', icon: Server }]}
           active={section} onChange={setSection} label="Secciones del panel de administración" idPrefix="admin-tab" panelId="admin-panel-content" />
       </div>
       <div id="admin-panel-content" role="tabpanel" aria-labelledby={`admin-tab-${section}`}>
-        {section === 'reports' ? <AdminReports onReviewed={refreshCount} /> : <AdminContent />}
+        {section === 'servers'
+          ? <React.Suspense fallback={<PageSkeleton />}><ServerSuggestions /></React.Suspense>
+          : section === 'reports' ? <AdminReports onReviewed={refreshCount} /> : <AdminContent />}
       </div>
     </>
   );

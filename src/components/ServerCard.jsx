@@ -5,7 +5,7 @@ import { useToast } from '../hooks/useToast';
 import { Placeholder, PlaceholderGroup } from './Placeholder';
 import ServerLikeButton from './ServerLikeButton';
 
-const cardClass = 'flex h-[192px] min-w-0 flex-col gap-2 rounded-xl border border-gray-300 bg-transparent p-3 shadow-sm transition-colors dark:border-white/5 dark:bg-[#1e1e1e]';
+const cardClass = 'flex h-[192px] min-w-0 flex-col gap-2 rounded-xl border border-gray-300 bg-transparent p-3 shadow-sm transition-colors dark:border-transparent dark:bg-[#1e1e1e]';
 
 const statuses = {
   active: { label: 'Con jugadores', color: 'text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500', bar: 'bg-emerald-500' },
@@ -40,7 +40,9 @@ export function ServerPlayers({ players, capacity, status }) {
   );
 }
 
-export function CopyServerValue({ value, label = 'Copiar dirección', className, iconOnly = false }) {
+export const serverActionButtonClass = 'grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-300 bg-gray-50 text-primary-600 transition-colors hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 disabled:opacity-60 dark:border-transparent dark:bg-[#252525] dark:text-primary-300 dark:hover:bg-[#2b2b2b]';
+
+export function CopyServerValue({ value, label = 'Copiar dirección' }) {
   const { showToast } = useToast();
   const copy = async () => {
     try {
@@ -52,10 +54,8 @@ export function CopyServerValue({ value, label = 'Copiar dirección', className,
   };
 
   return (
-    <button type="button" onClick={copy} title={label} aria-label={label}
-      className={clsx('flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary-50 text-primary-600 transition-colors hover:bg-primary-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-primary-500/15 dark:text-primary-300 dark:hover:bg-primary-500/25', iconOnly ? 'w-9' : 'px-3 text-sm font-semibold', className)}>
-      <Copy size={15} aria-hidden="true" />
-      {!iconOnly && label}
+    <button type="button" onClick={copy} title={label} aria-label={label} className={serverActionButtonClass}>
+      <Copy size={18} aria-hidden="true" />
     </button>
   );
 }
@@ -75,7 +75,7 @@ export default function ServerCard({ server }) {
         <code className="select-text break-all text-xs text-gray-700 dark:text-gray-200">{server.address}</code>
         <p className="text-xs text-gray-500 dark:text-gray-400">No aparece en la lista pública en este momento.</p>
         <div className="mt-auto flex items-center justify-end gap-2">
-          <CopyServerValue value={server.address} iconOnly />
+          <CopyServerValue value={server.address} />
           <ServerLikeButton server={server} />
         </div>
       </article>
@@ -103,10 +103,10 @@ export default function ServerCard({ server }) {
         <span className="flex shrink-0 items-center gap-1" title={server.version ? `BombSquad ${server.version} · Compilación ${server.build}` : 'Compilación de BombSquad'}><Activity size={13} aria-hidden="true" /> {server.version ?? server.build ?? '—'}</span>
       </div>
       <div className="mt-auto flex min-w-0 items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-gray-50 p-1 dark:bg-[#171717] border border-gray-300 dark:border-transparent">
-          <code title={server.address} className="min-w-0 flex-1 select-text truncate pl-1.5 text-[11px] font-medium text-gray-700 dark:text-gray-200">{server.address}</code>
-          <CopyServerValue value={server.address} label={`Copiar dirección de ${server.name}`} iconOnly />
+        <div className="flex h-10 min-w-0 flex-1 items-center rounded-xl border border-gray-300 bg-gray-50 px-2.5 dark:border-transparent dark:bg-[#171717]">
+          <code title={server.address} className="min-w-0 select-text truncate text-[11px] font-medium text-gray-700 dark:text-gray-200">{server.address}</code>
         </div>
+        <CopyServerValue value={server.address} label={`Copiar dirección de ${server.name}`} />
         <ServerLikeButton server={server} />
       </div>
     </article>
@@ -123,8 +123,10 @@ export function ServerCardSkeleton() {
       </div>
       <div className="space-y-1.5"><div className="flex justify-between"><Placeholder className="h-3 w-20 rounded" /><Placeholder className="h-3 w-10 rounded" /></div><Placeholder className="h-1.5 w-full rounded-full" /></div>
       <div className="flex justify-between"><Placeholder className="h-3 w-20 rounded" /><Placeholder className="h-3 w-12 rounded" /></div>
-      <div className="mt-auto flex h-[46px] items-center gap-2">
-        <Placeholder className="h-full flex-1 rounded-lg" /><Placeholder className="h-10 w-12 rounded-xl" />
+      <div className="mt-auto flex h-10 items-center gap-2">
+        <Placeholder className="h-full flex-1 rounded-xl" />
+        <Placeholder className="h-full w-10 rounded-xl" />
+        <Placeholder className="h-full w-12 rounded-xl" />
       </div>
     </PlaceholderGroup>
   );

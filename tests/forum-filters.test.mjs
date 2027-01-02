@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import { publicationDateStart } from '../src/config/publicationDates.js';
-import { readForumRows } from '../src/services/forumPages.js';
+import { readForumRows, readPopularTopics, readRelatedTopics } from '../src/services/forumPages.js';
 
 function mockForum(rows) {
   const requests = [];
@@ -12,7 +12,8 @@ function mockForum(rows) {
       fetch: async url => {
         const params = new URL(url).searchParams;
         requests.push(params);
-        return Response.json(rows(params));
+        const result = rows(params);
+        return result instanceof Response ? result : Response.json(result);
       },
     },
   });
@@ -96,4 +97,76 @@ test('Las respuestas del detalle mantienen su orden cronológico y su paginació
   assert.equal(requests[0].has('created_at'), false);
   assert.equal(page.rows.length, 15);
   assert.equal(page.hasMore, true);
+});
+
+test('El buscador de comentarios filtra solo al padre correcto antes de paginar por fecha', async () => {
+  const { client, requests } = mockForum(() => []);
+  await readForumRows(client, { parentId: 'tema', sort: 'recientes', search: '100%_mod', offset: 15 });
+  const [query] = requests;
+  assert.equal(query.get('parent_id'), 'eq.tema');
+  assert.equal(query.get('content'), 'ilike.%100\\%\\_mod%');
+  assert.equal(query.get('order'), 'created_at.desc,id.desc');
+  assert.equal(query.get('offset'), '15');
+  assert.equal(query.get('limit'), '16');
+});
+
+test('Los temas relacionados excluyen el actual y sus respuestas y muestran otros recientes si la categoría está vacía', async () => {
+  for (const related of [true, false]) {
+    const { client, requests } = mockForum(query => !related && query.has('category') ? [] : [
+      { id: 'otro', reply_totals: [{ count: 4 }], like_totals: [{ count: 6 }] },
+    ]);
+    const result = await readRelatedTopics(client, { id: 'actual', category: 'General' });
+    assert.equal(result.related, related);
+    assert.equal(result.posts[0].replies_count, 4);
+    assert.equal(result.posts[0].likes_count, 6);
+    assert.equal(requests.length, related ? 1 : 2);
+    assert.equal(requests[0].get('category'), 'eq.General');
+    if (!related) assert.equal(requests[1].has('category'), false);
+    for (const request of requests) {
+      assert.equal(request.get('id'), 'neq.actual');
+      assert.equal(request.get('parent_id'), 'is.null');
+      assert.equal(request.get('limit'), '5');
+      assert.equal(request.get('order'), 'created_at.desc,id.desc');
+    }
+  }
+});
+
+test('Populares pide solo cinco temas por vistas con los mismos filtros y desempata por fecha', async () => {
+  const { client, requests } = mockForum(() => [
+    { id: 'antiguo', forum_topic_views: { vistas: 940 }, reply_totals: [{ count: 12 }], like_totals: [{ count: 35 }] },
+    { id: 'nuevo', forum_topic_views: null, reply_totals: [], like_totals: [] },
+  ]);
+  const createdAfter = '2026-01-01T00:00:00Z';
+  const posts = await readPopularTopics(client, { category: 'Ayuda', createdAfter, search: 'mapas', sort: 'az' });
+  assert.equal(requests.length, 1);
+  const [query] = requests;
+  assert.equal(query.get('parent_id'), 'is.null');
+  assert.equal(query.get('category'), 'eq.Ayuda');
+  assert.equal(query.get('created_at'), 'gte.' + createdAfter);
+  assert.equal(query.get('or'), '(title.ilike."%mapas%",content.ilike."%mapas%")');
+  assert.equal(query.get('order'), 'forum_topic_views(vistas).desc.nullslast,created_at.desc,id.desc');
+  assert.equal(query.get('limit'), '5');
+  assert.match(query.get('select'), /reply_totals:forum_posts\(count\)/);
+  assert.match(query.get('select'), /like_totals:forum_likes\(count\)/);
+  assert.doesNotMatch(query.get('select'), /image_url/);
+  assert.deepEqual(posts, [
+    { id: 'antiguo', vistas: 940, replies_count: 12, likes_count: 35 },
+    { id: 'nuevo', vistas: 0, replies_count: 0, likes_count: 0 },
+  ]);
+});
+
+test('Sin estadísticas de vistas, populares ordena por respuestas y conserva el límite', async () => {
+  const { client } = mockForum(params => {
+    if (params.get('select').includes('forum_topic_views')) {
+      return Response.json({ code: 'PGRST200', message: 'Missing forum_topic_views' }, { status: 400 });
+    }
+    if (!params.has('id')) return Array.from({ length: 8 }, (_, id) => ({ id, total: [{ count: id }] }));
+    return params.get('id').slice(4, -1).split(',').reverse().map(id => ({
+      id: Number(id), reply_totals: [{ count: Number(id) }], like_totals: [{ count: Number(id) + 1 }],
+    }));
+  });
+  const posts = await readPopularTopics(client, {});
+  assert.deepEqual(posts.map(post => post.replies_count), [7, 6, 5, 4, 3]);
+  assert.deepEqual(posts.map(post => post.likes_count), [8, 7, 6, 5, 4]);
+  assert.ok(posts.every(post => post.vistas === null));
 });

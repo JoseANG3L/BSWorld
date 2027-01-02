@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
 import { getTypeFilterProps } from '../config/filterIcons';
-import { useToast } from '../hooks/useToast';
+import { useShareForumPost } from '../hooks/useShareForumPost';
+import { ForumImage } from './ForumTopicContent';
 import AvatarRenderer from './AvatarRenderer';
 import FollowButton from './FollowButton';
-import { ForumActions, ForumDate, ForumImage, ForumMetrics } from './ForumPost';
+import { ForumActions, ForumDate, ForumMetrics } from './ForumPost';
 import { Placeholder } from './Placeholder';
 
 const topicClass = 'flex min-w-0 flex-col gap-2 py-4 first:pt-0';
@@ -11,26 +12,12 @@ const headerClass = 'flex min-h-7 min-w-0 items-center gap-1.5 text-xs min-[420p
 const footerClass = 'flex flex-wrap items-center gap-1.5 text-xs font-semibold tabular-nums text-gray-800 min-[420px]:gap-2 dark:text-gray-100';
 
 export default function ForumCard({ post, onChange, onDelete }) {
-  const { showToast } = useToast();
+  const share = useShareForumPost(post);
   const path = '/foro/' + post.id;
   const title = post.title || post.content.slice(0, 90);
   const excerpt = post.title ? post.content : post.content.slice(90);
   const { username, avatar } = post.users || {};
   const { icon: CategoryIcon } = getTypeFilterProps(post.category);
-
-  const share = async (copyOnly = false) => {
-    const url = new URL(path, window.location.origin).href;
-    try {
-      if (!copyOnly && navigator.share) {
-        await navigator.share({ title, url });
-      } else {
-        await navigator.clipboard.writeText(url);
-        showToast('Enlace copiado al portapapeles.', 'success');
-      }
-    } catch (error) {
-      if (error?.name !== 'AbortError') showToast('No se pudo compartir el enlace.', 'error');
-    }
-  };
 
   return (
     <article className={topicClass}>
@@ -53,8 +40,8 @@ export default function ForumCard({ post, onChange, onDelete }) {
           <ForumActions post={post} onChange={onChange} onDelete={onDelete} onCopyLink={() => share(true)} />
         </div>
       </header>
-      <Link to={path} className="flex min-w-0 flex-col gap-2 rounded-xl [overflow-wrap:anywhere] focus-visible:outline-primary-500">
-        <h2 className="line-clamp-3 text-lg font-bold leading-6 text-gray-900 dark:text-gray-100">{title}</h2>
+      <Link to={path} state={{ fromForum: true }} className="flex min-w-0 flex-col gap-2 rounded-xl [overflow-wrap:anywhere] focus-visible:outline-primary-500">
+        <h3 className="line-clamp-3 text-lg font-bold leading-6 text-gray-900 dark:text-gray-100">{title}</h3>
         <ForumImage key={post.image_url} src={post.image_url} preview fallback={excerpt && (
           <p className="line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300">
             {excerpt}

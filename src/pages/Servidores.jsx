@@ -182,7 +182,7 @@ export default function Servidores() {
         <div className="flex items-center gap-2 sm:gap-3">
           {snapshot && <span className="hidden text-xs text-gray-500 dark:text-gray-400 sm:inline">{stale ? 'Últimos datos' : 'Actualizado'} {timeFormat.format(snapshot.updatedAt)}</span>}
           <button type="button" onClick={refresh} disabled={loading} aria-label="Actualizar servidores" aria-busy={loading}
-            className="flex h-10 items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:border-primary-400 hover:text-primary-600 disabled:cursor-wait dark:border-transparent dark:bg-[#1D1F23] dark:text-gray-200 dark:hover:text-primary-300">
+            className="flex h-10 items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:border-primary-400 hover:text-primary-600 disabled:cursor-wait dark:border-transparent dark:bg-[#252525] dark:text-gray-200 dark:hover:bg-[#2b2b2b] dark:hover:text-primary-300">
             {loading ? <InlinePlaceholder size={16} /> : <RefreshCw size={16} aria-hidden="true" />}
             Actualizar
           </button>

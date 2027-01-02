@@ -52,6 +52,8 @@ The application expects its Supabase tables and authentication providers to be c
 16. `migrations/collection_profile_likes.sql` exposes liked collections in public profiles through dedicated, read-only queries.
 17. `migrations/collection_profile_stats.sql` aggregates views and likes on collections published by each profile owner.
 18. `migrations/collection_timestamp_consistency.sql` preserves the original creation timestamp and advances the modification timestamp for every collection edit.
+19. `migrations/server_profiles.sql` adds public descriptions, creator credits, social links and galleries keyed by the same host and port as server likes. Administrators edit profiles from the server detail page. Signed-in members can submit one pending suggestion per server. Administrators review, edit and publish or discard suggestions in **Panel Admin → Servidores**. Apply `migrations/content_image_storage.sql` for device uploads if the shared public image bucket is not configured yet.
+20. `migrations/server_profile_banner.sql` enables optional server banners for direct edits and moderated suggestions. Removing a custom banner restores the default BSWorld artwork.
 
 Deploy the frontend with explicit profile-column selections before applying `user_email_privacy.sql` to an existing project. To verify it, use an anonymous or authenticated client to query `users(id, username, avatar)`, which should succeed, and `users(email)`, which should return a permission error. The email of a signed-in account remains available through Supabase Auth.
 

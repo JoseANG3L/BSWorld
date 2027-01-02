@@ -1,9 +1,10 @@
-import { useId, useRef, useState } from 'react';
-import { Image as ImageIcon, ImagePlus, Link2, PlayCircle, Trash2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import { Image as ImageIcon, Link2, PlayCircle, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import ReorderableList from './ReorderableList';
 import PlaceholderImage from './PlaceholderImage';
-import { CONTENT_IMAGE_ACCEPT, isContentImageLink } from '../services/contentImages';
+import { isContentImageLink } from '../services/contentImages';
+import ImageFilePicker from './ImageFilePicker';
 import { fallbackToOriginalImage, thumbnailImageSrc, thumbUrl } from '../utils/image';
 
 const getYoutubeId = (url) => {
@@ -21,54 +22,12 @@ const detectMediaType = (url) => {
   return videoExtensions.some(ext => url.toLowerCase().endsWith(ext)) ? 'video' : 'image';
 };
 
-function ImageFilePicker({ label, onPick, multiple = false, iconOnly = false, description }) {
-  const inputRef = useRef(null);
+function ImageUploadHelp({ errors, showHint = true }) {
   return (
     <>
-      <input
-        ref={inputRef}
-        type="file"
-        accept={CONTENT_IMAGE_ACCEPT}
-        multiple={multiple}
-        onChange={event => {
-          const { files } = event.currentTarget;
-          if (files.length) onPick(files);
-          event.currentTarget.value = '';
-        }}
-        hidden
-      />
-      <button
-        type="button"
-        aria-label={label}
-        title={iconOnly ? label : undefined}
-        onClick={() => inputRef.current?.click()}
-        className={clsx(
-          'inline-flex items-center gap-2 rounded-xl text-sm font-semibold text-primary-700 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-primary-300',
-          iconOnly ? 'h-10 w-10 shrink-0 justify-center hover:bg-primary-50 dark:hover:bg-primary-500/15'
-            : 'min-h-11 border border-primary-200 bg-primary-50/70 px-3 hover:border-primary-400 hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/10 dark:hover:bg-primary-500/20',
-          description && 'w-full justify-start gap-3 border-dashed py-2 text-left',
-        )}
-      >
-        <span className={clsx('shrink-0', description && 'flex h-9 w-9 items-center justify-center rounded-lg bg-primary-100 dark:bg-primary-500/20')}>
-          <ImagePlus size={description ? 20 : 17} aria-hidden="true" />
-        </span>
-        {!iconOnly && (
-          <span className="min-w-0">
-            {label}
-            {description && <span className="block text-xs font-normal text-gray-600 dark:text-gray-300">{description}</span>}
-          </span>
-        )}
-      </button>
-    </>
-  );
-}
-
-function ImageUploadHelp({ errors }) {
-  return (
-    <>
-      <p className="text-xs text-gray-500 dark:text-gray-400">
+      {showHint && <p className="text-xs text-gray-500 dark:text-gray-400">
         JPG, PNG, WebP, GIF o AVIF, hasta 6 MB por imagen. Al guardar, cualquiera con el enlace directo podrá ver el archivo.
-      </p>
+      </p>}
       {errors.length > 0 && (
         <ul role="alert" className="space-y-0.5 text-xs text-red-600 [overflow-wrap:anywhere] dark:text-red-400">
           {errors.map((error, index) => <li key={index}>{error}</li>)}
@@ -121,12 +80,18 @@ export const CoverImageInput = ({
   mainImage = '',
   onMainImageChange,
   mainImageError = false,
+  banner = false,
+  fallbackImage = '',
+  getLinkError,
   imageDraft,
 }) => {
   const urlId = useId();
   const [fileErrors, setFileErrors] = useState([]);
   const selectedFile = imageDraft.files.get(mainImage)?.file;
-  const invalidUrl = Boolean(mainImage.trim() && !selectedFile && !isContentImageLink(mainImage));
+  const linkError = mainImage.trim() && !selectedFile && (getLinkError
+    ? getLinkError(mainImage)
+    : !isContentImageLink(mainImage) && 'Usa un enlace que empiece por https:// o http://.');
+  const preview = mainImage.trim() || fallbackImage;
 
   const changeImage = (value) => {
     imageDraft.discard(mainImage);
@@ -141,16 +106,17 @@ export const CoverImageInput = ({
 
   return (
     <div className="space-y-2">
-      <label htmlFor={urlId} className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-        Imagen de Portada *
+      <label htmlFor={urlId} className={banner ? 'block text-sm font-semibold' : 'block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400'}>
+        {banner ? 'Banner del servidor' : 'Imagen de Portada *'}
       </label>
 
-      <div className="w-full max-w-xl mx-auto aspect-video rounded-2xl overflow-hidden border border-gray-200 dark:border-transparent bg-gray-100 dark:bg-[#1D1F23] relative shadow-sm flex items-center justify-center">
-        {mainImage && mainImage.trim() ? (
+      <div className={clsx('w-full rounded-2xl overflow-hidden border border-gray-200 dark:border-transparent bg-gray-100 dark:bg-[#1D1F23] relative shadow-sm flex items-center justify-center',
+        banner ? 'aspect-[3/1] sm:aspect-[5/1]' : 'max-w-xl mx-auto aspect-video')}>
+        {preview && !linkError ? (
           <PlaceholderImage
-            key={`main-cover-${mainImage}`}
-            src={thumbnailImageSrc(mainImage)}
-            alt="Portada"
+            key={`main-cover-${preview}`}
+            src={thumbnailImageSrc(preview)}
+            alt={banner ? 'Vista previa del banner' : 'Portada'}
             className="w-full h-full object-cover"
             loading="lazy"
             onError={(e) => {
@@ -160,7 +126,7 @@ export const CoverImageInput = ({
         ) : (
           <div className="flex flex-col items-center justify-center text-gray-400 text-xs font-medium gap-1.5">
             <ImageIcon size={24} className="opacity-40" />
-            <span>Sin imagen de portada</span>
+            <span>{linkError ? 'Sin vista previa' : banner ? 'Se usará el banner de BSWorld' : 'Sin imagen de portada'}</span>
           </div>
         )}
       </div>
@@ -170,29 +136,30 @@ export const CoverImageInput = ({
         <input
           id={urlId}
           type="url"
-          name="imagen"
-          aria-label="URL de la imagen de portada"
-          aria-invalid={mainImageError || invalidUrl}
+          name={banner ? 'banner' : 'imagen'}
+          aria-label={banner ? 'URL del banner' : 'URL de la imagen de portada'}
+          aria-invalid={mainImageError || Boolean(linkError)}
           value={selectedFile ? '' : mainImage}
           onChange={event => { setFileErrors([]); changeImage(event.target.value); }}
-          placeholder={selectedFile ? 'O reemplaza con un enlace' : 'O pega el enlace de una imagen'}
+          placeholder={banner ? 'Enlace URL' : selectedFile ? 'O reemplaza con un enlace' : 'O pega el enlace de una imagen'}
           className={clsx(
-            'min-w-0 grow basis-48 rounded-xl border bg-white px-3 py-2.5 text-sm outline-none transition-colors dark:bg-[#222529] dark:text-white',
-            mainImageError || invalidUrl ? 'border-red-500' : 'border-gray-300 dark:border-transparent',
+            'min-w-0 grow rounded-xl border bg-white px-3 py-2.5 text-sm outline-none transition-colors dark:bg-[#222529] dark:text-white',
+            banner ? 'h-11 basis-32' : 'basis-48',
+            mainImageError || linkError ? 'border-red-500' : 'border-gray-300 dark:border-transparent',
           )}
         />
       </div>
-      {selectedFile && (
+      {(selectedFile || (banner && mainImage)) && (
         <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-          <p className="min-w-0 truncate" title={selectedFile.name}>{selectedFile.name}</p>
-          <button type="button" onClick={() => { setFileErrors([]); changeImage(''); }} aria-label="Quitar archivo de portada"
+          <p className="min-w-0 truncate" title={selectedFile?.name}>{selectedFile?.name || 'Restaurar el banner de BSWorld'}</p>
+          <button type="button" onClick={() => { setFileErrors([]); changeImage(''); }} aria-label={banner ? 'Quitar banner' : 'Quitar archivo de portada'}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">
             <Trash2 size={16} />
           </button>
         </div>
       )}
-      {invalidUrl && <p role="alert" className="text-xs text-red-600 dark:text-red-400">Usa un enlace que empiece por https:// o http://.</p>}
-      <ImageUploadHelp errors={fileErrors} />
+      {linkError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{linkError}</p>}
+      <ImageUploadHelp errors={fileErrors} showHint={!banner} />
     </div>
   );
 };
@@ -201,6 +168,8 @@ export const SecondaryGalleryInput = ({
   gallery = [],
   onChange,
   imageDraft,
+  title,
+  getLinkError,
   placeholder = 'URL de imagen, video o YouTube...'
 }) => {
   // Las claves siguen a cada elemento aunque su URL cambie, esté vacía o se repita.
@@ -244,8 +213,8 @@ export const SecondaryGalleryInput = ({
 
   return (
     <div className="secondary-gallery-input space-y-3">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-        Galería Secundaria
+      <h3 className={title ? 'text-sm font-semibold' : 'text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400'}>
+        {title || 'Galería Secundaria'}
       </h3>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2">
         <ImageFilePicker label="Elegir imágenes" description="Desde tu dispositivo" multiple onPick={pickImages} />
@@ -266,14 +235,15 @@ export const SecondaryGalleryInput = ({
           const url = gallery[index];
           const mediaType = detectMediaType(url);
           const selectedFile = imageDraft.files.get(url)?.file;
-          const invalid = Boolean(url.trim() && !selectedFile && !isContentImageLink(url));
+          const linkError = url.trim() && !selectedFile && getLinkError?.(url);
+          const invalid = Boolean(linkError || (url.trim() && !selectedFile && !isContentImageLink(url)));
           const position = index + 1;
 
           return (
             <>
               <div className="relative flex aspect-video w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800 sm:w-32">
                 {mediaType === 'empty' && <span className="text-xs text-gray-400">URL vacía</span>}
-                {mediaType === 'image' && (
+                {mediaType === 'image' && !invalid && (
                   <PlaceholderImage key={url} src={thumbnailImageSrc(url)} alt={`Galería ${position}`} loading="lazy"
                     className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.opacity = '0'; }} />
                 )}
@@ -301,6 +271,7 @@ export const SecondaryGalleryInput = ({
                   placeholder={selectedFile ? 'O reemplaza con un enlace' : placeholder}
                   className="w-full min-w-0 bg-white px-3 py-2 text-xs dark:bg-[#222529] dark:text-white"
                 />
+                {linkError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{linkError}</p>}
                 <div className="flex items-center justify-end gap-1">
                   <ImageFilePicker label={`Cambiar archivo del elemento ${position}`} onPick={files => pickImages(files, index)} iconOnly />
                   <button type="button" onClick={() => handleRemoveImage(index)}

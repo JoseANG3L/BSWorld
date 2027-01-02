@@ -113,6 +113,7 @@ function normalizeServer(party) {
     build,
     version: getServerVersion(build),
     language: LANGUAGES[language] || language || 'Sin especificar',
+    publicLink: cleanText(party.sa),
     queueEnabled: party.qe === true,
     queueId: cleanText(party.q),
     status: capacity && players >= capacity ? 'full' : players > 0 ? 'active' : 'empty'
