@@ -376,7 +376,7 @@ const Notificaciones = () => {
   useOverlayBack(Boolean(pendingDelete), () => { if (!deleting) setPendingDelete(null); });
 
   return (
-    <div className="flex w-full flex-col p-2 animate-fade-in-up md:p-4" style={{ animationDuration: '200ms' }}>
+    <div className="max-w-7xl mx-auto w-full flex flex-col p-2 animate-fade-in-up md:p-4" style={{ animationDuration: '200ms' }}>
 
       {/* CABECERA */}
       <section className="relative z-10 mb-3 flex min-w-0 items-center gap-1 md:mb-4 md:gap-3">

@@ -1,6 +1,20 @@
 # Comprar puntos con PayPal
 
-La página `/tienda/puntos` requiere una cuenta de BSWorld. En Sandbox, 100 puntos cuestan 20 MXN, 500 cuestan 90 MXN y 1,000 cuestan 160 MXN. El saldo de prueba se muestra por separado. Solo las compras confirmadas en producción se suman al saldo para canjear marcos.
+La página `/tienda/puntos` requiere una cuenta de BSWorld. El saldo de prueba se muestra por separado. Solo las compras reales confirmadas se suman al saldo para canjear marcos.
+
+## Paquetes de prueba
+
+El [catálogo de Sandbox](../src/config/pointPacks.js) parte de 10 puntos por peso. Los totales ya incluyen la bonificación. Cada pedido conserva el precio y los puntos que tenía al crearse, también para calcular reembolsos.
+
+| Precio en Sandbox (MXN) | Puntos totales | Bonificación incluida |
+| ---: | ---: | ---: |
+| 20 | 200 | 0 % |
+| 50 | 550 | 10 % |
+| 100 | 1,200 | 20 % |
+| 150 | 1,950 | 30 % |
+| 200 | 2,800 | 40 % |
+| 500 | 8,000 | 60 % |
+| 1,000 | 18,000 | 80 % |
 
 ## Configurar las pruebas
 

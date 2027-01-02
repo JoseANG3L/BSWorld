@@ -21,7 +21,7 @@ const TIER_STYLES = {
   3: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
 };
 
-const cardClass = 'flex min-h-[164px] flex-col gap-2 rounded-xl border border-gray-300 bg-white p-3 dark:border-transparent dark:bg-dark-surface';
+const cardClass = 'flex min-h-[164px] flex-col gap-2 rounded-xl border border-gray-300 bg-transparent p-3 dark:border-transparent dark:bg-dark-surface';
 const numberFormat = new Intl.NumberFormat('es-ES');
 
 export default function AchievementCard({ achievement, own, onClaim, pending }) {

@@ -11,12 +11,15 @@ export class CheckoutError extends Error {
 
 const unavailable = () => new CheckoutError(503, 'El pago con PayPal todavía no está disponible.');
 
+// El orden corresponde a los precios de PAYPAL_LIVE_PRICES_MXN_CENTS.
+const livePackPoints = [100, 500, 1000];
+
 export function paymentConfig(env) {
   const mode = env.PAYPAL_MODE || 'sandbox';
   const live = mode === 'live';
   const origin = new URL(env.POINTS_SITE_URL || env.URL || 'http://localhost:8888').origin;
   const prices = live ? (env.PAYPAL_LIVE_PRICES_MXN_CENTS || '').split(',').map(Number) : [];
-  const packages = trialPacks.map(({ points, cents }, index) => ({ points, cents: live ? prices[index] : cents }));
+  const packages = live ? livePackPoints.map((points, index) => ({ points, cents: prices[index] })) : trialPacks;
   if (!['sandbox', 'live'].includes(mode) || (live && (
     env.CONTEXT !== 'production' || !origin.startsWith('https://') || prices.length !== packages.length ||
     prices.some(value => !Number.isSafeInteger(value) || value < 100 || value > 100000000)

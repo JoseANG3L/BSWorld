@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Check, CheckCircle, ChevronLeft, ChevronRight, Edit3, FileText, Layers, LibraryBig, Plus, Search, Upload, X } from 'lucide-react';
+import { Check, CheckCircle, ChevronLeft, ChevronRight, Edit3, FileText, Layers, LibraryBig, Plus, Search, Upload, X } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
 import { clsx } from 'clsx';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +21,7 @@ import { PageSkeleton } from '../components/LoadingSkeletons';
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog';
 import PageHeader from '../components/PageHeader';
 import PublicationSteps from '../components/PublicationSteps';
+import ReorderableList from '../components/ReorderableList';
 import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import { PublicationSummary, PublicationSummaryRow } from '../components/PublicationSummary';
 import { SummaryPanel, SummaryRow, EditSectionDialog } from '../components/SectionEditor';
@@ -32,8 +33,9 @@ const steps = [
   { id: 'mods', label: 'Mods', icon: Layers },
   { id: 'summary', label: 'Finalizar', icon: CheckCircle },
 ];
-const sectionLabels = { title: 'Nombre', description: 'Descripción', mods: 'Mods' };
-const editorPage = 'mx-auto w-full max-w-5xl space-y-3 p-2 pb-5 md:space-y-4 md:p-3';
+const sectionLabels = { title: 'Nombre', description: 'Descripción', mods: 'Mods seleccionados' };
+const editorPage = 'mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-3 p-2 pb-5 md:gap-4 md:p-3 lg:grid-cols-2';
+const modListScroll = 'overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:#d1d5db_transparent] dark:[scrollbar-color:#4b5563_transparent]';
 
 function ModIdentity({ mod, wrap = false }) {
   return (
@@ -61,27 +63,19 @@ function PickerRow({ mod, selected, disabled, onToggle }) {
   );
 }
 
-function SelectedRow({ mod, index, length, onMove, onRemove }) {
+function CollectionModList({ mods, inColumn = false }) {
   return (
-    <li className="flex items-center gap-2 border-b border-gray-100 py-2 last:border-b-0 dark:border-gray-800">
-      <ModIdentity mod={mod} />
-      <div className="flex shrink-0 items-center gap-0.5 text-gray-500 dark:text-gray-400">
-        <button type="button" aria-label={`Subir ${mod.titulo}`} disabled={index === 0} onClick={() => onMove(index, -1)}
-          className="grid h-8 w-8 place-items-center rounded-lg hover:bg-gray-100 disabled:opacity-25 dark:hover:bg-gray-800"><ArrowUp size={16} aria-hidden="true" /></button>
-        <button type="button" aria-label={`Bajar ${mod.titulo}`} disabled={index === length - 1} onClick={() => onMove(index, 1)}
-          className="grid h-8 w-8 place-items-center rounded-lg hover:bg-gray-100 disabled:opacity-25 dark:hover:bg-gray-800"><ArrowDown size={16} aria-hidden="true" /></button>
-        <button type="button" aria-label={`Quitar ${mod.titulo}`} onClick={() => onRemove(mod.id)}
-          className="grid h-8 w-8 place-items-center rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"><X size={18} aria-hidden="true" /></button>
-      </div>
-    </li>
-  );
-}
-
-function CollectionModList({ mods }) {
-  return (
-    <ol className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+    <ol
+      aria-label={inColumn ? sectionLabels.mods : undefined}
+      tabIndex={inColumn ? 0 : undefined}
+      className={clsx(
+        'grid gap-x-4 gap-y-2 sm:grid-cols-2',
+        inColumn && modListScroll,
+        inColumn && 'max-h-[min(50dvh,32rem)] overscroll-y-contain focus-visible:outline-primary-500 lg:grid-cols-1 xl:grid-cols-2'
+      )}
+    >
       {mods.map(mod => (
-        <li key={mod.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-gray-100 p-2 dark:border-gray-800">
+        <li key={mod.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-gray-300 p-2 dark:border-gray-700">
           <ModIdentity mod={mod} wrap />
         </li>
       ))}
@@ -95,7 +89,8 @@ function CollectionModPicker({ selected, search, onSearchChange, saving, onSelec
   const resultsRef = useRef(null);
   const selectedIds = new Set(selected.map(mod => mod.id));
   const scrollArea = clsx(
-    'max-h-[clamp(9rem,30dvh,18rem)] overflow-y-auto overflow-x-hidden p-0.5 [scrollbar-width:thin] [scrollbar-color:#d1d5db_transparent] dark:[scrollbar-color:#4b5563_transparent]',
+    modListScroll,
+    'max-h-[clamp(9rem,30dvh,18rem)] p-0.5',
     modal ? 'md:max-h-[min(50dvh,28rem)] md:overscroll-y-contain' : 'lg:max-h-[min(50dvh,28rem)] lg:overscroll-y-contain'
   );
 
@@ -107,12 +102,6 @@ function CollectionModPicker({ selected, search, onSearchChange, saving, onSelec
     ? previous.filter(item => item.id !== mod.id)
     : previous.length < MAX_COLLECTION_MODS ? [...previous, mod] : previous);
   const remove = modId => onSelectionChange(previous => previous.filter(mod => mod.id !== modId));
-  const move = (index, delta) => onSelectionChange(previous => {
-    const next = [...previous];
-    const [mod] = next.splice(index, 1);
-    next.splice(index + delta, 0, mod);
-    return next;
-  });
 
   return (
     <fieldset disabled={saving} className={clsx('grid min-w-0 items-start gap-4', modal ? 'md:grid-cols-2' : 'lg:grid-cols-2')}>
@@ -143,8 +132,30 @@ function CollectionModPicker({ selected, search, onSearchChange, saving, onSelec
           <h2 id="collection-selected-heading" className="flex items-center gap-2 font-bold text-gray-900 dark:text-white"><Layers size={19} className="text-primary-600 dark:text-primary-400" aria-hidden="true" /> Mods seleccionados</h2>
           <span className="rounded-lg bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-live="polite">{selected.length} / {MAX_COLLECTION_MODS}</span>
         </div>
-        {selected.length ? <ol aria-label="Mods seleccionados" tabIndex={0} className={scrollArea}>{selected.map((mod, index) => <SelectedRow key={mod.id} mod={mod} index={index} length={selected.length} onMove={move} onRemove={remove} />)}</ol>
-          : <div className="flex min-h-40 flex-col items-center justify-center gap-2 text-center text-sm text-gray-500 dark:text-gray-400"><LibraryBig size={30} aria-hidden="true" /> Selecciona los mods que quieres incluir.</div>}
+        {selected.length ? (
+          <ReorderableList
+            values={selected}
+            getKey={mod => mod.id}
+            getName={mod => mod.titulo}
+            label="Mods seleccionados"
+            scrollClassName={scrollArea}
+            onReorder={next => onSelectionChange(() => next)}
+          >
+            {mod => (
+              <>
+                <ModIdentity mod={mod} />
+                <button type="button" aria-label={`Quitar ${mod.titulo}`} onClick={() => remove(mod.id)}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30">
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </ReorderableList>
+        ) : (
+          <div className="flex min-h-40 flex-col items-center justify-center gap-2 text-center text-sm text-gray-500 dark:text-gray-400">
+            <LibraryBig size={30} aria-hidden="true" /> Selecciona los mods que quieres incluir.
+          </div>
+        )}
       </section>
     </fieldset>
   );
@@ -356,7 +367,7 @@ function CollectionCreationForm() {
 function CollectionEditorSkeleton() {
   return (
     <PlaceholderGroup label="Cargando colección" className={editorPage}>
-      <div className="flex items-center gap-3">
+      <div className="col-span-full flex items-center gap-3">
         <Placeholder className="h-9 w-9 rounded-xl" />
         <Placeholder className="h-5 w-40 rounded" />
         <Placeholder className="ml-auto hidden h-3 w-36 rounded sm:inline-block" />
@@ -487,7 +498,7 @@ function ExistingCollectionEditor({ id, ownerId }) {
 
   return (
     <div className={clsx(editorPage, 'animate-fade-in-up')} style={{ animationDuration: '200ms' }}>
-      <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <header className="col-span-full flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader title="Editar colección" icon={Edit3} gradientClass="from-primary-500 to-primary-600" />
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
           <span>Creado el <time dateTime={collection.created_at}>{formatContentDate(collection.created_at)}</time></span>
@@ -507,7 +518,7 @@ function ExistingCollectionEditor({ id, ownerId }) {
           {collection.mods.length > 0 ? (
             <div className="space-y-2">
               <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{collection.mods.length} {collection.mods.length === 1 ? 'mod' : 'mods'}</p>
-              <CollectionModList mods={collection.mods} />
+              <CollectionModList mods={collection.mods} inColumn />
             </div>
           ) : <p className="text-sm text-gray-500 dark:text-gray-400">No hay mods públicos disponibles.</p>}
         </SummaryRow>

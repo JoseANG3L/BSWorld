@@ -10,7 +10,7 @@ import { useVisitState } from '../hooks/useVisitState';
 import { PAGE_SIZE, getCatalogVersionOptions } from '../services/catalog';
 import { CardGridSkeleton, CardSkeletonItems } from './CardSkeleton';
 import InfiniteScrollTrigger from './InfiniteScrollTrigger';
-import { catalogCardGrid } from './cardLayout';
+import { catalogCardGrid, collectionFilterGrid, collectionModGrid } from './cardLayout';
 import PageHeader from './PageHeader';
 import FilterOptionButton, { FilterLeadingIcon } from './FilterOptionButton';
 import FilterDropdown from './FilterDropdown';
@@ -78,8 +78,10 @@ const DataContainer = ({
   initialSort = 'recientes',
   loading = false
 }) => {
-  const { pageSize: gridPageSize, placeholderCount: gridLimit } = useCatalogLayout(mobilePageSize);
-  const pageSize = layout === 'grid' ? gridPageSize : PAGE_SIZE;
+  const isCollection = layout === 'collection';
+  const isGrid = layout === 'grid' || isCollection;
+  const { pageSize: gridPageSize, placeholderCount: gridLimit } = useCatalogLayout(mobilePageSize, isCollection ? 'collection' : 'catalog');
+  const pageSize = isGrid ? gridPageSize : PAGE_SIZE;
   // 1. ESTADO INTERNO
   const [localSearch, setLocalSearch] = useVisitState(`list-${catalogMode || title}-search`, initialSearchValue);
   const busqueda = searchValue ?? localSearch;
@@ -238,13 +240,14 @@ const DataContainer = ({
 
 
   const itemsClassName = {
+    collection: collectionModGrid,
     vertical: 'flex flex-col gap-4 pb-4',
     'forum-columns': 'grid grid-cols-1 gap-4 pb-4 md:grid-cols-2 lg:grid-cols-3'
   }[layout] || clsx(catalogCardGrid, !embedded && 'pb-6');
   const waitingForPage = loading || (options && page.loading && !page.items.length);
   const loadingMore = Boolean(options && page.loading && page.items.length && remaining > 0);
   const unfilteredCount = !selectedTypes.length && (!enableVersionFilter || !selectedVersions.length) && catalogCount != null ? catalogCount : null;
-  const skeletonLimit = layout === 'grid' ? gridLimit : pageSize;
+  const skeletonLimit = isGrid ? gridLimit : pageSize;
   const knownCount = page.placeholderCount ?? unfilteredCount;
   const placeholderCount = Math.min(skeletonLimit, knownCount ?? skeletonLimit);
 
@@ -266,9 +269,10 @@ const DataContainer = ({
           />
         )}
         {/* BARRA DE FILTROS */}
-        <div className={clsx('flex min-w-0 flex-1 basis-0 flex-row flex-nowrap items-center gap-1 md:gap-2', enableVersionFilter && 'md:grid md:grid-cols-3 lg:flex')}>
+        <div className={clsx('flex min-w-0 flex-1 basis-0 flex-row flex-nowrap items-center gap-1 md:gap-2',
+          enableVersionFilter && (isCollection ? collectionFilterGrid : 'md:grid md:grid-cols-3 lg:flex'))}>
           {/* Búsqueda */}
-          <div className={clsx('relative min-w-0 flex-[2_1_0%]', enableVersionFilter && 'md:col-span-3')}>
+          <div className={clsx('relative min-w-0 flex-[2_1_0%]', enableVersionFilter && 'md:col-span-3', isCollection && '2xl:flex-[1.5_1_0%]')}>
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input 
             type="text" 

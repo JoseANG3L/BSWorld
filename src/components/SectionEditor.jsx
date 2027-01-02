@@ -8,14 +8,14 @@ import { lockPageScroll } from '../utils/lockPageScroll';
 import { InlinePlaceholder } from './Placeholder';
 import UnsavedChangesDialog from './UnsavedChangesDialog';
 
-const PANEL_CLASS = 'overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-transparent dark:bg-[#1e1e1e]';
+const PANEL_CLASS = 'overflow-hidden rounded-2xl border border-gray-300 bg-transparent dark:border-transparent dark:bg-[#1e1e1e]';
 const ROW_DIVIDERS = 'divide-y divide-gray-100 dark:divide-white/10';
 
 export function SummaryPanel({ title, children }) {
   return (
     <section className={PANEL_CLASS} aria-label={title}>
       {title && (
-        <h2 className="border-b border-gray-100 bg-gray-50/70 px-3 py-2.5 text-sm font-bold text-gray-800 dark:border-transparent dark:bg-white/[0.025] dark:text-gray-100 sm:px-4">
+        <h2 className="border-b border-gray-300 px-3 py-2.5 text-sm font-bold text-gray-800 dark:border-transparent dark:bg-white/[0.025] dark:text-gray-100 sm:px-4">
           {title}
         </h2>
       )}
@@ -38,7 +38,7 @@ export function SummaryRow({ field, label, onEdit, wide = false, children, actio
           onClick={() => onEdit(field)}
           aria-label={actionText + ' ' + label.toLowerCase()}
           aria-haspopup="dialog"
-          className={clsx("inline-flex min-h-9 min-w-[5rem] shrink-0 items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2", danger ? "border-red-200 text-red-600 hover:bg-red-50 focus-visible:outline-red-500 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-500/10" : "border-gray-200 text-primary-600 hover:border-primary-200 hover:bg-primary-50 focus-visible:outline-primary-500 dark:border-transparent dark:text-primary-400 dark:hover:border-primary-500/30 dark:hover:bg-primary-500/10")}
+          className={clsx("inline-flex min-h-9 min-w-[5rem] shrink-0 items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2", danger ? "border-red-200 text-red-600 hover:bg-red-50 focus-visible:outline-red-500 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-500/10" : "border-gray-300 text-primary-600 hover:border-primary-200 hover:bg-primary-50 focus-visible:outline-primary-500 dark:border-transparent dark:text-primary-400 dark:hover:border-primary-500/30 dark:hover:bg-primary-500/10")}
         >
           {actionText}
         </button>

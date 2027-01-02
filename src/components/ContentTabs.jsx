@@ -15,7 +15,7 @@ export default function ContentTabs({ tabs, active, onChange, label, idPrefix, p
   };
 
   return (
-    <div role="tablist" aria-label={label} className="flex w-full border-b border-gray-200 dark:border-gray-700 md:w-auto">
+    <div role="tablist" aria-label={label} className="flex w-full border-b border-gray-300 dark:border-gray-700 md:w-auto">
       {tabs.map((tab, index) => (
         <button key={tab.id} id={`${idPrefix}-${tab.id}`} role="tab" type="button" aria-selected={active === tab.id} disabled={disabled}
           aria-controls={panelId} tabIndex={!disabled && active === tab.id ? 0 : -1} onClick={() => onChange(tab.id)} onKeyDown={event => handleKeyDown(event, index)}

@@ -314,39 +314,45 @@ function ProfileSettings({ user, updateUserProfile }) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-3 p-2 pb-5 md:space-y-4 md:p-3 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
+    <div className="mx-auto w-full max-w-7xl space-y-3 p-2 pb-5 md:space-y-4 md:p-3 animate-fade-in-up" style={{ animationDuration: '200ms' }}>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader title="Configuración" icon={User} gradientClass="from-primary-500 to-indigo-500" />
         <div className="text-xs text-gray-500 dark:text-gray-400">Perfil completado <span className="font-semibold text-primary-600 dark:text-primary-400">{completion}%</span></div>
       </header>
-      <SummaryPanel title="Perfil público">
-        <SummaryRow field="avatar" label={LABELS.avatar} onEdit={openEditor}>
-          <span className="relative block h-12 w-12 overflow-hidden rounded-full"><AvatarRenderer avatar={profile.avatar} name={profile.username} /></span>
-        </SummaryRow>
-        <SummaryRow field="username" label={LABELS.username} onEdit={openEditor}><span className="notranslate" translate="no">{profile.username || 'Sin nombre'}</span></SummaryRow>
-        <SummaryRow field="descripcion" label={LABELS.descripcion} onEdit={openEditor}>
-          <p className="whitespace-pre-wrap">{profile.descripcion || 'Sin descripción'}</p>
-        </SummaryRow>
-        <SummaryRow label="Tipo de cuenta">{user.role === 'admin' ? 'Administrador' : 'Miembro'}</SummaryRow>
-        <SummaryRow label="Miembro desde">{joinDate}</SummaryRow>
-      </SummaryPanel>
+      <div className="grid grid-cols-1 items-start gap-3 md:gap-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-3 md:space-y-4">
+          <SummaryPanel title="Perfil público">
+            <SummaryRow field="avatar" label={LABELS.avatar} onEdit={openEditor}>
+              <span className="relative block h-12 w-12 overflow-hidden rounded-full"><AvatarRenderer avatar={profile.avatar} name={profile.username} /></span>
+            </SummaryRow>
+            <SummaryRow field="username" label={LABELS.username} onEdit={openEditor}><span className="notranslate" translate="no">{profile.username || 'Sin nombre'}</span></SummaryRow>
+            <SummaryRow field="descripcion" label={LABELS.descripcion} onEdit={openEditor}>
+              <p className="whitespace-pre-wrap">{profile.descripcion || 'Sin descripción'}</p>
+            </SummaryRow>
+            <SummaryRow label="Tipo de cuenta">{user.role === 'admin' ? 'Administrador' : 'Miembro'}</SummaryRow>
+            <SummaryRow label="Miembro desde">{joinDate}</SummaryRow>
+          </SummaryPanel>
 
-      <SummaryPanel title="Redes sociales">
-        {SOCIAL_FIELDS.map(({ name, label }) => (
-          <SummaryRow key={name} field={name} label={label} onEdit={openEditor}>{profile[name] || 'Sin enlace'}</SummaryRow>
-        ))}
-      </SummaryPanel>
+          <SummaryPanel title="Redes sociales">
+            {SOCIAL_FIELDS.map(({ name, label }) => (
+              <SummaryRow key={name} field={name} label={label} onEdit={openEditor}>{profile[name] || 'Sin enlace'}</SummaryRow>
+            ))}
+          </SummaryPanel>
+        </div>
 
-      <SummaryPanel title="Seguridad">
-        <SummaryRow label="Correo electrónico"><span className="notranslate" translate="no">{user.email || 'Sin correo'}</span></SummaryRow>
-        <SummaryRow field="password" label={LABELS.password} onEdit={openEditor}>••••••••</SummaryRow>
-      </SummaryPanel>
+        <div className="min-w-0 space-y-3 md:space-y-4">
+          <SummaryPanel title="Seguridad">
+            <SummaryRow label="Correo electrónico"><span className="notranslate" translate="no">{user.email || 'Sin correo'}</span></SummaryRow>
+            <SummaryRow field="password" label={LABELS.password} onEdit={openEditor}>••••••••</SummaryRow>
+          </SummaryPanel>
 
-      <SummaryPanel title="Zona de peligro">
-        <SummaryRow field="delete" label={LABELS.delete} onEdit={openEditor} actionText="Eliminar" danger>
-          Eliminar tu cuenta borrará tu perfil y datos asociados de forma permanente.
-        </SummaryRow>
-      </SummaryPanel>
+          <SummaryPanel title="Zona de peligro">
+            <SummaryRow field="delete" label={LABELS.delete} onEdit={openEditor} actionText="Eliminar" danger>
+              Eliminar tu cuenta borrará tu perfil y datos asociados de forma permanente.
+            </SummaryRow>
+          </SummaryPanel>
+        </div>
+      </div>
 
       {editing && (
         <EditSectionDialog key={editing.field}

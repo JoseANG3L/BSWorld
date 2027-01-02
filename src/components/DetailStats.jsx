@@ -3,10 +3,12 @@ import { clsx } from 'clsx';
 import { formatContentDate } from '../utils/contentDate';
 import { InlinePlaceholder, Placeholder } from './Placeholder';
 
-const statsClass = clsx(
+const statsClass = stacked => clsx(
   'col-span-full mt-2 grid grid-cols-3 gap-1.5 text-center text-[13px] leading-4 font-semibold tabular-nums text-gray-700 dark:text-gray-300 sm:gap-3',
   '[&>*]:flex [&>*]:min-w-0 [&>*]:flex-col [&>*]:items-center [&>*]:justify-center [&>*]:gap-1 [&>*]:px-1 [&>*]:py-2 md:[&>*]:flex-row md:[&>*]:gap-1.5',
-  'xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:mt-0 xl:grid-cols-[repeat(3,auto)] xl:gap-4 xl:whitespace-nowrap xl:[&>*]:py-0'
+  stacked
+    ? 'md:grid-cols-[1fr_1fr_auto] md:whitespace-nowrap'
+    : 'xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:mt-0 xl:grid-cols-[repeat(3,auto)] xl:gap-4 xl:whitespace-nowrap xl:[&>*]:py-0'
 );
 
 function formatCount(value) {
@@ -16,9 +18,9 @@ function formatCount(value) {
   return String(count);
 }
 
-export default function DetailStats({ views = 0, likes = 0, liked, saving, onLike, createdAt, label = 'Estadísticas del contenido', likeLabel = 'Me gusta' }) {
+export default function DetailStats({ views = 0, likes = 0, liked, saving, onLike, createdAt, label = 'Estadísticas del contenido', likeLabel = 'Me gusta', stacked = false }) {
   return (
-    <div role="group" aria-label={label} className={statsClass}>
+    <div role="group" aria-label={label} className={statsClass(stacked)}>
       <div>
         <span className="inline-flex items-center gap-1 font-medium">
           <Eye size={14} aria-hidden="true" className="text-sky-600 dark:text-sky-400" />
@@ -49,9 +51,9 @@ export default function DetailStats({ views = 0, likes = 0, liked, saving, onLik
   );
 }
 
-export function DetailStatsSkeleton() {
+export function DetailStatsSkeleton({ stacked = false }) {
   return (
-    <div className={statsClass} aria-hidden="true">
+    <div className={statsClass(stacked)} aria-hidden="true">
       <div className="min-h-11"><Placeholder className="h-3.5 w-12 rounded md:w-3.5" /><Placeholder className="h-3 w-8 rounded" /></div>
       <div className="min-h-11"><Placeholder className="h-3.5 w-16 rounded md:w-3.5" /><Placeholder className="h-3 w-8 rounded" /></div>
       <div className="min-h-11"><Placeholder className="h-3.5 w-12 rounded md:w-3.5" /><Placeholder className="h-3 w-20 max-w-full rounded" /></div>

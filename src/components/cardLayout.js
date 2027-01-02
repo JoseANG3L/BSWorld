@@ -19,6 +19,8 @@ export const cardLayout = {
 export const cardOptionsIconSize = 20;
 
 export const catalogCardGrid = ['grid gap-3 md:gap-4', ...catalogLayouts.map(({ gridClass }) => gridClass)].join(' ');
+export const collectionModGrid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 md:gap-4 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6';
+export const collectionFilterGrid = 'md:grid md:grid-cols-[1fr_1fr_1.25fr] 2xl:flex';
 export const profileCardGrid = 'grid grid-cols-1 gap-2 pb-4 md:grid-cols-2 md:gap-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
 
 export const catalogCardSizes = [...catalogLayouts].reverse().map(({ minWidth, columns }) =>

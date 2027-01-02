@@ -8,6 +8,7 @@ const screens = Object.fromEntries(catalogLayouts.map(({ screen, minWidth }) => 
 
 // Los listados comparten los puntos de corte del catálogo, pero no siempre el ancho de las tarjetas.
 const columnsByLayout = {
+  collection: columns => columns >= 4 ? columns - 1 : columns,
   wide: columns => columns - 1,
   profile: columns => Math.min(5, columns - 1),
   members: columns => Math.min(6, columns),
@@ -52,8 +53,8 @@ export function useGridPlaceholderCount(name) {
   return useGridLayout(name).placeholderCount;
 }
 
-export function useCatalogLayout(mobilePageSize) {
-  const { columns, mobile, placeholderCount } = useGridLayout();
+export function useCatalogLayout(mobilePageSize, layout = 'catalog') {
+  const { columns, mobile, placeholderCount } = useGridLayout(layout);
   const pageSize = mobilePageSize != null && mobile ? mobilePageSize : columns * ROWS_PER_PAGE;
   return { pageSize, placeholderCount };
 }

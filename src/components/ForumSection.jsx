@@ -1,20 +1,36 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGridPlaceholderCount } from '../hooks/useCatalogPageSize';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessagesSquare, Plus, Search } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useOpenLogin } from '../context/LoginDialogContext';
+import { leaveOverlayEntry } from '../hooks/useOverlayBack';
+import { useSearchParams } from 'react-router-dom';
+import { MessagesSquare, Search } from 'lucide-react';
+import { getTypeFilterProps } from '../config/filterIcons';
+import { FORUM_SORT_OPTIONS } from '../config/forumFilters';
+import { PUBLICATION_DATE_OPTIONS, publicationDateStart } from '../config/publicationDates';
 import { FORUM_CATEGORIES, getForumPage } from '../services/forum';
-import ForumCard from './ForumCard';
-import ForumPost, { ForumEditor } from './ForumPost';
+import FilterDropdown from './FilterDropdown';
+import FilterOptionButton from './FilterOptionButton';
+import MobileFilterButton from './MobileFilterButton';
+import MobileFilterSheet from './MobileFilterSheet';
+import ForumCard, { ForumCardSkeleton } from './ForumCard';
+import ForumPost from './ForumPost';
 import { PostSkeleton } from './CardSkeleton';
 import { PlaceholderGroup } from './Placeholder';
 import InfiniteScrollTrigger from './InfiniteScrollTrigger';
 
-const topicGrid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6';
+const topicFeed = 'mx-auto w-full max-w-[700px] divide-y divide-gray-200 dark:divide-white/10';
+const categoryOptions = ['', ...FORUM_CATEGORIES].map(id => ({
+  id, label: id || 'Todas las categorías', mobileLabel: id || 'Todas', ...getTypeFilterProps(id),
+}));
+const filterGroups = [
+  { key: 'category', param: 'categoria', label: 'Categoría', options: categoryOptions },
+  { key: 'date', param: 'fecha', label: 'Fecha de publicación', options: PUBLICATION_DATE_OPTIONS },
+  { key: 'sort', param: 'orden', label: 'Ordenar por', options: FORUM_SORT_OPTIONS },
+];
+const defaultFilters = Object.fromEntries(filterGroups.map(({ key, options }) => [key, options[0].id]));
+const hasFilters = filters => filterGroups.some(({ key }) => filters[key] !== defaultFilters[key]);
 
-export function ForumList({ parentId, search, category, userId, onDelete }) {
-  const placeholderCount = useGridPlaceholderCount(parentId ? 'list' : 'wide');
+export function ForumList({ parentId, search, category, createdAfter, sort, userId, onDelete }) {
+  const placeholderCount = useGridPlaceholderCount('list');
   const Item = parentId ? ForumPost : ForumCard;
   const [items, setItems] = useState([]);
   const [page, setPage] = useState({ offset: 0 });
@@ -22,108 +38,147 @@ export function ForumList({ parentId, search, category, userId, onDelete }) {
   const [busy, setBusy] = useState(true);
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
-  const next = useRef(0);
+  const next = useRef({ offset: 0 });
 
   useEffect(() => {
     const controller = new AbortController();
-    getForumPage({ parentId, search, category, userId, offset, signal: controller.signal })
-      .then(({ posts, hasMore }) => {
+    getForumPage({ ...page, parentId, search, category, createdAfter, sort, userId, signal: controller.signal })
+      .then(({ posts, hasMore, next: nextPage }) => {
         if (controller.signal.aborted) return;
-        next.current = offset + posts.length;
+        next.current = nextPage;
         setItems(previous => {
           const seen = new Set(previous.map(item => item.id));
           return [...previous, ...posts.filter(post => !seen.has(post.id))];
         });
         setMore(hasMore);
       })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setFailed(error.cause?.code === 'PGRST200' ? error.message : 'No se pudieron cargar las publicaciones.');
+        }
+      })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [parentId, search, category, userId, offset, page]);
+  }, [parentId, search, category, createdAfter, sort, userId, page]);
 
   const remove = id => {
     setItems(list => list.filter(item => item.id !== id));
-    next.current = Math.max(0, next.current - 1);
+    if (!next.current.rankedIds) next.current = { offset: Math.max(0, next.current.offset - 1) };
     onDelete?.();
   };
 
   return (
     <div className="space-y-3">
-      <div className={parentId ? 'grid grid-cols-1 gap-3' : topicGrid}>
+      <div className={parentId ? 'grid grid-cols-1 gap-3' : topicFeed}>
         {items.map(post => <Item key={post.id} post={post} onDelete={remove}
           onChange={updated => setItems(list => list.map(item => item.id === post.id ? updated : item))} />)}
         {busy && <PlaceholderGroup label={parentId ? 'Cargando respuestas' : 'Cargando temas'} className="contents">
-          {Array.from({ length: placeholderCount }, (_, index) => <PostSkeleton key={index} reply={Boolean(parentId)} />)}
+          {Array.from({ length: placeholderCount }, (_, index) => parentId
+            ? <PostSkeleton key={index} reply />
+            : <ForumCardSkeleton key={index} />)}
         </PlaceholderGroup>}
       </div>
       {failed && <div role="alert" className="flex flex-wrap items-center justify-center gap-2 p-4 text-sm">
-        No se pudieron cargar las publicaciones.
+        {failed}
         <button type="button" className="font-semibold text-primary-600 dark:text-primary-400" onClick={() => {
           setBusy(true);
           setFailed(false);
-          setPage({ offset });
+          setPage({ ...page });
         }}>Reintentar</button>
       </div>}
       {!busy && !failed && !items.length && (
         <div className="flex flex-col items-center gap-2 rounded-2xl bg-gray-50 px-3 py-10 text-center text-sm text-gray-500 dark:bg-white/5 dark:text-gray-400">
           <MessagesSquare size={30} aria-hidden="true" />
-          {parentId ? 'Sé la primera persona en responder.' : search || category ? 'No hay temas que coincidan con la búsqueda.' : 'Todavía no hay temas. ¡Inicia la conversación!'}
+          {parentId ? 'Sé la primera persona en responder.' : search || category || createdAfter ? 'No hay temas que coincidan con la búsqueda y los filtros.' : 'Todavía no hay temas. ¡Inicia la conversación!'}
         </div>
       )}
       <InfiniteScrollTrigger enabled={more && !busy && !failed} cursor={offset} onLoadMore={() => {
         setBusy(true);
-        setPage({ offset: next.current });
+        setPage(next.current);
       }} />
     </div>
   );
 }
 
-export default function ForumSection() {
-  const { user } = useAuth();
-  const openLogin = useOpenLogin();
-  const navigate = useNavigate();
+export function ForumSearch({ label, value, onChange, maxLength }) {
+  return (
+    <label className="relative w-full min-w-0">
+      <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+      <input type="search" aria-label={label} placeholder={label} value={value}
+        maxLength={maxLength} onChange={event => onChange(event.target.value)}
+        className="search-field h-10 w-full min-w-0 bg-white pl-10 pr-3 text-sm text-gray-800 placeholder-gray-400 dark:bg-[#222529] dark:text-gray-100" />
+    </label>
+  );
+}
+
+export default function ForumSection({ userId }) {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') || '';
   const [search, setSearch] = useState(query);
-  const category = params.get('categoria') || '';
-  const [creating, setCreating] = useState(false);
+  const filters = useMemo(() => Object.fromEntries(filterGroups.map(({ key, param, options }) => {
+    const value = params.get(param);
+    return [key, options.some(option => option.id === value) ? value : defaultFilters[key]];
+  })), [params]);
+  const createdAfter = useMemo(() => publicationDateStart(filters.date), [filters.date]);
+  const [draft, setDraft] = useState(null);
+  const updateFilters = useCallback(nextFilters => {
+    const term = search.trim();
+    setParams(current => {
+      if (term) current.set('q', term);
+      else current.delete('q');
+      for (const { key, param } of filterGroups) {
+        if (nextFilters[key] === defaultFilters[key]) current.delete(param);
+        else current.set(param, nextFilters[key]);
+      }
+      return current;
+    }, { replace: true });
+  }, [search, setParams]);
+
   useEffect(() => {
-    if (search.trim() === query) return;
-    const timer = setTimeout(() => {
-      setParams(current => {
-        if (search.trim()) current.set('q', search.trim());
-        else current.delete('q');
-        return current;
-      }, { replace: true });
-    }, 300);
+    if (draft !== null || search.trim() === query) return;
+    const timer = setTimeout(() => updateFilters(filters), 300);
     return () => clearTimeout(timer);
-  }, [search, query, setParams]);
+  }, [search, query, filters, draft, updateFilters]);
 
   return (
-    <div className="space-y-4 text-gray-900 dark:text-white">
-      <div className="flex flex-wrap gap-2">
-        <label className="relative min-w-0 grow basis-44">
-          <Search size={17} aria-hidden="true" className="absolute left-3 top-3 text-gray-400" />
-          <input type="search" aria-label="Buscar en el foro" placeholder="Buscar en el foro" value={search}
-            maxLength={120} onChange={event => setSearch(event.target.value)}
-            className="search-field h-10 w-full rounded-xl border border-gray-300 bg-white pl-9 pr-3 text-sm dark:border-transparent dark:bg-[#222529]" />
-        </label>
-        <button className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-3 text-sm font-semibold text-white hover:bg-primary-700"
-          type="button" onClick={() => user ? setCreating(true) : openLogin()}><Plus size={17} />Crear tema</button>
+    <div className="flex min-w-0 flex-col gap-4 text-gray-900 dark:text-white md:gap-5">
+      <div className="flex min-w-0 items-center gap-2 md:grid md:grid-cols-3 lg:flex">
+        <div className="flex min-w-0 flex-1 items-center gap-2 md:col-span-3">
+          <ForumSearch label="Buscar en el foro" value={search} onChange={setSearch} maxLength={120} />
+          <MobileFilterButton className="md:hidden" open={draft !== null} active={hasFilters(filters)}
+            onClick={() => setDraft(filters)} />
+        </div>
+        {filterGroups.map(({ key, label, options }) => (
+          <div key={key} className="hidden min-w-0 shrink-0 md:block lg:w-56">
+            <FilterDropdown label={label} value={filters[key]} options={options} icon={options[0].icon}
+              onChange={value => updateFilters({ ...filters, [key]: value })} />
+          </div>
+        ))}
       </div>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categorías del foro">
-        {['', ...FORUM_CATEGORIES].map(name => <button key={name} type="button" aria-pressed={category === name}
-          onClick={() => setParams(current => {
-            if (name) current.set('categoria', name);
-            else current.delete('categoria');
-            return current;
-          }, { replace: true })}
-          className="min-h-9 rounded-full bg-gray-100 px-3 text-xs font-semibold text-gray-700 aria-pressed:bg-primary-600 aria-pressed:text-white dark:bg-white/10 dark:text-gray-200 dark:aria-pressed:bg-primary-600">
-          {name || 'Todos'}
-        </button>)}
-      </div>
-      <ForumList key={JSON.stringify([user?.id, query, category])} userId={user?.id} category={category} search={query} />
-      {creating && user && <ForumEditor onClose={() => setCreating(false)} onSaved={post => navigate('/foro/' + post.id)} />}
+
+      {draft !== null && <MobileFilterSheet onClose={() => setDraft(null)} onApply={() => {
+        setDraft(null);
+        leaveOverlayEntry(() => updateFilters(draft));
+      }}>
+        {filterGroups.map(({ key, label, options }) => (
+          <fieldset key={key} className="min-w-0">
+            <legend className="mb-2 text-sm font-semibold">{label}</legend>
+            <div className="grid grid-cols-2 gap-2 max-[420px]:[&>button]:gap-1 max-[420px]:[&>button]:px-2">
+              {options.map(option => (
+                <FilterOptionButton key={option.id} icon={option.icon} variant="row"
+                  selected={draft[key] === option.id} onClick={() => setDraft(previous => ({ ...previous, [key]: option.id }))}>
+                  {option.mobileLabel || option.label}
+                </FilterOptionButton>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        {hasFilters(draft) && <button type="button" onClick={() => setDraft(defaultFilters)}
+          className="text-sm font-semibold text-primary-600 dark:text-primary-400">Restablecer filtros</button>}
+      </MobileFilterSheet>}
+
+      <ForumList key={JSON.stringify([userId, query, filters, createdAfter])} userId={userId}
+        category={filters.category} createdAfter={createdAfter} sort={filters.sort} search={query} />
     </div>
   );
 }

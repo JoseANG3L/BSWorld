@@ -4,7 +4,7 @@ import { ArrowLeft, Send } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useOpenLogin } from '../context/LoginDialogContext';
 import { useToast } from '../hooks/useToast';
-import { getForumTopic, saveForumPost } from '../services/forum';
+import { getForumTopic, registerForumTopicView, saveForumPost } from '../services/forum';
 import ForumPost from '../components/ForumPost';
 import { ForumList } from '../components/ForumSection';
 import { PostSkeleton } from '../components/CardSkeleton';
@@ -26,7 +26,13 @@ function Thread({ id, userId }) {
   useEffect(() => {
     const controller = new AbortController();
     getForumTopic(id, userId, controller.signal).then(result => {
-      if (!controller.signal.aborted) setTopic(result);
+      if (controller.signal.aborted) return;
+      setTopic(result);
+      registerForumTopicView(result).then(total => {
+        if (!controller.signal.aborted && total != null) {
+          setTopic(current => ({ ...current, vistas: Math.max(current.vistas, total) }));
+        }
+      }).catch(error => console.error('No se pudo registrar la vista del tema:', error));
     }).catch(() => {
       if (!controller.signal.aborted) setLoadingError(true);
     });
@@ -64,7 +70,8 @@ function Thread({ id, userId }) {
       ) : topic === undefined ? <PlaceholderGroup label="Cargando tema"><PostSkeleton /></PlaceholderGroup>
         : !topic ? <p>Este tema ya no está disponible.</p> : (
           <>
-            <ForumPost post={topic} detail onChange={setTopic} onDelete={() => navigate(back, { replace: true })}
+            <ForumPost post={topic} detail onChange={changed => setTopic(current => ({ ...changed, vistas: current.vistas }))}
+              onDelete={() => navigate(back, { replace: true })}
               onReply={() => userId ? composer.current?.focus() : openLogin()} />
             <section aria-label="Respuestas del tema" className="space-y-3">
               <h2 className="font-bold">Respuestas ({topic.replies_count})</h2>

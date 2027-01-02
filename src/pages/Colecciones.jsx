@@ -8,7 +8,7 @@ import { useCatalogLayout } from '../hooks/useCatalogPageSize';
 import { useCollectionPages } from '../hooks/useCollectionPages';
 import { getCollectionsPage, collectionRevision, subscribeCollectionRevision } from '../services/collections';
 import { collectionDateStart, DEFAULT_COLLECTION_FILTERS, hasCollectionFilters } from '../config/collectionFilters';
-import PageHeader from '../components/PageHeader';
+import { PageHeaderWithCreate } from '../components/PageHeader';
 import ContentTabs from '../components/ContentTabs';
 import CollectionFilters from '../components/CollectionFilters';
 import CollectionCard, { CollectionCardSkeleton } from '../components/CollectionCard';
@@ -47,12 +47,8 @@ export default function Colecciones() {
 
   return (
     <div className="mx-auto flex min-h-[65vh] w-full flex-col gap-4 p-3 md:gap-5 md:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title="Colecciones" icon={LibraryBig} gradientClass="from-purple-500 to-primary-700" />
-        <button type="button" onClick={create} aria-label="Crear colección" title="Crear colección" className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary-600 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 md:w-auto md:px-4">
-          <Plus size={18} aria-hidden="true" /> <span className="hidden md:inline">Crear colección</span>
-        </button>
-      </div>
+      <PageHeaderWithCreate title="Colecciones" icon={LibraryBig} gradientClass="from-purple-500 to-primary-700"
+        createLabel="Crear colección" onCreate={create} />
 
       <ContentTabs tabs={collectionTabs} active={scope} onChange={changeScope} label="Colecciones" idPrefix="collections-tab" panelId="collections-panel" />
 

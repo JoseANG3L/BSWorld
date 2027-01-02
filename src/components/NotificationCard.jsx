@@ -33,17 +33,14 @@ const NotificationCard = ({
     <article
       style={style}
       className={clsx(
-        'group relative flex items-start transition-colors duration-200',
+        'group relative flex items-start rounded-xl transition-colors duration-200',
+        !compact && isUnread && 'border border-gray-300 dark:border-0 dark:bg-dark-surface',
         compact
           ? 'gap-1.5 px-2.5 py-2.5 sm:gap-2 sm:px-3.5 sm:py-3'
           : 'gap-1.5 p-3 sm:gap-2 sm:p-3.5',
         className
       )}
     >
-      {isUnread && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-gradient-to-b from-primary-400 to-primary-600" />
-      )}
-
       {/* CONTENIDO ABRIBLE */}
       <button
         type="button"
@@ -90,8 +87,8 @@ const NotificationCard = ({
         </div>
 
         {/* TEXTO */}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1">
+        <div className={clsx('min-w-0 flex-1 dark:text-gray-400', isUnread ? 'text-gray-500' : 'text-gray-600')}>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span
               className={clsx(
                 'inline-flex items-center rounded px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide sm:px-1.5',
@@ -100,25 +97,30 @@ const NotificationCard = ({
             >
               {view.label}
             </span>
-            <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 sm:text-[10px]">
+            <span className="text-[11px] font-medium sm:text-[10px]">
               {getTimeAgo(notification.creado)}
             </span>
-            {isUnread && <span className="sr-only">Sin leer</span>}
+            {isUnread ? (
+              <span className="sr-only">Sin leer</span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                <MailOpen size={13} aria-hidden="true" />
+                Leída
+              </span>
+            )}
           </div>
 
           <p
             className={clsx(
               'mt-0.5 line-clamp-2 text-sm leading-snug sm:mt-1 sm:text-xs',
-              notification.leida
-                ? 'text-gray-600 dark:text-gray-400'
-                : 'font-semibold text-gray-900 dark:text-white'
+              isUnread && 'font-semibold text-gray-900 dark:text-white'
             )}
           >
             {view.title}
           </p>
 
           {view.quote && (
-            <p className="mt-1 line-clamp-2 text-xs italic text-gray-500 dark:text-gray-400 sm:line-clamp-1 sm:text-[10px]">
+            <p className="mt-1 line-clamp-2 text-xs italic sm:line-clamp-1 sm:text-[10px]">
               “{view.quote}”
             </p>
           )}
@@ -141,13 +143,13 @@ const NotificationCard = ({
                   <Icon size={10} />
                 </span>
               )}
-              <span className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 sm:text-[10px]">
+              <span className="truncate text-xs font-medium sm:text-[10px]">
                 {notification.modtitle}
               </span>
             </div>
           ) : (
             view.body && (
-              <p className="mt-1 line-clamp-1 text-xs text-gray-500 dark:text-gray-500">
+              <p className="mt-1 line-clamp-1 text-xs">
                 {view.body}
               </p>
             )

@@ -1,5 +1,6 @@
 import React from 'react';
 import { clsx } from 'clsx';
+import { Plus } from 'lucide-react';
 
 const PageHeader = ({
   title,
@@ -30,5 +31,18 @@ const PageHeader = ({
     {trailing}
   </h1>
 );
+
+export function PageHeaderWithCreate({ createLabel, onCreate, ...headerProps }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <PageHeader {...headerProps} />
+      <button type="button" onClick={onCreate} aria-label={createLabel} title={createLabel}
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary-600 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 md:w-auto md:px-4">
+        <Plus size={18} aria-hidden="true" />
+        <span className="hidden md:inline">{createLabel}</span>
+      </button>
+    </div>
+  );
+}
 
 export default PageHeader;

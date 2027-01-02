@@ -191,7 +191,7 @@ export default function Servidores() {
 
       <dl className="grid grid-cols-3 gap-2 md:gap-3" aria-busy={initialLoading}>
         {stats.map(({ label, value, icon: Icon, color, bg }) => (
-          <div key={label} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-gray-300 bg-gray-50 p-2.5 dark:border-transparent dark:bg-[#1e1e1e] sm:flex-row sm:items-center sm:gap-3 sm:p-3">
+          <div key={label} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-gray-300 bg-transparent p-2.5 dark:border-transparent dark:bg-[#1e1e1e] sm:flex-row sm:items-center sm:gap-3 sm:p-3">
             <span className={clsx('grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-10 sm:w-10', color, bg)}>{createElement(Icon, { size: 18, 'aria-hidden': true })}</span>
             <div className="min-w-0">
               <dt className="text-[10px] font-medium leading-tight text-gray-500 dark:text-gray-400 sm:text-xs">{label}</dt>
@@ -235,10 +235,8 @@ export default function Servidores() {
         </div>
       ) : filtered.length ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400" aria-live="polite">
-            <span>Mostrando {numberFormat.format(visible.length)} de {numberFormat.format(filtered.length)} servidores</span>
-            {snapshot && <span className="sm:hidden">{stale ? 'Últimos datos' : 'Actualizado'} {timeFormat.format(snapshot.updatedAt)}</span>}
-          </div>
+          <span className="sr-only" aria-live="polite">{numberFormat.format(visible.length)} de {numberFormat.format(filtered.length)} servidores</span>
+          {snapshot && <span className="text-right text-xs text-gray-500 dark:text-gray-400 sm:hidden">{stale ? 'Últimos datos' : 'Actualizado'} {timeFormat.format(snapshot.updatedAt)}</span>}
           <div className={serverGrid}>{visible.map(server => <ServerCard key={server.id} server={server} />)}</div>
           <InfiniteScrollTrigger enabled={hasMore && !draftFilters}
             onLoadMore={() => setVisiblePages(pages => pages + 1)}

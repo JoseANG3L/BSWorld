@@ -1,10 +1,9 @@
 import { supabase } from './supabaseClient';
+import { readForumRows, selectForumTopics } from './forumPages';
+import { createForumViewRecorder } from './forumViews';
 
 export const FORUM_CATEGORIES = ['General', 'Ayuda', 'Discusión', 'Anuncios', 'Proyectos', 'Off-topic'];
-
-const FIELDS = 'id,user_id,parent_id,title,content,category,image_url,created_at,updated_at,users(username,avatar),reply_totals:forum_posts(count),like_totals:forum_likes(count)';
-const TOPICS_PER_PAGE = 24;
-const REPLIES_PER_PAGE = 15;
+export const registerForumTopicView = createForumViewRecorder(supabase);
 
 async function withCounts(posts, userId, signal) {
   const liked = new Set();
@@ -14,38 +13,24 @@ async function withCounts(posts, userId, signal) {
     if (error) throw error;
     for (const row of data) liked.add(row.post_id);
   }
-  return posts.map(({ reply_totals, like_totals, ...post }) => ({
+  return posts.map(({ reply_totals, like_totals, forum_topic_views, ...post }) => ({
     ...post,
+    vistas: forum_topic_views === undefined ? null : Number(forum_topic_views?.vistas ?? 0),
     replies_count: reply_totals[0]?.count ?? 0,
     likes_count: like_totals[0]?.count ?? 0,
     liked: liked.has(post.id),
   }));
 }
 
-export async function getForumPage({ parentId, search, category, userId, offset, signal }) {
-  const pageSize = parentId ? REPLIES_PER_PAGE : TOPICS_PER_PAGE;
-  let query = supabase.from('forum_posts').select(FIELDS);
-  if (parentId) {
-    query = query.eq('parent_id', parentId);
-  } else {
-    query = query.is('parent_id', null);
-    if (category) query = query.eq('category', category);
-    if (search) {
-      const pattern = JSON.stringify('%' + search.replace(/[\\_%*]/g, '\\$&') + '%');
-      query = query.or(`title.ilike.${pattern},content.ilike.${pattern}`);
-    }
-  }
-  const ascending = Boolean(parentId);
-  const { data, error } = await query.order('created_at', { ascending }).order('id', { ascending })
-    .range(offset, offset + pageSize).abortSignal(signal);
-  if (error) throw error;
-  const posts = await withCounts(data.slice(0, pageSize), userId, signal);
-  return { posts, hasMore: data.length > pageSize };
+export async function getForumPage(filters) {
+  const { rows, hasMore, next } = await readForumRows(supabase, filters);
+  const posts = await withCounts(rows, filters.userId, filters.signal);
+  return { posts, hasMore, next };
 }
 
 export async function getForumTopic(id, userId, signal) {
-  const { data, error } = await supabase.from('forum_posts').select(FIELDS).eq('id', id)
-    .abortSignal(signal).maybeSingle();
+  const { data, error } = await selectForumTopics(fields => supabase.from('forum_posts').select(fields)
+    .eq('id', id).abortSignal(signal).maybeSingle());
   if (error) throw error;
   if (!data) return null;
   const [post] = await withCounts([data], userId, signal);

@@ -31,7 +31,7 @@ function receipt(result, testing) {
 function PointsCheckout() {
   const [params, setParams] = useSearchParams();
   const [catalog, setCatalog] = useState(null);
-  const [selection, setSelection] = useState(100);
+  const [selection, setSelection] = useState(null);
   const [balance, setBalance] = useState(null);
   const [history, setHistory] = useState(null);
   const [historyError, setHistoryError] = useState(false);
@@ -43,7 +43,8 @@ function PointsCheckout() {
   const returning = params.get('paypal') === 'volver';
   const orderId = returning ? params.get('token') : null;
   const testing = catalog?.mode !== 'live';
-  const selected = catalog?.packages.find(pack => pack.points === selection);
+  const selected = catalog?.packages.find(pack => pack.points === selection) ?? catalog?.packages[0];
+  const packageGrid = testing ? 'grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7' : 'grid gap-3 sm:grid-cols-3';
   const canBuy = catalog?.ready && selected && history && !historyError && !busy && !returning;
   const confirmedOrder = history?.orders.find(order => order.order_id === confirmation?.orderId);
   const message = confirmation && receipt(confirmedOrder?.refunded_cents
@@ -96,7 +97,7 @@ function PointsCheckout() {
     try {
       const result = await requestCheckout(existingId
         ? { action: 'confirm', orderId: existingId }
-        : { action: 'create', points: selection, mode: catalog.mode, cents: selected.cents });
+        : { action: 'create', points: selected.points, mode: catalog.mode, cents: selected.cents });
       if (!existingId) {
         const expected = testing ? 'https://www.sandbox.paypal.com' : 'https://www.paypal.com';
         if (new URL(result.url).origin !== expected) throw new Error('El enlace de pago no es válido.');
@@ -138,27 +139,43 @@ function PointsCheckout() {
       {returning && error && <button className="self-start text-sm font-semibold text-primary-600 dark:text-primary-400"
         onClick={() => { setError(''); setParams({}, { replace: true }); }}>Consultar el historial</button>}
       {returning && !error && catalog?.ready && <p role="status" className="text-sm">Verificando tu pago con PayPal…</p>}
-      {!catalog ? <PlaceholderGroup label="Cargando paquetes" className="grid gap-3 sm:grid-cols-3">
-        {trialPacks.map(pack => <Placeholder key={pack.points} className="h-32 w-full rounded-xl" />)}
+      {!catalog ? <PlaceholderGroup label="Cargando paquetes" className={packageGrid}>
+        {trialPacks.map(pack => <Placeholder key={pack.points} className="h-20 w-full rounded-2xl sm:h-28" />)}
       </PlaceholderGroup> : (
         <section className="space-y-4">
           <fieldset disabled={busy || returning}>
             <legend className="mb-3 text-base font-bold">Elige un paquete</legend>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {catalog.packages.map(pack => <label key={pack.points} className="relative cursor-pointer">
+            <div className={packageGrid}>
+              {catalog.packages.map(pack => <label key={pack.points} className="relative min-w-0 cursor-pointer">
                 <input type="radio" name="points" className="peer sr-only" value={pack.points}
-                  checked={selection === pack.points} onChange={() => setSelection(pack.points)} />
-                <span className={card + ' flex items-center justify-between gap-3 transition-colors peer-checked:border-primary-500 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 dark:peer-checked:border-primary-500 sm:flex-col sm:items-start'}>
-                  <span className="flex items-center gap-2 font-bold"><Coins size={21} className="text-amber-500" />{number.format(pack.points)} puntos</span>
-                  <span className="whitespace-nowrap text-sm tabular-nums text-gray-600 dark:text-gray-300">{money.format(pack.cents / 100)}</span>
+                  checked={selected?.points === pack.points} onChange={() => setSelection(pack.points)} />
+                <span className={card + ' flex h-full min-h-20 flex-wrap items-center justify-between gap-2 !p-3 transition-colors peer-checked:border-primary-500 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 dark:peer-checked:border-primary-500 sm:min-h-28 sm:flex-col sm:items-start'}>
+                  <span className="flex flex-col items-start gap-1.5">
+                    <span className="flex items-center gap-1.5 text-sm font-bold tabular-nums 2xl:text-base">
+                      <Coins size={18} aria-hidden="true" className="shrink-0 text-amber-500" />{number.format(pack.points)} puntos
+                    </span>
+                    {testing && pack.bonusPercent != null && (
+                      <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${pack.bonusPercent
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                        : 'bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-300'}`}>
+                        Bono del {pack.bonusPercent} %
+                      </span>
+                    )}
+                  </span>
+                  <span className="whitespace-nowrap text-sm font-semibold tabular-nums">{money.format(pack.cents / 100)}</span>
                 </span>
-                <CheckCircle2 size={18} aria-hidden="true" className="absolute right-3 top-4 hidden text-primary-600 peer-checked:sm:block dark:text-primary-400" />
+                <CheckCircle2 size={18} aria-hidden="true" className="absolute bottom-3.5 right-3 hidden text-primary-600 peer-checked:sm:block dark:text-primary-400" />
               </label>)}
             </div>
           </fieldset>
           <div className={card + ' space-y-3'}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-2 font-bold"><CreditCard size={19} />Total</span>
+              <div>
+                <span className="flex items-center gap-2 font-bold"><CreditCard size={19} aria-hidden="true" />Total</span>
+                {selected && <p className="mt-1 text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
+                  {number.format(selected.points)} puntos{selected.bonusPoints > 0 && ` (incluye ${number.format(selected.bonusPoints)} de bonificación)`}
+                </p>}
+              </div>
               <strong className="text-xl">{selected && money.format(selected.cents / 100)}</strong>
             </div>
             <p className="flex items-start gap-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">

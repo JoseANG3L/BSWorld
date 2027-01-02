@@ -1,5 +1,6 @@
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import { useVisitState } from '../hooks/useVisitState';
+import { getRelativeTime } from '../utils/relativeTime';
 import { catalogStamp, isCatalogCurrent } from '../services/catalog';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { SendHorizontal, Trash2, Edit3, LogIn, X, Reply, Check, Heart, ChevronDown, ChevronRight, ChevronUp, Link as LinkIcon, User as UserIcon } from 'lucide-react';
@@ -37,22 +38,6 @@ const SendCommentButton = ({ label, disabled, loading = false }) => (
 const openDialog = (dialog) => {
   if (dialog && !dialog.open) dialog.showModal();
 };
-
-const getRelativeTime = (dateString) => {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now - date;
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return 'ahora mismo';
-  if (diffMins < 60) return `hace ${diffMins} min`;
-  if (diffHours < 24) return `hace ${diffHours} h`;
-  if (diffDays < 7) return `hace ${diffDays} d`;
-  return date.toLocaleDateString('es-ES', { month: 'short', day: 'numeric' });
-};
-
 
 const CommentText = ({ text }) => (
   <p className="break-words whitespace-pre-wrap text-sm leading-relaxed text-gray-700 dark:text-gray-300">

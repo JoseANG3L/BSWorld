@@ -5,7 +5,7 @@ import { useToast } from '../hooks/useToast';
 import { Placeholder, PlaceholderGroup } from './Placeholder';
 import ServerLikeButton from './ServerLikeButton';
 
-const cardClass = 'flex h-[192px] min-w-0 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-colors dark:border-white/5 dark:bg-[#1e1e1e]';
+const cardClass = 'flex h-[192px] min-w-0 flex-col gap-2 rounded-xl border border-gray-300 bg-transparent p-3 shadow-sm transition-colors dark:border-white/5 dark:bg-[#1e1e1e]';
 
 const statuses = {
   active: { label: 'Con jugadores', color: 'text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500', bar: 'bg-emerald-500' },
@@ -82,7 +82,7 @@ export default function ServerCard({ server }) {
     );
   }
   return (
-    <article data-scroll-anchor={anchor} data-scroll-stable="" className={clsx(cardClass, 'border-primary-300 dark:border-transparent')}>
+    <article data-scroll-anchor={anchor} data-scroll-stable="" className={cardClass}>
       <div className="flex h-[52px] shrink-0 min-w-0 items-center gap-2.5">
         <div aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-300">
           <Server size={21} strokeWidth={2} />

@@ -4,6 +4,15 @@ import handlePayment from '../netlify/functions/paypal-points.mjs';
 import { beginCheckout, moneyInCents, paymentConfig, processWebhook, settleOrder } from '../netlify/lib/paypal.mjs';
 
 const config = paymentConfig({ PAYPAL_MERCHANT_ID: 'MERCHANT123', PAYPAL_WEBHOOK_ID: 'WH123' });
+const sandboxPacks = [
+  { cents: 2000, points: 200, bonusPercent: 0, bonusPoints: 0 },
+  { cents: 5000, points: 550, bonusPercent: 10, bonusPoints: 50 },
+  { cents: 10000, points: 1200, bonusPercent: 20, bonusPoints: 200 },
+  { cents: 15000, points: 1950, bonusPercent: 30, bonusPoints: 450 },
+  { cents: 20000, points: 2800, bonusPercent: 40, bonusPoints: 800 },
+  { cents: 50000, points: 8000, bonusPercent: 60, bonusPoints: 3000 },
+  { cents: 100000, points: 18000, bonusPercent: 80, bonusPoints: 8000 },
+];
 
 test('la función expone solo el catálogo y exige una sesión para crear pedidos', async t => {
   const env = {
@@ -21,16 +30,17 @@ test('la función expone solo el catálogo y exige una sesión para crear pedido
   }
   const endpoint = 'https://example.org/.netlify/functions/paypal-points';
   const catalog = await handlePayment(new Request(endpoint));
-  assert.deepEqual(await catalog.json(), { packages: config.packages, ready: true, mode: 'sandbox' });
+  assert.deepEqual(await catalog.json(), { packages: sandboxPacks, ready: true, mode: 'sandbox' });
   const result = await handlePayment(new Request(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'create', points: 100, mode: 'sandbox', cents: 2000 }),
+    body: JSON.stringify({ action: 'create', points: 200, mode: 'sandbox', cents: 2000 }),
   }));
   assert.equal(result.status, 401);
 });
 const amount = { currency_code: 'MXN', value: '20.00' };
 const orderId = 'ORDERBSWORLD12345';
 const captureId = 'CAPTUREBSWORLD123';
+// Pedido anterior al cambio de catálogo. Conserva sus 100 puntos por 20 MXN.
 const record = {
   id: '12f39f87-f228-451a-8661-a4decd0934b0', order_id: orderId, environment: 'sandbox',
   amount_cents: 2000, points: 100, user_id: 'buyer',
@@ -75,26 +85,49 @@ test('Sandbox por defecto y precios reales independientes y obligatorios', () =>
   assert.equal(config.ready, false);
   assert.throws(() => paymentConfig({ PAYPAL_MODE: 'live' }));
   const live = paymentConfig({ PAYPAL_MODE: 'live', CONTEXT: 'production', URL: 'https://example.org', PAYPAL_LIVE_PRICES_MXN_CENTS: '3000,14000,27000' });
-  assert.equal(live.packages[0].cents, 3000);
+  assert.deepEqual(live.packages, [
+    { points: 100, cents: 3000 }, { points: 500, cents: 14000 }, { points: 1000, cents: 27000 },
+  ]);
   assert.equal(moneyInCents(amount), 2000);
   assert.throws(() => moneyInCents({ currency_code: 'USD', value: '20.00' }));
   assert.throws(() => moneyInCents({ currency_code: 'MXN', value: '19.999' }));
 });
 
-test('los puntos y el precio de la orden se obtienen del catálogo del servidor', async () => {
-  const db = database();
-  const paypal = async (url, body, key) => {
-    assert.equal(url, '/v2/checkout/orders');
-    assert.deepEqual(body.purchase_units[0].amount, amount);
-    assert.equal(body.purchase_units[0].custom_id, key);
-    return { id: 'NEWORDER001', links: [{ rel: 'payer-action', href: config.checkout + '/checkoutnow?token=NEWORDER001' }] };
-  };
-  await assert.rejects(beginCheckout(db, config, paypal, 'buyer', 999), { status: 400 });
-  const result = await beginCheckout(db, config, paypal, 'buyer', 100);
-  assert.ok(result.url.startsWith(config.checkout + '/'));
-  assert.equal(db.purchases.at(-1).amount_cents, 2000);
-  assert.equal(db.purchases.at(-1).user_id, 'buyer');
-  assert.equal(db.settlements.length, 0);
+test('Sandbox rechaza paquetes antiguos y cantidades ajenas al catálogo', async () => {
+  for (const points of [100, 500, 1000, 999]) {
+    await assert.rejects(beginCheckout(database(), config, () => assert.fail(), 'buyer', points), { status: 400 });
+  }
+});
+
+test('cada pedido Sandbox incluye la bonificación una sola vez y cobra su precio en MXN', async () => {
+  for (const { cents, points } of sandboxPacks) {
+    const db = database();
+    const expected = { currency_code: 'MXN', value: (cents / 100).toFixed(2) };
+    const paypal = async (url, body, key) => {
+      assert.equal(url, '/v2/checkout/orders');
+      assert.deepEqual(body.purchase_units[0].amount, expected);
+      assert.equal(body.purchase_units[0].description, points + ' puntos de BSWorld');
+      assert.equal(body.purchase_units[0].custom_id, key);
+      return { id: 'NEWORDER001', links: [{ rel: 'payer-action', href: config.checkout + '/checkoutnow?token=NEWORDER001' }] };
+    };
+    const result = await beginCheckout(db, config, paypal, 'buyer', points);
+    const saved = db.purchases.at(-1);
+    assert.ok(result.url.startsWith(config.checkout + '/'));
+    assert.equal(saved.amount_cents, cents);
+    assert.equal(saved.points, points);
+    assert.equal(saved.user_id, 'buyer');
+    assert.equal(db.settlements.length, 0);
+
+    const paid = order();
+    paid.id = saved.order_id;
+    const unit = paid.purchase_units[0];
+    unit.custom_id = saved.id;
+    unit.amount = expected;
+    unit.payments.captures[0].amount = expected;
+    assert.deepEqual(await settleOrder(db, config, async () => paid, saved.order_id, 'buyer'), { status: 'paid', points });
+    assert.equal(db.settlements.length, 1);
+    assert.equal(db.settlements[0].p_amount_cents, cents);
+  }
 });
 
 test('el pedido de otro usuario y los importes o destinatarios alterados no acreditan saldo', async () => {
@@ -129,7 +162,7 @@ test('captura aprobada con clave estable, verificación y confirmaciones repetid
     if (body) return {};
     return requests.length === 1 ? { ...order(), status: 'APPROVED' } : order();
   };
-  assert.equal((await settleOrder(db, config, paypal, orderId, 'buyer')).status, 'paid');
+  assert.deepEqual(await settleOrder(db, config, paypal, orderId, 'buyer'), { status: 'paid', points: 100 });
   assert.equal(requests[1].key, record.id + '-c');
   assert.equal(db.settlements[0].p_capture_id, captureId);
   db.purchases[0].paid_at = '2026-01-01';

@@ -1,17 +1,10 @@
 import { useId, useRef, useState } from 'react';
-import { GripVertical, Image as ImageIcon, ImagePlus, Link2, PlayCircle, Trash2 } from 'lucide-react';
-import { MotionConfig, Reorder, useDragControls } from 'motion/react';
+import { Image as ImageIcon, ImagePlus, Link2, PlayCircle, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
+import ReorderableList from './ReorderableList';
 import PlaceholderImage from './PlaceholderImage';
 import { CONTENT_IMAGE_ACCEPT, isContentImageLink } from '../services/contentImages';
 import { fallbackToOriginalImage, thumbnailImageSrc, thumbUrl } from '../utils/image';
-
-function moveToPosition(items, from, to) {
-  const reordered = [...items];
-  const [item] = reordered.splice(from, 1);
-  reordered.splice(to, 0, item);
-  return reordered;
-}
 
 const getYoutubeId = (url) => {
   if (!url) return null;
@@ -86,7 +79,7 @@ function ImageUploadHelp({ errors }) {
 }
 
 export const GallerySummary = ({ urls, cover = false }) => (
-  <ul className={clsx('grid min-w-0 gap-3', !cover && 'lg:grid-cols-2')}>
+  <ul className="grid min-w-0 grid-cols-1 gap-3">
     {urls.map((url, index) => {
       const type = detectMediaType(url);
       const youtubeId = type === 'youtube' ? getYoutubeId(url) : null;
@@ -204,49 +197,6 @@ export const CoverImageInput = ({
   );
 };
 
-function GalleryReorderItem({ itemKey, position, count, instructionsId, onMove, children }) {
-  const controls = useDragControls();
-  const [dragging, setDragging] = useState(false);
-  const canMove = count > 1;
-
-  const handleKey = (event) => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    event.preventDefault();
-    const target = position + (event.key === 'ArrowUp' ? -1 : 1);
-    if (target >= 1 && target <= count) onMove(position - 1, target - 1);
-  };
-
-  return (
-    <Reorder.Item
-      value={itemKey}
-      aria-label={`Elemento ${position} de la galería`}
-      dragListener={false}
-      dragControls={controls}
-      onDragStart={() => setDragging(true)}
-      onDragEnd={() => setDragging(false)}
-      className={clsx(
-        'relative flex min-w-0 items-center gap-2 py-2.5',
-        dragging && 'rounded-lg bg-white shadow-lg ring-1 ring-primary-300 dark:bg-[#222529] dark:ring-primary-500/50',
-      )}
-    >
-      {canMove && (
-        <button
-          type="button"
-          aria-label={`Mover elemento ${position} de ${count}`}
-          aria-describedby={instructionsId}
-          title="Arrastra para cambiar de posición"
-          onPointerDown={event => controls.start(event)}
-          onKeyDown={handleKey}
-          className="flex h-11 w-9 shrink-0 touch-none cursor-grab select-none items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 active:cursor-grabbing dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white"
-        >
-          <GripVertical size={20} aria-hidden="true" />
-        </button>
-      )}
-      {children}
-    </Reorder.Item>
-  );
-}
-
 export const SecondaryGalleryInput = ({
   gallery = [],
   onChange,
@@ -256,8 +206,6 @@ export const SecondaryGalleryInput = ({
   // Las claves siguen a cada elemento aunque su URL cambie, esté vacía o se repita.
   const [itemKeys, setItemKeys] = useState([]);
   const [fileErrors, setFileErrors] = useState([]);
-  const [announcement, setAnnouncement] = useState('');
-  const instructionsId = useId();
   const nextKey = itemKeys.reduce((next, key) => Math.max(next, key + 1), 0);
   const keys = gallery.map((_, index) => itemKeys[index] ?? nextKey + index);
 
@@ -284,11 +232,6 @@ export const SecondaryGalleryInput = ({
     const urlsByKey = new Map(keys.map((key, index) => [key, gallery[index]]));
     setItemKeys(nextKeys);
     onChange(nextKeys.map(key => urlsByKey.get(key)));
-  };
-
-  const moveItem = (from, to) => {
-    reorderItems(moveToPosition(keys, from, to));
-    setAnnouncement(`Elemento movido a la posición ${to + 1} de ${gallery.length}.`);
   };
 
   const pickImages = (files, index) => {
@@ -318,68 +261,59 @@ export const SecondaryGalleryInput = ({
       </div>
       <ImageUploadHelp errors={fileErrors} />
 
-      {gallery.length > 1 && (
-        <p id={instructionsId} className="text-xs text-gray-500 dark:text-gray-400">
-          Arrastra el icono para ordenar.<span className="sr-only"> Con el teclado, usa las flechas arriba y abajo.</span>
-        </p>
-      )}
-      <p role="status" className="sr-only">{announcement}</p>
-      <MotionConfig reducedMotion="user">
-        <Reorder.Group axis="y" values={keys} onReorder={reorderItems} aria-label="Elementos de la galería"
-          className="divide-y divide-gray-300 dark:divide-gray-700">
-          {gallery.map((url, index) => {
-            const mediaType = detectMediaType(url);
-            const selectedFile = imageDraft.files.get(url)?.file;
-            const invalid = Boolean(url.trim() && !selectedFile && !isContentImageLink(url));
-            const position = index + 1;
+      <ReorderableList values={keys} onReorder={reorderItems} label="Elementos de la galería">
+        {(_, index) => {
+          const url = gallery[index];
+          const mediaType = detectMediaType(url);
+          const selectedFile = imageDraft.files.get(url)?.file;
+          const invalid = Boolean(url.trim() && !selectedFile && !isContentImageLink(url));
+          const position = index + 1;
 
-            return (
-              <GalleryReorderItem key={keys[index]} itemKey={keys[index]} position={position} count={gallery.length}
-                instructionsId={instructionsId} onMove={moveItem}>
-                <div className="relative flex aspect-video w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800 sm:w-32">
-                  {mediaType === 'empty' && <span className="text-xs text-gray-400">URL vacía</span>}
-                  {mediaType === 'image' && (
-                    <PlaceholderImage key={url} src={thumbnailImageSrc(url)} alt={`Galería ${position}`} loading="lazy"
-                      className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.opacity = '0'; }} />
-                  )}
-                  {(mediaType === 'youtube' || mediaType === 'video') && (
-                    <span className={clsx("flex h-full w-full items-center justify-center text-xs font-bold", mediaType === 'youtube'
-                      ? "bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400"
-                      : "bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400")}>
-                      {mediaType === 'youtube' ? 'YouTube' : 'Video'}
-                    </span>
-                  )}
-                </div>
+          return (
+            <>
+              <div className="relative flex aspect-video w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800 sm:w-32">
+                {mediaType === 'empty' && <span className="text-xs text-gray-400">URL vacía</span>}
+                {mediaType === 'image' && (
+                  <PlaceholderImage key={url} src={thumbnailImageSrc(url)} alt={`Galería ${position}`} loading="lazy"
+                    className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.opacity = '0'; }} />
+                )}
+                {(mediaType === 'youtube' || mediaType === 'video') && (
+                  <span className={clsx("flex h-full w-full items-center justify-center text-xs font-bold", mediaType === 'youtube'
+                    ? "bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400"
+                    : "bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400")}>
+                    {mediaType === 'youtube' ? 'YouTube' : 'Video'}
+                  </span>
+                )}
+              </div>
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  {selectedFile && (
-                    <p className="truncate text-xs font-medium text-gray-600 dark:text-gray-300" title={selectedFile.name}>
-                      {selectedFile.name}
-                    </p>
-                  )}
-                  <input
-                    type="url"
-                    value={selectedFile ? '' : url}
-                    aria-label={`URL del elemento ${position} de la galería`}
-                    aria-invalid={invalid}
-                    onChange={event => { setFileErrors([]); handleImageChange(index, event.target.value); }}
-                    placeholder={selectedFile ? 'O reemplaza con un enlace' : placeholder}
-                    className="w-full min-w-0 bg-white px-3 py-2 text-xs dark:bg-[#222529] dark:text-white"
-                  />
-                  <div className="flex items-center justify-end gap-1">
-                    <ImageFilePicker label={`Cambiar archivo del elemento ${position}`} onPick={files => pickImages(files, index)} iconOnly />
-                    <button type="button" onClick={() => handleRemoveImage(index)}
-                      aria-label={`Eliminar elemento ${position} de la galería`}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-900/20">
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                {selectedFile && (
+                  <p className="truncate text-xs font-medium text-gray-600 dark:text-gray-300" title={selectedFile.name}>
+                    {selectedFile.name}
+                  </p>
+                )}
+                <input
+                  type="url"
+                  value={selectedFile ? '' : url}
+                  aria-label={`URL del elemento ${position} de la galería`}
+                  aria-invalid={invalid}
+                  onChange={event => { setFileErrors([]); handleImageChange(index, event.target.value); }}
+                  placeholder={selectedFile ? 'O reemplaza con un enlace' : placeholder}
+                  className="w-full min-w-0 bg-white px-3 py-2 text-xs dark:bg-[#222529] dark:text-white"
+                />
+                <div className="flex items-center justify-end gap-1">
+                  <ImageFilePicker label={`Cambiar archivo del elemento ${position}`} onPick={files => pickImages(files, index)} iconOnly />
+                  <button type="button" onClick={() => handleRemoveImage(index)}
+                    aria-label={`Eliminar elemento ${position} de la galería`}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-900/20">
+                    <Trash2 size={16} />
+                  </button>
                 </div>
-              </GalleryReorderItem>
-            );
-          })}
-        </Reorder.Group>
-      </MotionConfig>
+              </div>
+            </>
+          );
+        }}
+      </ReorderableList>
     </div>
   );
 };

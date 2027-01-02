@@ -45,8 +45,10 @@ const FIELD_LABELS = {
 
 const CATEGORY_TAGS = new Set(MOD_TYPES.map(type => type.id));
 
-const PAGE_CLASS = 'mx-auto w-full max-w-5xl p-2 md:p-3';
-const PANEL_CLASS = 'overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-white/10 dark:bg-[#1e1e1e]';
+const PAGE_CLASS = 'mx-auto w-full max-w-7xl p-2 md:p-3';
+const SECTION_GRID = 'grid grid-cols-1 items-start gap-3 md:gap-4 lg:grid-cols-2';
+const SECTION_COLUMN = 'min-w-0 space-y-3 md:space-y-4';
+const PANEL_CLASS = 'overflow-hidden rounded-2xl border border-gray-300 bg-transparent dark:border-white/10 dark:bg-[#1e1e1e]';
 const ROW_DIVIDERS = 'divide-y divide-gray-100 dark:divide-white/10';
 
 function optionLabel(field, value) {
@@ -178,6 +180,24 @@ function DownloadSummary({ downloads }) {
   );
 }
 
+function PanelSkeleton({ rows, wide = false, heading = true }) {
+  return (
+    <div className={clsx(PANEL_CLASS, ROW_DIVIDERS)}>
+      {heading && <div className="px-3 py-2.5 sm:px-4"><Placeholder className="h-3.5 w-32 rounded" /></div>}
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4">
+          <div className={clsx('grid items-center gap-2', !wide && 'sm:grid-cols-[9rem_minmax(0,1fr)]')}>
+            <Placeholder className="h-3.5 w-24 rounded" />
+            {!wide && <Placeholder className="h-3.5 w-4/5 max-w-sm rounded" />}
+          </div>
+          <Placeholder className="h-9 w-20 rounded-lg" />
+          {wide && <Placeholder className="col-span-2 h-3.5 w-4/5 max-w-sm rounded" />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function EditContentSkeleton() {
   return (
     <PlaceholderGroup label="Cargando contenido" className={clsx(PAGE_CLASS, 'space-y-3 md:space-y-4')}>
@@ -186,20 +206,16 @@ function EditContentSkeleton() {
         <Placeholder className="h-5 w-40 rounded" />
         <Placeholder className="ml-auto hidden h-3 w-36 rounded sm:inline-block" />
       </div>
-      {[4, 3, 2, 1].map((count, groupIndex) => (
-        <div key={groupIndex} className={clsx(PANEL_CLASS, ROW_DIVIDERS)}>
-          <div className="px-3 py-2.5 sm:px-4"><Placeholder className="h-3.5 w-32 rounded" /></div>
-          {Array.from({ length: count }, (_, index) => (
-            <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:px-4">
-              <div className="grid items-center gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
-                <Placeholder className="h-3.5 w-24 rounded" />
-                <Placeholder className="h-3.5 w-4/5 max-w-sm rounded" />
-              </div>
-              <Placeholder className="h-9 w-20 rounded-lg" />
-            </div>
-          ))}
+      <div className={SECTION_GRID}>
+        <div className={SECTION_COLUMN}>
+          <PanelSkeleton rows={4} />
+          <PanelSkeleton rows={3} wide />
         </div>
-      ))}
+        <div className={SECTION_COLUMN}>
+          <PanelSkeleton rows={2} wide />
+          <PanelSkeleton rows={1} wide heading={false} />
+        </div>
+      </div>
     </PlaceholderGroup>
   );
 }
@@ -419,56 +435,62 @@ function ContentEditor({ id, user }) {
         </div>
       </header>
 
-      <SummaryPanel title="Información general">
-        <SummaryRow field="titulo" label={FIELD_LABELS.titulo} onEdit={openEditor}>
-          <span className="font-medium text-gray-900 dark:text-white">{content.titulo || 'Sin título'}</span>
-        </SummaryRow>
-        <SummaryRow field="tipo" label={FIELD_LABELS.tipo} onEdit={openEditor}>{optionLabel('tipo', content.tipo)}</SummaryRow>
-        <SummaryRow field="visibilidad" label={FIELD_LABELS.visibilidad} onEdit={openEditor}>{optionLabel('visibilidad', content.visibilidad)}</SummaryRow>
-        <SummaryRow field="estado" label={FIELD_LABELS.estado} onEdit={userRole === 'admin' ? openEditor : undefined}>{optionLabel('estado', content.estado)}</SummaryRow>
-      </SummaryPanel>
+      <div className={SECTION_GRID}>
+        <div className={SECTION_COLUMN}>
+          <SummaryPanel title="Información general">
+            <SummaryRow field="titulo" label={FIELD_LABELS.titulo} onEdit={openEditor}>
+              <span className="font-medium text-gray-900 dark:text-white">{content.titulo || 'Sin título'}</span>
+            </SummaryRow>
+            <SummaryRow field="tipo" label={FIELD_LABELS.tipo} onEdit={openEditor}>{optionLabel('tipo', content.tipo)}</SummaryRow>
+            <SummaryRow field="visibilidad" label={FIELD_LABELS.visibilidad} onEdit={openEditor}>{optionLabel('visibilidad', content.visibilidad)}</SummaryRow>
+            <SummaryRow field="estado" label={FIELD_LABELS.estado} onEdit={userRole === 'admin' ? openEditor : undefined}>{optionLabel('estado', content.estado)}</SummaryRow>
+          </SummaryPanel>
 
-      <SummaryPanel title="Detalles del contenido">
-        <SummaryRow field="descripcion" label={FIELD_LABELS.descripcion} onEdit={openEditor} wide>
-          {content.descripcion.trim()
-            ? <MarkdownRenderer content={content.descripcion} compact className="min-w-0" />
-            : <EmptyValue>Sin descripción.</EmptyValue>}
-        </SummaryRow>
-        <SummaryRow field="creadores" label={FIELD_LABELS.creadores} onEdit={openEditor} wide>
-          {content.creadores.length ? (
-            <ul className="flex flex-wrap gap-2">
-              {content.creadores.map((creator, index) => (
-                <li key={index} className="flex max-w-full items-center gap-1.5 rounded-full bg-gray-100 py-1 pl-1 pr-2.5 text-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
-                  <span className="h-6 w-6 shrink-0 overflow-hidden rounded-full"><AvatarRenderer avatar={creator.imagen} name={creator.nombre} /></span>
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{creator.nombre}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <EmptyValue>No hay creadores.</EmptyValue>}
-        </SummaryRow>
-        <SummaryRow field="tags" label={FIELD_LABELS.tags} onEdit={openEditor} wide>
-          <ul className="flex flex-wrap gap-1.5">
-            {content.tags.map(tag => (
-              <li key={tag} className="max-w-full rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-700 [overflow-wrap:anywhere] dark:bg-white/5 dark:text-gray-300">{tag}</li>
-            ))}
-          </ul>
-        </SummaryRow>
-      </SummaryPanel>
+          <SummaryPanel title="Detalles del contenido">
+            <SummaryRow field="descripcion" label={FIELD_LABELS.descripcion} onEdit={openEditor} wide>
+              {content.descripcion.trim()
+                ? <MarkdownRenderer content={content.descripcion} compact className="min-w-0" />
+                : <EmptyValue>Sin descripción.</EmptyValue>}
+            </SummaryRow>
+            <SummaryRow field="creadores" label={FIELD_LABELS.creadores} onEdit={openEditor} wide>
+              {content.creadores.length ? (
+                <ul className="flex flex-wrap gap-2">
+                  {content.creadores.map((creator, index) => (
+                    <li key={index} className="flex max-w-full items-center gap-1.5 rounded-full bg-gray-100 py-1 pl-1 pr-2.5 text-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
+                      <span className="h-6 w-6 shrink-0 overflow-hidden rounded-full"><AvatarRenderer avatar={creator.imagen} name={creator.nombre} /></span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{creator.nombre}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <EmptyValue>No hay creadores.</EmptyValue>}
+            </SummaryRow>
+            <SummaryRow field="tags" label={FIELD_LABELS.tags} onEdit={openEditor} wide>
+              <ul className="flex flex-wrap gap-1.5">
+                {content.tags.map(tag => (
+                  <li key={tag} className="max-w-full rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-700 [overflow-wrap:anywhere] dark:bg-white/5 dark:text-gray-300">{tag}</li>
+                ))}
+              </ul>
+            </SummaryRow>
+          </SummaryPanel>
+        </div>
 
-      <SummaryPanel title="Multimedia">
-        <SummaryRow field="imagen" label={FIELD_LABELS.imagen} onEdit={openEditor} wide>
-          {content.imagen ? <GallerySummary urls={[content.imagen]} cover /> : <EmptyValue>Sin imagen de portada.</EmptyValue>}
-        </SummaryRow>
-        <SummaryRow field="galeria" label={FIELD_LABELS.galeria} onEdit={openEditor} wide>
-          {content.galeria.length ? <GallerySummary urls={content.galeria} /> : <EmptyValue>No hay elementos en la galería.</EmptyValue>}
-        </SummaryRow>
-      </SummaryPanel>
+        <div className={SECTION_COLUMN}>
+          <SummaryPanel title="Multimedia">
+            <SummaryRow field="imagen" label={FIELD_LABELS.imagen} onEdit={openEditor} wide>
+              {content.imagen ? <GallerySummary urls={[content.imagen]} cover /> : <EmptyValue>Sin imagen de portada.</EmptyValue>}
+            </SummaryRow>
+            <SummaryRow field="galeria" label={FIELD_LABELS.galeria} onEdit={openEditor} wide>
+              {content.galeria.length ? <GallerySummary urls={content.galeria} /> : <EmptyValue>No hay elementos en la galería.</EmptyValue>}
+            </SummaryRow>
+          </SummaryPanel>
 
-      <SummaryPanel>
-        <SummaryRow field="descargas" label={FIELD_LABELS.descargas} onEdit={openEditor} wide>
-          <DownloadSummary downloads={content.descargas} />
-        </SummaryRow>
-      </SummaryPanel>
+          <SummaryPanel>
+            <SummaryRow field="descargas" label={FIELD_LABELS.descargas} onEdit={openEditor} wide>
+              <DownloadSummary downloads={content.descargas} />
+            </SummaryRow>
+          </SummaryPanel>
+        </div>
+      </div>
 
       {editing && (
         <EditSectionDialog

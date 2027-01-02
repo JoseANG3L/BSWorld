@@ -10,7 +10,7 @@ const CreatorCard = ({ username, avatar, role }) => {
       to={`/u/${username}`} 
       data-scroll-anchor={anchor}
       data-scroll-stable={anchor ? '' : undefined}
-      className="flex items-center gap-3 p-3 bg-white dark:bg-[#1e1e1e] border border-gray-300 dark:border-transparent rounded-xl shadow-sm group"
+      className="flex items-center gap-3 p-3 bg-transparent dark:bg-[#1e1e1e] border border-gray-300 dark:border-transparent rounded-xl shadow-sm group"
     >
       {/* Avatar con Renderer */}
       <div className="w-12 h-12 rounded-full flex-shrink-0">

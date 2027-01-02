@@ -1,11 +1,11 @@
 import { createElement, Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreVertical } from 'lucide-react';
+import { MoreHorizontal, MoreVertical } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useOverlayBack } from '../hooks/useOverlayBack';
 import { cardLayout, cardOptionsIconSize } from './cardLayout';
 
-export default function CardActionsMenu({ label, actions, variant = 'default' }) {
+export default function CardActionsMenu({ label, actions, variant = 'default', horizontal = false }) {
   const [anchor, setAnchor] = useState(null);
   const menuRef = useRef(null);
   const startAtEnd = useRef(false);
@@ -88,8 +88,8 @@ export default function CardActionsMenu({ label, actions, variant = 'default' })
           startAtEnd.current = event.key === 'ArrowUp';
           setAnchor(event.currentTarget);
         }}
-        className={catalog ? clsx(cardLayout.optionsTrigger, 'shrink-0') : 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 focus-visible:outline-primary-500 aria-expanded:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 dark:aria-expanded:bg-gray-800'}>
-        <MoreVertical size={catalog ? cardOptionsIconSize : 18} aria-hidden="true" />
+        className={catalog ? clsx(cardLayout.optionsTrigger, 'shrink-0', horizontal && '!mr-0') : 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 focus-visible:outline-primary-500 aria-expanded:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 dark:aria-expanded:bg-gray-800'}>
+        {createElement(horizontal ? MoreHorizontal : MoreVertical, { size: catalog ? cardOptionsIconSize : 18, 'aria-hidden': true })}
       </button>
       {anchor && createPortal(
         <div ref={menuRef} id={menuId} role="menu" aria-label={label} onKeyDown={handleMenuKey}

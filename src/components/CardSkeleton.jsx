@@ -27,7 +27,7 @@ export const CardSkeleton = () => (
 );
 
 const CreatorSkeleton = () => (
-  <div className={clsx(skeletonClass, 'flex items-center gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-800')} aria-hidden="true">
+  <div className={clsx(skeletonClass, 'flex items-center gap-3 rounded-xl border border-gray-300 bg-transparent p-3 dark:border-gray-800')} aria-hidden="true">
     <Placeholder className="h-12 w-12 shrink-0 rounded-full" />
     <Placeholder className="h-3.5 w-24 rounded" />
   </div>
@@ -57,7 +57,7 @@ export const CardGridSkeleton = ({ className, users = false, count }) => {
 };
 
 export const PostSkeleton = ({ reply = false }) => (
-  <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 dark:border-transparent dark:bg-dark-surface md:p-4">
+  <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-300 bg-transparent p-3 dark:border-transparent dark:bg-dark-surface md:p-4">
     <div className="flex items-center gap-2.5">
       <Placeholder className="h-9 w-9 shrink-0 rounded-full" />
       <div className="flex flex-1 flex-col gap-1.5">
@@ -75,6 +75,7 @@ export const PostSkeleton = ({ reply = false }) => (
       {!reply && <Placeholder className="aspect-square w-1/4 max-w-24 shrink-0 rounded-xl" />}
     </div>
     <div className="flex items-center gap-4 border-t border-gray-100 py-2.5 dark:border-white/10">
+      {!reply && <Placeholder className="h-4 w-9 rounded-full" />}
       <Placeholder className="h-4 w-10 rounded-full" />
       <Placeholder className="h-4 w-24 rounded-full" />
     </div>
